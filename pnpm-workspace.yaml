@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+  - seed
+  - e2e
+
+onlyBuiltDependencies:
+  - '@nestjs/core'
+  - '@swc/core'
+  - esbuild

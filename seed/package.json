@@ -1,0 +1,7 @@
+{
+  "name": "@vertex/seed",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Synthetic seed data and reset scripts (docs/15-build/SEED_DATA.md). Filled by VX-021, VX-041 and VX-067.",
+  "type": "module"
+}

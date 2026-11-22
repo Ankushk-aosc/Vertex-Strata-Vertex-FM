@@ -1,0 +1,20 @@
+{
+  "name": "@vertex/domain-kit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Money, dates/business-time, RRULE and state-machine helpers (filled by VX-020 and VX-040)",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "vertex",
+  "private": true,
+  "description": "Vertex Strata + Vertex FM — independent POC monorepo",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @vertex/api --filter @vertex/web --filter @vertex/mocks run dev",
+    "build": "pnpm -r run build",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm -r run test",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "infra:ps": "docker compose ps"
+  },
+  "devDependencies": {
+    "@vertex/eslint-config": "workspace:*",
+    "eslint": "^9.17.0",
+    "typescript": "~5.9.0"
+  }
+}

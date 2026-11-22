@@ -1,0 +1,16 @@
+# Gitleaks configuration: default rules plus narrow stopwords for known non-secrets.
+# A finding is ignored only when the detected secret itself contains one of these strings.
+title = "vertex gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known non-secrets"
+stopwords = [
+  # Local-only dummy credentials (docker-compose, .env.example). All start with "dev-only-".
+  "dev-only-",
+  # Public OIDC client IDs / audience, flagged by generic-api-key in docs.
+  "vertex-api",
+  "vertex-web",
+]

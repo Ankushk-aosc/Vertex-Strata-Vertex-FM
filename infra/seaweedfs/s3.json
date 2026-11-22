@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "vertex-dev",
+      "credentials": [
+        {
+          "accessKey": "vertex-dev",
+          "secretKey": "dev-only-s3-secret"
+        }
+      ],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}

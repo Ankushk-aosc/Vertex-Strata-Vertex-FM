@@ -1,0 +1,7 @@
+{
+  "name": "@vertex/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Playwright end-to-end suite for the Demo Lite path (built in VX-067).",
+  "type": "module"
+}
