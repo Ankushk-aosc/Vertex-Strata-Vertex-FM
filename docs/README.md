@@ -27,5 +27,7 @@ Start here:
 | 13-devops | DevSecOps, CI/CD, environments, configuration, secrets, migrations, deployment, rollback, monitoring, logging, alerting, operations |
 | 14-traceability | Traceability matrix & gaps |
 | 15-build | Build order, implementation guide, repo structure, seed, demo, UAT, acceptance, phase checklist, limitations, backlog |
+| 16-plane | Plane backlog package: backlog.json, Plane ID map, rendered backlog, 7 page sources |
+| 17-master | Consolidated master specification (product, architecture, engineering, delivery), generated from these documents |
 
 Labels used everywhere: CONFIRMED · OBSERVED · INFERRED · PROPOSED · UNKNOWN · CONFLICT. ⚖ marks jurisdiction-sensitive rules needing SME validation.
