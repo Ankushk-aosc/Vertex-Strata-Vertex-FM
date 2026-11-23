@@ -9,7 +9,7 @@ export function healthBody(): HealthResponse {
 
 /**
  * Liveness endpoint (GET /api/v1/health) used by the web shell.
- * Dependency readiness checks (Postgres, Redis, S3, Keycloak) are added with VX-003.
+ * Readiness (Postgres, Redis) is GET /readyz; see core/readiness.ts.
  */
 @Controller('health')
 export class HealthController {

@@ -33,7 +33,7 @@ jobs:
       - run: pnpm build
 
   database:
-    name: migrations · RLS · ledger triggers
+    name: migrations · RLS · ledger triggers · API core
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -47,6 +47,14 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d vertex"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      # /readyz checks Redis too (VX-003).
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       DATABASE_URL: postgres://app_user:dev-only-app-password@localhost:5432/vertex

@@ -23,6 +23,7 @@ const LOCAL_DEFAULTS = {
   PUBLIC_BASE_URL: 'http://localhost:5173',
   SMTP_URL: 'smtp://localhost:1025',
   CLAMAV_HOST: 'localhost:3310',
+  CURSOR_SECRET: 'dev-only-cursor-secret-not-for-production',
 } as const;
 
 const url = z.string().url();
@@ -43,6 +44,8 @@ export const configSchema = z.object({
   PUBLIC_BASE_URL: url,
   SMTP_URL: url,
   CLAMAV_HOST: z.string().min(1),
+  /** HMAC key for pagination cursors (docs/07-api/PAGINATION.md). */
+  CURSOR_SECRET: z.string().min(32, 'must be at least 32 characters'),
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_MODEL_MAIN: z.string().default('claude-sonnet-5-5'),
   AI_MODEL_FAST: z.string().default('claude-haiku-5-5'),
@@ -61,6 +64,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (!result.success) {
     const issues = result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid configuration; refusing to start:\n${issues}`);
+  }
+  if (isProduction && result.data.CURSOR_SECRET.startsWith('dev-only-')) {
+    throw new Error('Invalid configuration; refusing to start:\n  - CURSOR_SECRET: the local dev value is not allowed in production');
   }
   return result.data;
 }
