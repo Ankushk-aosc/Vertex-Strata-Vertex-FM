@@ -32,6 +32,41 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  database:
+    name: migrations · RLS · ledger triggers
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_DB: vertex
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: dev-only-postgres-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d vertex"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://app_user:dev-only-app-password@localhost:5432/vertex
+      DATABASE_MIGRATOR_URL: postgres://migrator:dev-only-migrator-password@localhost:5432/vertex
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Same roles and extensions as local compose (infra/postgres/init); service containers cannot mount repo files.
+      - name: Create roles and extensions
+        run: psql "postgres://postgres:dev-only-postgres-password@localhost:5432/vertex" -v ON_ERROR_STOP=1 -f infra/postgres/init/01-extensions-and-roles.sql
+      - run: pnpm db:migrate
+      # Re-running must be a no-op.
+      - run: pnpm db:migrate
+      - run: pnpm test:db
+
   secrets:
     name: gitleaks
     runs-on: ubuntu-latest
