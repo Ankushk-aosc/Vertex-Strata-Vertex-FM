@@ -1,20 +1,17 @@
+import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import path from 'path';
 
-const apiTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:3000';
-
+// https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
-  server: {
-    port: 5173,
-    strictPort: true,
-    proxy: {
-      '/api': apiTarget,
-      '/health': apiTarget,
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, './src'),
     },
   },
-  test: {
-    environment: 'jsdom',
-    include: ['src/**/*.test.tsx'],
+  server: {
+    port: 3000,
+    open: false,
   },
 });
