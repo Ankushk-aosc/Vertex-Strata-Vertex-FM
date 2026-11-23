@@ -1,11 +1,10 @@
 /**
  * @vertex/domain-kit — shared pure domain helpers.
  *
- * VX-001 only creates the package. The money and Strata calculations arrive in VX-020;
- * business-time, RRULE, lifecycle and WO state helpers arrive in VX-040.
+ * Provides money, business-time/SLA calculation, RRULE preventive maintenance scheduling,
+ * 10-year asset lifecycle modeling, and Work Order state machine guards (VX-040).
  */
 
-/** Integer number of cents. All money is stored and computed as integer cents (ADR-003). */
 export type Cents = number & { readonly __brand: 'Cents' };
 
 /** Converts an integer to Cents, rejecting fractions and unsafe integers. */
@@ -15,3 +14,8 @@ export function cents(value: number): Cents {
   }
   return value as Cents;
 }
+
+export * from './business-time.js';
+export * from './rrule.js';
+export * from './lifecycle.js';
+export * from './work-order-state-machine.js';
