@@ -1,0 +1,34 @@
+VX-021 — Strata scheme register verification, 23 November 2026
+
+Verified on the main NestJS API, local PostgreSQL, and local Keycloak.
+The smoke test signed in via the authorization code flow with PKCE and
+used Keycloak-issued access tokens for temporary synthetic users.
+
+- Northshore seed: Harbour View (12 lots) and Garden Terrace (6 lots).
+- Riverbend seed: a separate Harbour View (2 lots).
+- Both tenants passed scheme creation, building and lot creation, contact
+  creation, occupancy, ownership transfer, and the dated strata roll.
+- Tests checked tenant and scheme isolation, permission denial, duplicate
+  registration and lot number handling, and invalid input.
+- Trust account inputs in the smoke test were synthetic ciphertext.
+  A scheme without a configured account returned 503.
+- The proposed numeric Luhn CRN profile was enabled only for the test.
+- Transactional audit and outbox writes were verified. A rolled-back
+  contact creation left no contact, audit record, or outbox event.
+
+Results: 23 focused database and API tests passed, including the live
+Keycloak smoke test. Type checking, lint, and the API build passed.
+
+Open before Done: confirm the approved trust account source and CRN
+configuration, verify the Strata staff UI when available, and attach this
+record to the Plane item. The broader API tests still report pagination
+failures under VX-003.
+
+Follow-up on 23 November 2026
+- Reran the live Keycloak smoke test. Both runtime tests passed.
+- The web build and both web shell tests passed. This checkout contains
+  only the health screen, so the staff workflow could not be exercised.
+- No approved live bank source or CRN generator was available in this
+  checkout or runtime configuration.
+- Plane work item #43 is the target. Browser access was unavailable,
+  so this record remains local.

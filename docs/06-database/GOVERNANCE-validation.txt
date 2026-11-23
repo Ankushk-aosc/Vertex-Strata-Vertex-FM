@@ -1,0 +1,34 @@
+Database governance follow-up — 2026-11-23
+
+Implemented and checked:
+- INV-03 now recomputes each audit hash from the stored canonical event fields
+  at full PostgreSQL timestamp precision and checks every previous-hash link.
+- Successful staff GET /strata/lots/:lotId/ledger writes an audit/outbox event.
+- Production config refuses a missing or development encryption key.
+- Worker schedules INV-01 through INV-05 at 02:00 UTC per tenant. A transaction
+  lock prevents simultaneous checks for the same tenant/day; failures are logged.
+- API typecheck and focused lint pass. Focused runtime integration test passed
+  (3/3), including a real lot-ledger read and hash-chain check.
+
+Open dependencies and limitations:
+- U-33 retention defaults remain proposed. Automatic destructive purge is not
+  enabled. Tenant policy, financial cold archive and tenant export/purge need
+  an approved policy and archive provider. Current RetentionService is partial.
+- Approved KMS / key reference and envelope-key contract are unavailable.
+  ENCRYPTION_KEY is a deployment secret, not the documented KMS integration.
+- Approved live trust bank source and CRN generator are unavailable (VX-021).
+- Staff UI does not exist in this checkout; Plane evidence was not attached.
+- Worker schedule has not been exercised across a full day or deployed cluster.
+
+Do not mark the governance work or VX-021 Done based on these local checks.
+
+Follow-up for retention, encryption and bank source — 2026-11-23
+- Confirmed U-33 remains UNKNOWN/PROPOSED in discovery and database docs.
+- Retention cleanup now refuses to erase an expired conversation containing a
+  tool-call audit record. No automatic destructive cleanup was scheduled.
+- AES-256-GCM key handling rejects lengths other than exactly 32 bytes; local
+  development uses a 32-byte synthetic key, production still requires a key.
+- API typecheck and focused lint passed; retention + main Strata runtime DB
+  suites passed 5/5 tests after these changes.
+- No approved KMS key contract, live bank account provider, export/archive
+  destination or tenant retention approval found. Those integrations remain open.

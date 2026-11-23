@@ -23,6 +23,8 @@ const LOCAL_DEFAULTS = {
   PUBLIC_BASE_URL: 'http://localhost:5173',
   SMTP_URL: 'smtp://localhost:1025',
   CLAMAV_HOST: 'localhost:3310',
+  CURSOR_SECRET: 'dev-only-cursor-secret-not-for-production',
+  ENCRYPTION_KEY: 'dev-only-0123456789abcdef0123456',
 } as const;
 
 const url = z.string().url();
@@ -40,9 +42,15 @@ export const configSchema = z.object({
   S3_BUCKET_DOCS: z.string().min(1),
   OIDC_ISSUER: url,
   OIDC_AUDIENCE: z.string().min(1),
+  STRATA_TRUST_ACCOUNTS_JSON: z.string().optional(),
+  STRATA_CRN_PROFILE: z.literal('numeric-luhn-poc').optional(),
   PUBLIC_BASE_URL: url,
   SMTP_URL: url,
   CLAMAV_HOST: z.string().min(1),
+  /** HMAC key for pagination cursors (docs/07-api/PAGINATION.md). */
+  CURSOR_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  /** Master encryption key for Restricted data like bank account numbers (AES-256-GCM). */
+  ENCRYPTION_KEY: z.string().refine((value) => Buffer.byteLength(value, 'utf8') === 32, 'must be exactly 32 bytes').optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_MODEL_MAIN: z.string().default('claude-sonnet-5-5'),
   AI_MODEL_FAST: z.string().default('claude-haiku-5-5'),
@@ -61,6 +69,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (!result.success) {
     const issues = result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid configuration; refusing to start:\n${issues}`);
+  }
+  if (isProduction && result.data.CURSOR_SECRET.startsWith('dev-only-')) {
+    throw new Error('Invalid configuration; refusing to start:\n  - CURSOR_SECRET: the local dev value is not allowed in production');
+  }
+  if (isProduction && (!result.data.ENCRYPTION_KEY || result.data.ENCRYPTION_KEY.startsWith('dev-only-'))) {
+    throw new Error('Invalid configuration; refusing to start:\n  - ENCRYPTION_KEY: an approved key is required in production');
   }
   return result.data;
 }

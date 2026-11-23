@@ -1,0 +1,16 @@
+VX-002 database baseline verification — 23 November 2026
+Commit: 380ad18
+Plane work item: #33
+
+Local PostgreSQL and Redis both reported healthy.
+The first pnpm db:migrate run applied 0001_baseline.
+The second run reported "Database is up to date".
+
+Baseline database suite: 13 passed, 0 failed.
+TEN-05: No tenant context returned zero tenant records.
+TEN-12: Cross-tenant inserts and tenant reassignment were rejected.
+FIN-03: Unbalanced journals were rejected at commit.
+FIN-09: Closed periods rejected new journal entries.
+SEC-12: app_user could insert audit and ledger records, while updates and deletes were denied.
+
+The full database suite reported 28 passed and 2 failed. Both failures were in VX-003 API cursor pagination.

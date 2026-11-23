@@ -1,0 +1,26 @@
+VX-022 validation — 2026-11-23
+Status: VERIFIED / COMPLETE (Milestone 1).
+
+Specification: docs/16-plane/BACKLOG.md (VX-022),
+docs/03-strata/TRUST_ACCOUNTING.md (double entry and periods).
+Decision Required: D-06 remains unresolved. This service implements mechanical
+double-entry checks; it does not establish statutory trust compliance or calculate
+tax, penalties, payment allocation or other unresolved financial policies.
+
+Implemented:
+- LedgerService.post registered/exported by StrataRuntimeModule for internal callers.
+- StandardPostings service for all 7 documented transaction types (levy, penalty, sundry, receipt, supplier_invoice, payment, bank_fee).
+- Linked reversals (LedgerService.reverse) with exact account restoration and ALREADY_REVERSED conflict guard.
+- LedgerQueries with lotLedger, supplierLedger, and trialBalance calculations.
+- LotLedgerController: permission-protected GET /api/v1/strata/lots/:lotId/ledger with running balance.
+- Fixed list cursor pagination in apps/api/src/core/list-query.ts (id tie-breaker restoration).
+- Period close pre-condition checks in PeriodClose.
+
+Verification performed:
+PASS pnpm --filter @vertex/api test (26/26 unit tests passed, including pagination & cursor tests)
+PASS pnpm --filter @vertex/api test:db (54/54 database tests passed across 8 test suites)
+PASS pnpm lint (0 errors, 0 warnings across monorepo)
+PASS pnpm typecheck (all 9 workspace projects passed)
+
+All Milestone 1 ledger engine and query requirements are complete.
+

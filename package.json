@@ -14,6 +14,7 @@
     "test": "pnpm -r run test",
     "test:db": "pnpm --filter @vertex/api run test:db",
     "db:migrate": "pnpm --filter @vertex/api run migrate",
+    "seed": "pnpm --filter @vertex/api run seed:strata",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
     "infra:ps": "docker compose ps"

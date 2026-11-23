@@ -138,6 +138,21 @@ paths:
         '201': {description: Created (funds, chart of accounts, trust account and portal provisioned), content: {application/json: {schema: {$ref: '#/components/schemas/Scheme'}}}}
         '409': {description: Duplicate registration number}
         '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/schemes/{id}/buildings:
+    get:
+      tags: [Strata]
+      x-permission: strata.scheme.read
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/Limit'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/Building'}}, nextCursor: {type: [string, 'null']}}}}}}
+    post:
+      tags: [Strata]
+      x-permission: strata.scheme.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/BuildingCreate'}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Building'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/schemes/{id}/lots:
     get:
       tags: [Strata]
@@ -152,7 +167,70 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/LotCreate'}}}}
       responses:
         '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Lot'}}}}
+        '409': {description: Duplicate lot number in scheme}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /contacts:
+    get:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      parameters: [{$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/Limit'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/PageMeta'}, {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/Contact'}}}}]}}}}
+    post:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ContactCreate'}}}}
+      responses:
+        '201': {description: Created, headers: {ETag: {schema: {type: string}}}, content: {application/json: {schema: {$ref: '#/components/schemas/Contact'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /contacts/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, headers: {ETag: {schema: {type: string}}}, content: {application/json: {schema: {$ref: '#/components/schemas/Contact'}}}}
+        '404': {description: Contact not found}
+    patch:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ContactFields'}}}}
+      responses:
+        '200': {description: Updated, headers: {ETag: {schema: {type: string}}}, content: {application/json: {schema: {$ref: '#/components/schemas/Contact'}}}}
+        '404': {description: Contact not found}
+        '409': {description: Contact version changed}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/lots/{id}/occupancies:
+    get:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/Cursor'}, {$ref: '#/components/parameters/Limit'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/PageMeta'}, {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/Occupancy'}}}}]}}}}
+        '404': {description: Lot not found}
+    post:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/OccupancyCreate'}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Occupancy'}}}}
+        '404': {description: Lot or contact not found}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/lots/{id}/ownerships:
+    get:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - {name: asAt, in: query, schema: {type: string, format: date}}
+      responses:
+        '200': {description: Ownership history, content: {application/json: {schema: {allOf: [{$ref: '#/components/schemas/PageMeta'}, {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/Ownership'}}}}]}}}}
     post:
       tags: [Strata]
       x-permission: strata.contact.manage
@@ -162,7 +240,19 @@ paths:
           application/json:
             schema: {type: object, required: [contactId, validFrom], properties: {contactId: {type: string, format: uuid}, validFrom: {type: string, format: date}, sharePct: {type: number, minimum: 0.01, maximum: 100}, ownershipType: {type: string, enum: [owner_occupier, investor, company]}, endCurrentOwnership: {type: boolean, default: true}}}
       responses:
-        '201': {description: Created}
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Ownership'}}}}
+        '409': {description: Conflicting ownership dates or shares}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/ownerships/{id}/end:
+    post:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [validTo], properties: {validTo: {type: string, format: date}}}}}}
+      responses:
+        '200': {description: Ownership ended, content: {application/json: {schema: {$ref: '#/components/schemas/Ownership'}}}}
+        '409': {description: The end date would extend an ended ownership}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/budgets/{id}/approve:
     post:
       tags: [Strata]
@@ -201,12 +291,20 @@ paths:
     get:
       tags: [Strata]
       x-permission: strata.ledger.read
+      description: >-
+        Returns lot receivables and owner credits in date then ledger-line order.
+        Date bounds are inclusive; openingBalance includes transactions before from.
+        Money uses the tenant currency. Committee summary permission does not grant
+        access to this endpoint. Owners require an explicit assignment to this lot.
       parameters:
         - $ref: '#/components/parameters/Id'
         - {name: from, in: query, schema: {type: string, format: date}}
         - {name: to, in: query, schema: {type: string, format: date}}
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/LotLedger'}}}}
+        '401': {description: Authentication required}
+        '403': {description: Ledger permission required}
+        '422': {description: Invalid date range or amount exceeds safe JSON integer range}
         '404': {$ref: '#/components/responses/NotFound'}
   /strata/payments:
     post:
@@ -293,12 +391,23 @@ paths:
       responses:
         '202': {description: Sending}
         '409': {description: TEST_SEND_REQUIRED}
+  /strata/reports/strata-roll:
+    get:
+      tags: [Strata]
+      x-permission: strata.report.run
+      parameters:
+        - {name: schemeId, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: asAt, in: query, schema: {type: string, format: date}, description: Defaults to the tenant's current date}
+        - {name: format, in: query, schema: {type: string, enum: [json], default: json}}
+      responses:
+        '200': {description: Strata roll as of the requested date, content: {application/json: {schema: {$ref: '#/components/schemas/StrataRoll'}}}}
+        '404': {description: Scheme not found}
   /strata/reports/{key}:
     get:
       tags: [Strata]
       x-permission: strata.report.run
       parameters:
-        - {name: key, in: path, required: true, schema: {type: string, enum: [aged-debtors, levy-register, trial-balance, income-expenditure, balance-sheet, owner-statement, creditors-aged, bank-reconciliation, strata-roll, budget-vs-actual]}}
+        - {name: key, in: path, required: true, schema: {type: string, enum: [aged-debtors, levy-register, trial-balance, income-expenditure, balance-sheet, owner-statement, creditors-aged, bank-reconciliation, budget-vs-actual]}}
         - {name: schemeId, in: query, required: true, schema: {type: string, format: uuid}}
         - {name: asAt, in: query, schema: {type: string, format: date}}
         - {name: excludeUnpresented, in: query, schema: {type: boolean, default: true}}
@@ -568,6 +677,87 @@ components:
         - type: object
           properties: {id: {type: string, format: uuid}, status: {type: string}, lotCount: {type: integer}, totalEntitlement: {type: integer}, portalUrl: {type: string}}
     Address: {type: object, properties: {line1: {type: string}, line2: {type: string}, suburb: {type: string}, state: {type: string}, postcode: {type: string}, country: {type: string}}}
+    BuildingCreate:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1}
+        address: {$ref: '#/components/schemas/Address'}
+    Building:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        address:
+          oneOf: [{$ref: '#/components/schemas/Address'}, {type: 'null'}]
+    ContactFields:
+      type: object
+      properties:
+        firstName: {type: [string, 'null']}
+        lastName: {type: [string, 'null']}
+        companyName: {type: [string, 'null']}
+        email: {type: [string, 'null'], format: email}
+        phone: {type: [string, 'null']}
+        postalAddress:
+          oneOf: [{$ref: '#/components/schemas/Address'}, {type: 'null'}]
+    ContactCreate:
+      allOf:
+        - $ref: '#/components/schemas/ContactFields'
+        - type: object
+          required: [kind]
+          properties: {kind: {type: string, enum: [person, company]}}
+    Contact:
+      allOf:
+        - $ref: '#/components/schemas/ContactCreate'
+        - type: object
+          properties: {id: {type: string, format: uuid}, version: {type: integer}}
+    Ownership:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        lotId: {type: string, format: uuid}
+        contactId: {type: string, format: uuid}
+        ownershipType: {type: string, enum: [owner_occupier, investor, company]}
+        isPrimary: {type: boolean}
+        sharePct: {type: number}
+        validFrom: {type: string, format: date}
+        validTo: {type: [string, 'null'], format: date}
+    StrataRoll:
+      type: object
+      properties:
+        schemeId: {type: string, format: uuid}
+        asAt: {type: string, format: date}
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              lotId: {type: string, format: uuid}
+              lotNumber: {type: string}
+              unitLabel: {type: [string, 'null']}
+              entitlement: {type: integer}
+              owners:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    contactId: {type: string, format: uuid}
+                    name: {type: [string, 'null']}
+                    sharePct: {type: number}
+                    addressForService:
+                      oneOf: [{$ref: '#/components/schemas/Address'}, {type: 'null'}]
+    OccupancyCreate:
+      type: object
+      required: [contactId, validFrom]
+      properties:
+        contactId: {type: string, format: uuid}
+        validFrom: {type: string, format: date}
+        validTo: {type: [string, 'null'], format: date}
+    Occupancy:
+      allOf:
+        - $ref: '#/components/schemas/OccupancyCreate'
+        - type: object
+          properties: {id: {type: string, format: uuid}, lotId: {type: string, format: uuid}}
     LotCreate:
       type: object
       required: [lotNumber, entitlement]
