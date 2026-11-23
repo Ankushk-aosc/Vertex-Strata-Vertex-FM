@@ -2,19 +2,27 @@
   "name": "@vertex/domain-kit",
   "version": "0.0.0",
   "private": true,
-  "description": "Money, dates/business-time, RRULE and state-machine helpers (filled by VX-020 and VX-040)",
-  "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "description": "Money, calendar dates, business time, RRULE and state-machine helpers (VX-020, VX-040). Built to CommonJS so the API can load it at runtime.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
+    "fast-check": "3.23.2",
     "typescript": "~5.9.0",
     "vitest": "^3.0.0"
+  },
+  "dependencies": {
+    "rrule": "2.8.1"
   }
 }

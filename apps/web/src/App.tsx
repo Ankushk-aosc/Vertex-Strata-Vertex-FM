@@ -1,41 +1,36 @@
-import type { HealthResponse } from '@vertex/contracts';
-import { PageTitle } from '@vertex/ui';
-import { useEffect, useState } from 'react';
-
-type ApiState = { kind: 'loading' } | { kind: 'up'; health: HealthResponse } | { kind: 'down'; error: string };
-
 /**
- * Placeholder shell for VX-001. OIDC login, role-aware navigation and the generated API client arrive in VX-060.
+ * VX-060 web app shell: OIDC PKCE login, role- and licence-aware navigation, generated API client.
  */
-export function App({ fetchHealth = defaultFetchHealth }: { fetchHealth?: () => Promise<HealthResponse> }) {
-  const [api, setApi] = useState<ApiState>({ kind: 'loading' });
+import { RouterProvider, type RouterHistory } from '@tanstack/react-router';
+import { useState } from 'react';
+import { createApi } from './api/client';
+import type { Auth } from './auth/auth';
+import { QueryClient, QueryClientProvider, buildRouter } from './router';
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchHealth()
-      .then((health) => !cancelled && setApi({ kind: 'up', health }))
-      .catch((err: unknown) => !cancelled && setApi({ kind: 'down', error: err instanceof Error ? err.message : String(err) }));
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchHealth]);
-
-  return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem', maxWidth: 640 }}>
-      <PageTitle>Vertex Strata + Vertex FM</PageTitle>
-      <p>Independent proof of concept. Development skeleton.</p>
-      <p role="status">
-        API:{' '}
-        {api.kind === 'loading' && 'checking…'}
-        {api.kind === 'up' && `${api.health.status} (${api.health.service} ${api.health.version})`}
-        {api.kind === 'down' && `unreachable — ${api.error}`}
-      </p>
-    </main>
-  );
+export interface AppProps {
+  auth: Auth;
+  history?: RouterHistory;
+  fetch?: typeof fetch;
 }
 
-async function defaultFetchHealth(): Promise<HealthResponse> {
-  const res = await fetch('/api/v1/health');
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as HealthResponse;
+export function App({ auth, history, fetch: fetchImpl }: AppProps) {
+  const [{ router, queryClient }] = useState(() => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // eslint-disable-next-line prefer-const -- assigned after the API is built, used by its 401 handler
+    let r: ReturnType<typeof buildRouter>;
+    const api = createApi({
+      auth,
+      fetch: fetchImpl,
+      // Expired or revoked session: back to sign-in, then to the page the user was on.
+      onUnauthenticated: () => void r.navigate({ to: '/login', search: { returnTo: r.state.location.href } }),
+    });
+    r = buildRouter({ auth, api, queryClient }, history);
+    return { router: r, queryClient };
+  });
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
 }

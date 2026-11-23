@@ -10,9 +10,12 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "gen": "node scripts/gen-openapi.mjs",
+    "gen:check": "node scripts/gen-openapi.mjs --check"
   },
   "devDependencies": {
+    "openapi-typescript": "7.4.4",
     "typescript": "~5.9.0"
   }
 }

@@ -1,0 +1,115 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { Controller, Get, Module, Post } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { describe, expect, it } from 'vitest';
+import { AppModule } from '../../app.module';
+import type { Principal, RoleGrant } from '../../core/request-context';
+import { GRANTS, PERMISSIONS, ROLES } from './catalog.generated';
+import { can, permissionsOf, scopeContains } from './rbac';
+import { listRoutes, unguardedRoutes } from './route-coverage';
+
+const grant = (role: string, scopeType = 'tenant', scopeId: string | null = null): RoleGrant => ({ role, scopeType, scopeId, approvalLimitCents: null });
+const who = (...roles: RoleGrant[]): Principal => ({ tenantId: 't', actorId: 'u', actorType: 'user', roles });
+
+describe('permission catalogue', () => {
+  it('matches the matrix in docs/04-shared-platform/RBAC.md exactly (regenerate with gen:rbac)', async () => {
+    // @ts-expect-error — plain ESM script without type declarations
+    const { buildCatalog } = await import('../../../scripts/gen-rbac-catalog.mjs');
+    const doc = readFileSync(resolve(__dirname, '../../../../../docs/04-shared-platform/RBAC.md'), 'utf8');
+    const fromDoc = buildCatalog(doc);
+    expect(fromDoc.roles).toEqual([...ROLES]);
+    expect(fromDoc.permissions).toEqual([...PERMISSIONS]);
+    expect(fromDoc.grants).toEqual(GRANTS);
+  });
+
+  it('has the 13 system roles from PERSONAS.md', () => {
+    expect(ROLES).toHaveLength(13);
+    expect(ROLES).toContain('auditor');
+  });
+
+  it('contains only well-formed permission keys, each granted to at least one role', () => {
+    const granted = new Set(Object.values(GRANTS).flatMap((g) => Object.keys(g)));
+    for (const p of PERMISSIONS) {
+      expect(p).toMatch(/^[a-z_]+(\.[a-z_]+)+$/);
+      expect(granted.has(p), p).toBe(true);
+    }
+    expect(new Set(PERMISSIONS).size).toBe(PERMISSIONS.length);
+  });
+});
+
+describe('can()', () => {
+  it('follows the matrix: strata_manager may approve budgets but not manage tenants (RBAC-N08)', () => {
+    const p = who(grant('strata_manager'));
+    expect(can(p, 'strata.budget.approve').allowed).toBe(true);
+    expect(can(p, 'platform.tenant.manage').allowed).toBe(false);
+  });
+
+  it('never lets read-only grants or the auditor write (RBAC-N09)', () => {
+    const auditor = who(grant('auditor'));
+    expect(can(auditor, 'strata.arrears.manage').allowed).toBe(true); // R in the matrix: read
+    expect(can(auditor, 'strata.arrears.manage', undefined, true).allowed).toBe(false);
+    for (const p of PERMISSIONS) expect(can(auditor, p, undefined, true).allowed).toBe(false);
+    const committee = who(grant('committee_member', 'scheme', 's1'));
+    expect(can(committee, 'strata.scheme.read', { schemeId: 's1' }, true).allowed).toBe(false); // R(scheme)
+  });
+
+  it('respects assignment scope: scheme, lot, region/property, supplier and client', () => {
+    const committee = who(grant('committee_member', 'scheme', 's1'));
+    expect(can(committee, 'strata.invoice.approve', { schemeId: 's1' }, true).allowed).toBe(true);
+    expect(can(committee, 'strata.invoice.approve', { schemeId: 's2' }, true).allowed).toBe(false); // RBAC-N02 → service returns 404
+    expect(scopeContains(grant('owner', 'lot', 'l1'), { schemeId: 's1', lotId: 'l1' })).toBe(true);
+    expect(scopeContains(grant('owner', 'lot', 'l1'), { schemeId: 's1', lotId: 'l2' })).toBe(false);
+    expect(scopeContains(grant('fm_client', 'client', 'c1'), { propertyId: 'p1', clientId: 'c2' })).toBe(false);
+    expect(scopeContains(grant('contractor', 'supplier', 'x'), { supplierId: 'x' })).toBe(true);
+    expect(scopeContains(grant('strata_manager', 'tenant'), {})).toBe(true);
+  });
+
+  it('reports the access kind services must enforce (own, acl)', () => {
+    expect(can(who(grant('owner', 'lot', 'l1')), 'strata.ledger.read', { lotId: 'l1' })).toMatchObject({ allowed: true, access: 'own', note: 'lot' });
+    expect(can(who(grant('owner', 'lot', 'l1')), 'document.read', { lotId: 'l1' })).toMatchObject({ allowed: true, access: 'acl' });
+    expect(can(undefined, 'strata.scheme.read').allowed).toBe(false);
+    expect(can(who(grant('not_a_role')), 'strata.scheme.read').allowed).toBe(false);
+  });
+
+  it('lists permissions for /me', () => {
+    const perms = permissionsOf([grant('fm_coordinator')]);
+    expect(perms).toContain('fm.request.triage');
+    expect(perms).not.toContain('fm.sla.manage');
+  });
+});
+
+describe('API-PERM-01: route coverage', () => {
+  it('every route in the application declares @Permission or @Public', async () => {
+    const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
+    try {
+      const routes = listRoutes(app);
+      expect(routes.length).toBeGreaterThan(0);
+      expect(unguardedRoutes(app)).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('detects a route that has neither', async () => {
+    @Controller('leaky')
+    class LeakyController {
+      @Get()
+      read() {
+        return 'x';
+      }
+      @Post()
+      write() {
+        return 'y';
+      }
+    }
+    @Module({ controllers: [LeakyController], imports: [AppModule] })
+    class LeakyModule {}
+    const app = await NestFactory.createApplicationContext(LeakyModule, { logger: false });
+    try {
+      expect(unguardedRoutes(app).map((r) => `${r.method} ${r.path}`)).toEqual(['GET /leaky', 'POST /leaky']);
+    } finally {
+      await app.close();
+    }
+  });
+});
