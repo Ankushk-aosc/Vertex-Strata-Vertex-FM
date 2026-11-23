@@ -55,6 +55,8 @@ export interface AppErrorOptions {
   retryAfter?: number;
   /** Extra Problem members, e.g. { checks } on readiness. Never put internals here. */
   extensions?: Record<string, unknown>;
+  /** Extra response headers, e.g. WWW-Authenticate on 401. */
+  headers?: Record<string, string>;
 }
 
 export class AppError extends Error {
@@ -62,6 +64,7 @@ export class AppError extends Error {
   readonly errors?: FieldError[];
   readonly retryAfter?: number;
   readonly extensions?: Record<string, unknown>;
+  readonly headers?: Record<string, string>;
 
   constructor(
     readonly status: number,
@@ -74,6 +77,7 @@ export class AppError extends Error {
     this.errors = options.errors;
     this.retryAfter = options.retryAfter;
     this.extensions = options.extensions;
+    this.headers = options.headers;
   }
 }
 
@@ -82,7 +86,12 @@ export const Errors = {
   invalidCursor: () => new AppError(400, 'INVALID_CURSOR', { detail: 'The cursor is invalid or does not match this query' }),
   unknownFilter: (errors: FieldError[]) =>
     new AppError(400, 'UNKNOWN_FILTER', { detail: `${errors.length} unknown query parameter(s)`, errors }),
-  unauthenticated: (detail = 'Authentication is required') => new AppError(401, 'UNAUTHENTICATED', { detail }),
+  /** 401 with WWW-Authenticate (RFC 6750): `invalid_token` when a token was sent but rejected. */
+  unauthenticated: (detail = 'Authentication is required', invalidToken = false) =>
+    new AppError(401, 'UNAUTHENTICATED', {
+      detail,
+      headers: { 'WWW-Authenticate': invalidToken ? 'Bearer error="invalid_token"' : 'Bearer' },
+    }),
   forbidden: (detail = 'You do not have permission to do this') => new AppError(403, 'FORBIDDEN', { detail }),
   /** Also used for resources that exist but are out of the caller's scope (prevents enumeration). */
   notFound: (detail = 'The resource was not found') => new AppError(404, 'NOT_FOUND', { detail }),

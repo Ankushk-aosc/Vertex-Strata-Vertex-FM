@@ -2,15 +2,12 @@
  * A test-only app for the API core: AppModule plus a small "schemes" resource that exercises the tenant
  * transaction, ScopedRepository, idempotency, keyset pagination and optimistic locking end to end.
  *
- * TestPrincipalGuard stands in for the VX-004 AuthGuard by reading x-test-tenant / x-test-actor headers.
- * It exists only in this test module; the real app never trusts a client-supplied tenant.
+ * Requests authenticate through the real AuthGuard (VX-004) with tokens from test/support/test-issuer.ts.
  */
 import { randomUUID } from 'node:crypto';
 import {
   Body,
-  type CanActivate,
   Controller,
-  type ExecutionContext,
   Get,
   Headers,
   Inject,
@@ -22,8 +19,7 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply } from 'fastify';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { AppModule } from '../../src/app.module';
@@ -45,19 +41,6 @@ export interface SchemeRow {
   status: string;
   version: number;
   created_at: Date;
-}
-
-@Injectable()
-class TestPrincipalGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
-    const req = context.switchToHttp().getRequest<FastifyRequest>();
-    const tenantId = req.headers['x-test-tenant'];
-    const actorId = req.headers['x-test-actor'];
-    if (typeof tenantId === 'string' && typeof actorId === 'string') {
-      req.principal = { tenantId, actorId, actorType: 'user' };
-    }
-    return true;
-  }
 }
 
 @Injectable()
@@ -144,6 +127,6 @@ class SchemeTestController {
 @Module({
   imports: [AppModule],
   controllers: [SchemeTestController],
-  providers: [SchemeRepository, { provide: APP_GUARD, useClass: TestPrincipalGuard }],
+  providers: [SchemeRepository],
 })
 export class ApiCoreTestModule {}

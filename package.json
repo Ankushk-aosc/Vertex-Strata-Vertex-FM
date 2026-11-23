@@ -16,7 +16,8 @@
     "db:migrate": "pnpm --filter @vertex/api run migrate",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
-    "infra:ps": "docker compose ps"
+    "infra:ps": "docker compose ps",
+    "db:seed": "pnpm --filter @vertex/api seed:identity"
   },
   "devDependencies": {
     "@vertex/eslint-config": "workspace:*",

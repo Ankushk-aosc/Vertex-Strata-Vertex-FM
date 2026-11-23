@@ -1,0 +1,43 @@
+{
+  "realm": "corp-idp",
+  "enabled": true,
+  "displayName": "Northshore corporate IdP (local test, stands in for Entra ID)",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "clients": [
+    {
+      "clientId": "vertex-broker",
+      "name": "Vertex broker",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "dev-only-corp-broker-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8080/realms/vertex/broker/corp/endpoint"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "dana.sso@northshore.example",
+      "email": "dana.sso@northshore.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Dana",
+      "lastName": "SSO",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev-only-Vertex-2026!",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

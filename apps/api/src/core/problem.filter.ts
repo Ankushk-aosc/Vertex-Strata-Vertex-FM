@@ -89,6 +89,7 @@ export class ProblemFilter implements ExceptionFilter {
     else req.log.debug({ code: error.code, status: error.status }, 'request rejected');
 
     if (error.retryAfter !== undefined) reply.header('Retry-After', String(error.retryAfter));
+    for (const [name, value] of Object.entries(error.headers ?? {})) reply.header(name, value);
     reply
       .status(error.status)
       .header('Content-Type', 'application/problem+json; charset=utf-8')

@@ -1,0 +1,20 @@
+{
+  "_comment": "Synthetic identity seed (docs/15-build/SEED_DATA.md, Users). Fixed UUIDs: each user's id is also its Keycloak user id (kc_subject). All names and addresses are fictional. The shared dev password is SEED_USER_PASSWORD in .env.example. Owners, committee members, occupiers, contractors' roles and FM clients need lots, suppliers and clients, so they are added by VX-021, VX-042 and VX-045.",
+  "tenants": [
+    { "id": "11111111-1111-4111-8111-111111111111", "name": "Northshore Strata & Facilities", "slug": "northshore", "products": ["strata", "fm"], "jurisdiction": "AU-QLD" },
+    { "id": "22222222-2222-4222-8222-222222222222", "name": "Riverbend Property Services", "slug": "riverbend", "products": ["strata", "fm"], "jurisdiction": "AU-NSW" }
+  ],
+  "users": [
+    { "id": "a1000000-0000-4000-8000-000000000001", "email": "admin@northshore.example", "name": "Alex Admin", "staff": true, "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": ["tenant_admin"] }] },
+    { "id": "a1000000-0000-4000-8000-000000000002", "email": "maya.manager@northshore.example", "name": "Maya Manager", "staff": true, "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": ["strata_manager"] }] },
+    { "id": "a1000000-0000-4000-8000-000000000003", "email": "sam.accounts@northshore.example", "name": "Sam Accounts", "staff": true, "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": ["strata_accountant"] }] },
+    { "id": "a1000000-0000-4000-8000-000000000004", "email": "fiona.fm@northshore.example", "name": "Fiona Facilities", "staff": true, "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": ["fm_manager"] }] },
+    { "id": "a1000000-0000-4000-8000-000000000005", "email": "carl.coord@northshore.example", "name": "Carl Coordinator", "staff": true, "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": ["fm_coordinator"] }] },
+    { "id": "a1000000-0000-4000-8000-000000000006", "email": "tara.tech@northshore.example", "name": "Tara Technician", "staff": true, "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": ["technician"] }] },
+    { "id": "a1000000-0000-4000-8000-000000000007", "email": "tom.tech@northshore.example", "name": "Tom Technician", "staff": true, "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": ["technician"] }] },
+    { "id": "a1000000-0000-4000-8000-000000000008", "email": "audit@northshore.example", "name": "Avery Auditor", "staff": true, "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": ["auditor"] }] },
+    { "id": "a1000000-0000-4000-8000-000000000009", "email": "sparky@brightelectrical.example", "name": "Sparky Bright", "staff": false, "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": [] }, { "tenant": "22222222-2222-4222-8222-222222222222", "roles": [] }] },
+    { "id": "a2000000-0000-4000-8000-000000000001", "email": "riley.manager@riverbend.example", "name": "Riley Manager", "staff": true, "memberships": [{ "tenant": "22222222-2222-4222-8222-222222222222", "roles": ["strata_manager"] }] },
+    { "id": "a1000000-0000-4000-8000-000000000010", "email": "dana.sso@northshore.example", "name": "Dana SSO", "staff": true, "sso": "corp", "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": ["strata_manager"] }] }
+  ]
+}

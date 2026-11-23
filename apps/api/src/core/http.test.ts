@@ -9,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { LogCapture } from '../../test/support/log-capture';
 import { AppModule } from '../app.module';
+import { Public } from '../auth/public.decorator';
 import { createApp } from '../bootstrap';
 import { AppError } from './errors';
 import { ZodPipe } from './validation';
@@ -23,6 +24,8 @@ const SECRETS = {
 
 const echoSchema = z.object({ name: z.string().min(1), lots: z.number().int().positive() });
 
+// Public: these tests cover error and logging behaviour, not authentication (see test/db/auth.test.ts).
+@Public()
 @Controller('_test')
 class TestController {
   @Get('boom')

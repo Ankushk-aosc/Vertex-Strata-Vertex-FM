@@ -13,6 +13,19 @@ export interface Principal {
   tenantId: string;
   actorId: string;
   actorType: 'user' | 'portal_user' | 'service';
+  /** Identity-provider subject (Keycloak user id) the principal was resolved from. */
+  subject?: string;
+  /** Set for users: the active membership in tenantId. */
+  membershipId?: string;
+  /** Role assignments loaded server-side for this tenant (never trusted from the token, ADR-016). */
+  roles?: RoleGrant[];
+}
+
+export interface RoleGrant {
+  role: string;
+  scopeType: string;
+  scopeId: string | null;
+  approvalLimitCents: number | null;
 }
 
 declare module 'fastify' {

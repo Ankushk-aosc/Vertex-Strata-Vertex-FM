@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from './auth/auth.module';
 import { ConfigModule } from './core/config.module';
 import { CoreModule } from './core/core.module';
 import { HealthController } from './core/health.controller';
@@ -8,7 +9,7 @@ import { HealthController } from './core/health.controller';
  * strata and fm never import each other's internals (docs/15-build/REPOSITORY_STRUCTURE.md).
  */
 @Module({
-  imports: [ConfigModule, CoreModule],
+  imports: [ConfigModule, CoreModule, AuthModule],
   controllers: [HealthController],
 })
 export class AppModule {}
