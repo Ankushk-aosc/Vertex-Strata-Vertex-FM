@@ -1,14 +1,25 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
 import { AuthGuard } from './auth.guard';
 import { IdentityService } from './identity.service';
 import { JwtVerifier } from './jwt-verifier';
 import { KeycloakAdmin } from './keycloak-admin';
 import { MeController } from './me.controller';
+import { PermissionGuard } from './rbac/rbac';
 
-/** Authentication (VX-004): Keycloak JWTs, server-side membership and role resolution, /me. */
+/**
+ * Authentication (VX-004) and route authorisation (VX-005). Guard order matters: AuthGuard sets the principal,
+ * then PermissionGuard checks the route's @Permission against the principal's server-side roles.
+ */
 @Module({
-  providers: [JwtVerifier, IdentityService, KeycloakAdmin, { provide: APP_GUARD, useClass: AuthGuard }],
+  imports: [DiscoveryModule],
+  providers: [
+    JwtVerifier,
+    IdentityService,
+    KeycloakAdmin,
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: PermissionGuard },
+  ],
   controllers: [MeController],
   exports: [IdentityService],
 })

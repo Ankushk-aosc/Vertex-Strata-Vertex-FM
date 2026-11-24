@@ -23,6 +23,7 @@ import type { FastifyReply } from 'fastify';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { AppModule } from '../../src/app.module';
+import { Permission } from '../../src/auth/rbac/rbac';
 import type { AppConfig } from '../../src/config';
 import { APP_CONFIG } from '../../src/core/config.module';
 import { TenantTransaction } from '../../src/core/database';
@@ -79,6 +80,7 @@ class SchemeTestController {
   ) {}
 
   @Post()
+  @Permission('strata.scheme.manage')
   @Idempotent()
   create(@Body(new ZodPipe(createSchema)) body: z.infer<typeof createSchema>) {
     return this.tenantTx.run(async (tx) => {
@@ -93,6 +95,7 @@ class SchemeTestController {
   }
 
   @Get()
+  @Permission('strata.scheme.read')
   list(@Query() query: Record<string, unknown>): Promise<Page<Record<string, unknown>>> {
     const list = parseListQuery(query, schemeSpec);
     return this.tenantTx.run((tx) =>
@@ -104,6 +107,7 @@ class SchemeTestController {
   }
 
   @Get(':id')
+  @Permission('strata.scheme.read')
   async get(@Param('id') id: string, @Res({ passthrough: true }) reply: FastifyReply) {
     const row = await this.tenantTx.run(() => this.schemes.getById(id));
     setEtag(reply, row.version);
@@ -111,6 +115,7 @@ class SchemeTestController {
   }
 
   @Patch(':id')
+  @Permission('strata.scheme.manage')
   async patch(
     @Param('id') id: string,
     @Headers('if-match') ifMatch: string | undefined,

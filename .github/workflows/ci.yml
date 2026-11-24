@@ -28,6 +28,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      # Generated files (OpenAPI types, RBAC catalogue) must match their source documents.
+      - run: pnpm generated:check
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build

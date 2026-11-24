@@ -17,7 +17,8 @@
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
     "infra:ps": "docker compose ps",
-    "db:seed": "pnpm --filter @vertex/api seed:identity"
+    "db:seed": "pnpm --filter @vertex/api seed:identity",
+    "generated:check": "pnpm --filter @vertex/contracts gen:check && pnpm --filter @vertex/api exec node scripts/gen-rbac-catalog.mjs --check"
   },
   "devDependencies": {
     "@vertex/eslint-config": "workspace:*",

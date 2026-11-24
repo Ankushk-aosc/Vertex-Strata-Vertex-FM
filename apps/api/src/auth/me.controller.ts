@@ -8,6 +8,7 @@ import type { Db } from '../core/request-context';
 import { ZodPipe } from '../core/validation';
 import { IdentityService } from './identity.service';
 import { KeycloakAdmin } from './keycloak-admin';
+import { AUTHENTICATED, Permission, permissionsOf } from './rbac/rbac';
 
 const switchSchema = z.object({ tenantId: z.string().uuid() });
 
@@ -18,7 +19,8 @@ interface TenantRow {
   products: string[];
 }
 
-/** GET /me and POST /me/tenant-switch (docs/07-api/API_CATALOG.md, Platform). */
+/** GET /me and POST /me/tenant-switch (docs/07-api/API_CATALOG.md, Platform; permission "authenticated"). */
+@Permission(AUTHENTICATED)
 @Controller('me')
 export class MeController {
   constructor(
@@ -47,11 +49,14 @@ export class MeController {
     // platform.users is global (not tenant-scoped); the id comes from the verified principal.
     const user = (await sql<{ id: string; email: string; name: string }>`SELECT id, email, name FROM platform.users WHERE id = ${p.actorId}`.execute(this.db)).rows[0];
     const tenants = await this.ownTenants(p.actorId);
+    const roles = p.roles ?? [];
+    // Shape follows the OPENAPI.yaml `Me` schema (user, tenant, roles, permissions) plus membershipId and tenants.
     return {
       user,
-      activeTenant: tenants.find((t) => t.id === p.tenantId),
+      tenant: tenants.find((t) => t.id === p.tenantId),
       membershipId: p.membershipId,
-      roles: p.roles ?? [],
+      roles,
+      permissions: permissionsOf(roles),
       tenants,
     };
   }

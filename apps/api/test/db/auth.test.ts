@@ -128,7 +128,9 @@ describe('membership and tenant (server-side)', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.user).toMatchObject({ id: maya.userId, email: maya.email });
-    expect(body.activeTenant.id).toBe(tenantA);
+    expect(body.tenant.id).toBe(tenantA);
+    expect(body.permissions).toContain('strata.budget.approve');
+    expect(body.permissions).not.toContain('platform.tenant.manage');
     expect(body.membershipId).toBe(maya.membershipId);
     expect(body.roles).toEqual([{ role: 'strata_manager', scopeType: 'tenant', scopeId: null, approvalLimitCents: null }]);
     expect(body.tenants.map((t: { id: string }) => t.id).sort()).toEqual([tenantA, tenantB].sort());
