@@ -288,6 +288,46 @@ export const INITIAL_SUPPLIERS: UiSupplier[] = [
   },
 ];
 
+export interface UiNotification {
+  id: string;
+  type: 'email' | 'sms' | 'in_app';
+  recipient: string;
+  title: string;
+  message: string;
+  sentAt: string;
+  read: boolean;
+}
+
+export const INITIAL_NOTIFICATIONS: UiNotification[] = [
+  {
+    id: 'notif-1',
+    type: 'email',
+    recipient: 'dispatch@apexlifts.com.au',
+    title: 'Work Order Dispatched: WO-2026-00101',
+    message: 'Contractor assigned to Main Lobby Lift Car 1 Entrapment (Priority: P1, SLA: 4h).',
+    sentAt: new Date(Date.now() - 3600 * 3000).toISOString(),
+    read: false,
+  },
+  {
+    id: 'notif-2',
+    type: 'sms',
+    recipient: '+61 400 987 654 (Building Manager)',
+    title: 'SMS Alert: P1 Emergency Sump Alarm',
+    message: 'High water level alarm triggered at Horizon Tower Basement 2. Work order WO-2026-00102 dispatched.',
+    sentAt: new Date(Date.now() - 3600 * 2000).toISOString(),
+    read: false,
+  },
+  {
+    id: 'notif-3',
+    type: 'email',
+    recipient: 'sarah.j@horizonowners.com.au',
+    title: 'Service Request Ingested (SR-901)',
+    message: 'Your service request has been triaged. Target resolution response within 4 hours.',
+    sentAt: new Date(Date.now() - 3600 * 4000).toISOString(),
+    read: true,
+  },
+];
+
 export const INITIAL_AUDIT_EVENTS: UiAuditEvent[] = [
   {
     id: 'aud-001',

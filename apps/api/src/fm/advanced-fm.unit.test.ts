@@ -102,4 +102,31 @@ describe('Advanced FM Domain Services (VX-045, VX-046, VX-047)', () => {
       expect(plan.totalCapexCents).toBe(expectedTotal);
     });
   });
+
+  describe('FmNotificationService (VX-009 Notifications)', () => {
+    it('enqueues notification in outbox and records audit trail', async () => {
+      const { FmNotificationService } = await import('./notifications.service');
+      const mockAudit = { record: vi.fn().mockResolvedValue(undefined) } as any;
+      const mockOutbox = { insert: vi.fn().mockResolvedValue('outbox-notif-1') } as any;
+      const service = new FmNotificationService(mockOutbox, mockAudit);
+
+      const res = await service.sendNotification(dummyTx, {
+        tenantId: 't-1',
+        channel: 'email',
+        recipient: 'contractor@apex.com.au',
+        subject: 'Work Order WO-2026-00101 Dispatched',
+        body: 'Please proceed with lift door repair.',
+      });
+
+      expect(res.status).toBe('queued');
+      expect(mockOutbox.insert).toHaveBeenCalledWith(
+        dummyTx,
+        expect.objectContaining({ type: 'notification.email.dispatch' })
+      );
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        dummyTx,
+        expect.objectContaining({ action: 'notification.email_dispatched' })
+      );
+    });
+  });
 });

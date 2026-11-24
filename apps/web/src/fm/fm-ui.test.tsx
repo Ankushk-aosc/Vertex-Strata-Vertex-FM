@@ -147,5 +147,18 @@ describe('FM Frontend UI Components', () => {
       fireEvent.click(auditTab);
       expect(screen.getByText('Cryptographically Chained Audit Trail')).toBeTruthy();
     });
+
+    it('toggles notification center and views sent alerts', () => {
+      render(<FmConsole />);
+
+      const bellBtn = screen.getByTestId('notification-bell');
+      expect(bellBtn).toBeTruthy();
+
+      // Open drawer
+      fireEvent.click(bellBtn);
+      expect(screen.getByTestId('notification-drawer')).toBeTruthy();
+      expect(screen.getByText('Notification Dispatch Center')).toBeTruthy();
+      expect(screen.getByText(/Work Order Dispatched: WO-2026-00101/)).toBeTruthy();
+    });
   });
 });

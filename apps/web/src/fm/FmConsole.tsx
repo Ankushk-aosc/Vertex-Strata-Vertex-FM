@@ -7,10 +7,12 @@ import {
   INITIAL_WORK_ORDERS,
   INITIAL_SUPPLIERS,
   INITIAL_AUDIT_EVENTS,
+  INITIAL_NOTIFICATIONS,
   type UiWorkOrder,
   type UiSupplier,
   type UiAuditEvent,
   type UiServiceRequest,
+  type UiNotification,
   type WorkOrderState,
 } from './types';
 
@@ -21,11 +23,29 @@ export function FmConsole() {
   const [workOrders, setWorkOrders] = useState<UiWorkOrder[]>(INITIAL_WORK_ORDERS);
   const [suppliers] = useState<UiSupplier[]>(INITIAL_SUPPLIERS);
   const [auditEvents, setAuditEvents] = useState<UiAuditEvent[]>(INITIAL_AUDIT_EVENTS);
+  const [notifications, setNotifications] = useState<UiNotification[]>(INITIAL_NOTIFICATIONS);
+  const [showNotifDrawer, setShowNotifDrawer] = useState(false);
+  const [activeToast, setActiveToast] = useState<UiNotification | null>(null);
 
   // Stats calculation
   const totalOrders = workOrders.length;
   const p1Count = workOrders.filter((w) => w.priority === 'P1' && w.status !== 'completed').length;
   const compliantSuppliersCount = suppliers.filter((s) => s.isAssignable).length;
+  const unreadNotifCount = notifications.filter((n) => !n.read).length;
+
+  const pushNotification = (notif: Omit<UiNotification, 'id' | 'sentAt' | 'read'>) => {
+    const newNotif: UiNotification = {
+      ...notif,
+      id: `notif-${Date.now()}`,
+      sentAt: new Date().toISOString(),
+      read: false,
+    };
+    setNotifications((prev) => [newNotif, ...prev]);
+    setActiveToast(newNotif);
+    setTimeout(() => {
+      setActiveToast((curr) => (curr?.id === newNotif.id ? null : curr));
+    }, 4500);
+  };
 
   const handleTransition = (id: string, nextState: WorkOrderState) => {
     setWorkOrders((prev) =>
@@ -38,13 +58,43 @@ export function FmConsole() {
       })
     );
 
-    // Append cryptographic audit record
     const targetOrder = workOrders.find((w) => w.id === id);
     if (!targetOrder) return;
 
+    // Trigger real notification depending on state
+    if (nextState === 'dispatched') {
+      pushNotification({
+        type: 'email',
+        recipient: targetOrder.assignedSupplierName || 'dispatch@contractor.com.au',
+        title: `Work Order Dispatched: ${targetOrder.reference}`,
+        message: `New job assigned: "${targetOrder.title}" at ${targetOrder.locationPath}. SLA priority: ${targetOrder.priority}.`,
+      });
+    } else if (nextState === 'in_progress') {
+      pushNotification({
+        type: 'in_app',
+        recipient: 'Building Manager',
+        title: `Work Started: ${targetOrder.reference}`,
+        message: `Technician has arrived on site and checked in for "${targetOrder.title}".`,
+      });
+    } else if (nextState === 'on_hold') {
+      pushNotification({
+        type: 'email',
+        recipient: 'fm.operations@horizonowners.com.au',
+        title: `Work Order On Hold: ${targetOrder.reference}`,
+        message: `Job placed on hold: "${targetOrder.title}". SLA clock paused.`,
+      });
+    } else if (nextState === 'completed') {
+      pushNotification({
+        type: 'email',
+        recipient: 'sarah.j@horizonowners.com.au (Requester)',
+        title: `Work Completed: ${targetOrder.reference}`,
+        message: `Repair completed for "${targetOrder.title}". Awaiting manager sign-off.`,
+      });
+    }
+
+    // Append cryptographic audit record
     const newSeq = auditEvents.length + 1;
     const prevHash = auditEvents[auditEvents.length - 1]?.hash || '0'.repeat(64);
-    // Simple deterministic hash simulation for UI demo
     const simulatedHash = Array.from({ length: 64 }, (_, i) =>
       ((newSeq * 31 + i * 17) % 16).toString(16)
     ).join('');
@@ -86,6 +136,22 @@ export function FmConsole() {
 
     const targetOrder = workOrders.find((w) => w.id === id);
     if (!targetOrder) return;
+
+    if (quote.approveAndDispatch) {
+      pushNotification({
+        type: 'email',
+        recipient: quote.supplierName,
+        title: `Quote Approved & Dispatched: ${targetOrder.reference}`,
+        message: `Your quote of $${(quote.costCents / 100).toFixed(2)} for "${targetOrder.title}" has been approved. Please dispatch technician.`,
+      });
+    } else {
+      pushNotification({
+        type: 'in_app',
+        recipient: 'Strata Committee',
+        title: `Quote Recorded: ${targetOrder.reference}`,
+        message: `Contractor ${quote.supplierName} submitted a quote of $${(quote.costCents / 100).toFixed(2)}.`,
+      });
+    }
 
     const newSeq = auditEvents.length + 1;
     const prevHash = auditEvents[auditEvents.length - 1]?.hash || '0'.repeat(64);
@@ -137,6 +203,14 @@ export function FmConsole() {
 
     setWorkOrders((prev) => [newOrder, ...prev]);
 
+    // Push notification to requester
+    pushNotification({
+      type: 'email',
+      recipient: data.requesterContact || 'resident@horizonowners.com.au',
+      title: `Service Request Received (${newRef})`,
+      message: `Hello ${data.requesterName}, your service request for "${data.title}" has been ingested with priority ${data.priority}.`,
+    });
+
     // Also record in audit trail
     const newSeq = auditEvents.length + 1;
     const prevHash = auditEvents[auditEvents.length - 1]?.hash || '0'.repeat(64);
@@ -166,8 +240,60 @@ export function FmConsole() {
     setActiveTab('work_orders');
   };
 
+  const markAllRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%', maxWidth: 1200, margin: '0 auto' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%', maxWidth: 1200, margin: '0 auto', position: 'relative' }}>
+      {/* Floating Real-Time Toast Notification */}
+      {activeToast && (
+        <div
+          data-testid="notification-toast"
+          style={{
+            position: 'fixed',
+            top: '1.5rem',
+            right: '1.5rem',
+            background: '#0f172a',
+            color: '#ffffff',
+            borderRadius: '10px',
+            padding: '1rem 1.25rem',
+            boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.3)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '0.75rem',
+            maxWidth: 380,
+            animation: 'fadeIn 0.3s ease-out',
+            border: '1px solid #334155',
+          }}
+        >
+          <span style={{ fontSize: '1.35rem' }}>
+            {activeToast.type === 'sms' ? '📱' : '📧'}
+          </span>
+          <div style={{ flex: 1 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase' }}>
+                Notification Sent ({activeToast.type.toUpperCase()})
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveToast(null)}
+                style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '1rem' }}
+              >
+                ✕
+              </button>
+            </div>
+            <div style={{ fontWeight: 600, fontSize: '0.875rem', marginTop: '0.2rem' }}>
+              {activeToast.title}
+            </div>
+            <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+              To: {activeToast.recipient}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header & KPI Summary */}
       <div
         style={{
@@ -191,26 +317,69 @@ export function FmConsole() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('new_request')}
-            style={{
-              background: '#0284c7',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '0.625rem 1.25rem',
-              fontWeight: 600,
-              fontSize: '0.875rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.375rem',
-              boxShadow: '0 2px 4px rgba(2, 132, 199, 0.3)',
-            }}
-          >
-            <span>+</span> Log Service Request
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            {/* Notification Bell Button */}
+            <button
+              type="button"
+              data-testid="notification-bell"
+              onClick={() => {
+                setShowNotifDrawer(!showNotifDrawer);
+                if (!showNotifDrawer) markAllRead();
+              }}
+              style={{
+                background: 'rgba(255, 255, 255, 0.1)',
+                border: '1px solid rgba(255, 255, 255, 0.2)',
+                borderRadius: '8px',
+                padding: '0.625rem 0.875rem',
+                color: '#ffffff',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                fontSize: '0.875rem',
+                fontWeight: 600,
+                position: 'relative',
+              }}
+            >
+              <span>🔔</span>
+              <span>Notifications</span>
+              {unreadNotifCount > 0 && (
+                <span
+                  style={{
+                    background: '#ef4444',
+                    color: '#ffffff',
+                    borderRadius: '10px',
+                    padding: '0.1rem 0.4rem',
+                    fontSize: '0.6875rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  {unreadNotifCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('new_request')}
+              style={{
+                background: '#0284c7',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '0.625rem 1.25rem',
+                fontWeight: 600,
+                fontSize: '0.875rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.375rem',
+                boxShadow: '0 2px 4px rgba(2, 132, 199, 0.3)',
+              }}
+            >
+              <span>+</span> Log Service Request
+            </button>
+          </div>
         </div>
 
         {/* Metrics Grid */}
@@ -268,6 +437,80 @@ export function FmConsole() {
           </div>
         </div>
       </div>
+
+      {/* Slide-out / Dropdown Notification Center */}
+      {showNotifDrawer && (
+        <div
+          data-testid="notification-drawer"
+          style={{
+            position: 'absolute',
+            top: '5.5rem',
+            right: 0,
+            width: 380,
+            background: '#ffffff',
+            borderRadius: '12px',
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.15)',
+            zIndex: 100,
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            style={{
+              padding: '0.875rem 1rem',
+              background: '#0f172a',
+              color: '#ffffff',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <div style={{ fontWeight: 700, fontSize: '0.875rem', display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+              <span>🔔</span> Notification Dispatch Center
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowNotifDrawer(false)}
+              style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
+            >
+              ✕
+            </button>
+          </div>
+
+          <div style={{ maxHeight: 360, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+            {notifications.map((notif) => (
+              <div
+                key={notif.id}
+                style={{
+                  padding: '0.75rem 1rem',
+                  borderBottom: '1px solid #f1f5f9',
+                  background: notif.read ? '#ffffff' : '#f8fafc',
+                  display: 'flex',
+                  gap: '0.75rem',
+                }}
+              >
+                <span style={{ fontSize: '1.25rem' }}>{notif.type === 'sms' ? '📱' : '📧'}</span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 600, fontSize: '0.8125rem', color: '#0f172a' }}>
+                      {notif.title}
+                    </span>
+                    <span style={{ fontSize: '0.6875rem', color: '#94a3b8' }}>
+                      {new Date(notif.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>
+                    {notif.message}
+                  </div>
+                  <div style={{ fontSize: '0.6875rem', color: '#0284c7', marginTop: '0.25rem', fontWeight: 500 }}>
+                    Recipient: {notif.recipient}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Navigation Tabs */}
       <div
