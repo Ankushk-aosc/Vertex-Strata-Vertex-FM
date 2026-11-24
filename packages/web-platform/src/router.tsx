@@ -1,0 +1,184 @@
+/**
+ * Router shared by the product apps. The platform owns sign-in (/login, /auth/callback), the session guard, the
+ * staff shell at /app with the product-licence gate, and the shared areas (/app/common/*, /app/settings/*).
+ * Each product app adds its own routes: product pages under /app and its own top-level areas
+ * (docs/08-ux/INFORMATION_ARCHITECTURE.md — Strata: /portal, /pay/{token}; FM: /field, /fm-portal).
+ * Protected areas redirect to /login?returnTo=<deep link>; after sign-in the user returns to that link.
+ */
+import type { Me } from '@vertex/contracts';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type AnyRoute,
+  type RouterHistory,
+  Outlet,
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  redirect,
+  useParams,
+  useRouter,
+  useSearch,
+} from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
+import type { Api } from './api';
+import { type Auth, safeReturnTo } from './auth';
+import { PRODUCT_NAMES, PRODUCTS, type Product, type RuntimeConfig } from './config';
+import { type MenuSection, SHARED_SECTIONS, isLicensed } from './menu';
+import { AppShell, HomePage, NotBuiltYet, ProductNotLicensed, type ProductLink } from './shell';
+
+export interface RouterContext {
+  auth: Auth;
+  api: Api;
+  queryClient: QueryClient;
+}
+
+/** What a product app contributes. Everything else comes from the platform. */
+export interface ProductDefinition {
+  product: Product;
+  /** The product's own menu section(s); the shared sections are appended by the platform. */
+  sections: MenuSection[];
+  /** Product routes. `app` is the /app shell (children render inside it); `root` is for top-level areas. */
+  routes?: (parents: ProductRouteParents) => { app?: AnyRoute[]; root?: AnyRoute[] };
+}
+
+export interface ProductRouteParents {
+  root: AnyRoute;
+  app: AnyRoute;
+  /** beforeLoad guard for protected top-level areas. */
+  requireSession: typeof requireSession;
+}
+
+/** beforeLoad for protected areas: no valid session → /login with the deep link. */
+export async function requireSession({ context, location }: { context: RouterContext; location: { href: string } }) {
+  const s = await context.auth.session();
+  if (!s || s.expired) throw redirect({ to: '/login', search: { returnTo: location.href } });
+}
+
+const otherProductLink = (product: Product, me: Me, appUrls: RuntimeConfig['appUrls']): ProductLink | undefined => {
+  const other = PRODUCTS.find((p) => p !== product && isLicensed(me, p));
+  return other ? { product: other, name: PRODUCT_NAMES[other], url: appUrls[other] } : undefined;
+};
+
+export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfig['appUrls'], context: RouterContext, history?: RouterHistory) {
+  const root = createRootRouteWithContext<RouterContext>()({ component: () => <Outlet /> });
+  const sections = [...def.sections, ...SHARED_SECTIONS];
+
+  const indexRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/',
+    beforeLoad: () => {
+      throw redirect({ to: '/app' });
+    },
+  });
+
+  const loginRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/login',
+    validateSearch: (s: Record<string, unknown>) => ({ returnTo: safeReturnTo(s.returnTo) }),
+    component: function Login() {
+      const { returnTo } = useSearch({ strict: false }) as { returnTo: string };
+      const { auth } = loginRoute.useRouteContext();
+      const started = useRef(false);
+      useEffect(() => {
+        if (started.current) return;
+        started.current = true;
+        void auth.login(returnTo);
+      }, [auth, returnTo]);
+      return <p role="status">Redirecting to sign in…</p>;
+    },
+  });
+
+  const callbackRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/auth/callback',
+    component: function Callback() {
+      const { auth } = callbackRoute.useRouteContext();
+      const router = useRouter();
+      const [error, setError] = useState<string>();
+      const done = useRef(false);
+      useEffect(() => {
+        if (done.current) return;
+        done.current = true;
+        auth
+          .completeLogin()
+          .then((to: string) => router.history.replace(to))
+          .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+      }, [auth, router]);
+      return error ? <p role="alert">Sign-in failed: {error}</p> : <p role="status">Signing in…</p>;
+    },
+  });
+
+  const appRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/app',
+    beforeLoad: requireSession,
+    component: function StaffApp() {
+      const { auth, api } = appRoute.useRouteContext();
+      const qc = useQueryClient();
+      const router = useRouter();
+      const me = useQuery({
+        queryKey: ['me'],
+        queryFn: async () => {
+          const { data, error } = await api.GET('/me');
+          if (error || !data) throw new Error('Could not load your profile');
+          return data;
+        },
+      });
+      if (me.isPending) return <p role="status">Loading…</p>;
+      if (me.isError) return <p role="alert">{me.error.message}</p>;
+      const other = otherProductLink(def.product, me.data, appUrls);
+      if (!isLicensed(me.data, def.product)) return <ProductNotLicensed product={def.product} me={me.data} otherProduct={other} onLogout={() => void auth.logout()} />;
+      return (
+        <AppShell
+          product={def.product}
+          me={me.data}
+          sections={sections}
+          otherProduct={other}
+          onLogout={() => void auth.logout()}
+          onSwitchTenant={async (tenantId) => {
+            const { error } = await api.POST('/me/tenant-switch', { body: { tenantId } });
+            if (error) return;
+            await auth.refresh(router.state.location.href);
+            await qc.invalidateQueries();
+          }}
+        />
+      );
+    },
+  });
+
+  const appHome = createRoute({
+    getParentRoute: () => appRoute,
+    path: '/',
+    component: function Home() {
+      const me = useQueryClient().getQueryData<Me>(['me']);
+      return me ? <HomePage me={me} product={def.product} /> : null;
+    },
+  });
+
+  // Areas not built yet (shared and product) render a placeholder inside the shell.
+  const appAny = createRoute({
+    getParentRoute: () => appRoute,
+    path: '$',
+    component: function Area() {
+      const { _splat } = useParams({ strict: false }) as { _splat?: string };
+      return <NotBuiltYet title={_splat ?? ''} />;
+    },
+  });
+
+  const product = def.routes?.({ root, app: appRoute, requireSession }) ?? {};
+  const routeTree = root.addChildren([indexRoute, loginRoute, callbackRoute, appRoute.addChildren([appHome, ...(product.app ?? []), appAny]), ...(product.root ?? [])]);
+
+  return createRouter({ routeTree, context, history, defaultNotFoundComponent: () => <NotBuiltYet title="Page not found" /> });
+}
+
+/** A protected top-level area that a later backlog item builds (e.g. /portal, /field). */
+export function placeholderArea(parents: ProductRouteParents, path: string, title: string, opts: { public?: boolean } = {}) {
+  return createRoute({
+    getParentRoute: () => parents.root,
+    path,
+    ...(opts.public ? {} : { beforeLoad: parents.requireSession }),
+    component: () => <NotBuiltYet title={title} />,
+  });
+}
+
+export { QueryClient, QueryClientProvider };

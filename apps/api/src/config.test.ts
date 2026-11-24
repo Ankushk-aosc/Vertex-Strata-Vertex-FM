@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig } from './config';
+import { allowedOrigins, loadConfig } from './config';
 
 describe('loadConfig', () => {
   it('uses local compose defaults outside production', () => {
@@ -22,5 +22,28 @@ describe('loadConfig', () => {
   it('rejects malformed values', () => {
     expect(() => loadConfig({ NODE_ENV: 'development', PORT: 'not-a-port' })).toThrow(/PORT/);
     expect(() => loadConfig({ NODE_ENV: 'development', DATABASE_URL: 'nope' })).toThrow(/DATABASE_URL/);
+  });
+
+  it('allows only the configured product app origins (CORS), normalised, with optional extras', () => {
+    const cfg = loadConfig({ NODE_ENV: 'development', STRATA_APP_URL: 'https://strata.example.com/', FM_APP_URL: 'https://fm.example.com', CORS_EXTRA_ORIGINS: 'https://preview.example.com, ' });
+    expect(allowedOrigins(cfg)).toEqual(['https://strata.example.com', 'https://fm.example.com', 'https://preview.example.com']);
+    expect(allowedOrigins(loadConfig({ NODE_ENV: 'development' }))).toEqual(['http://localhost:5173', 'http://localhost:5174']);
+  });
+
+  it.each(['*', 'https://strata.example.com/app', 'strata.example.com', 'https://*.example.com'])('rejects %s as an app origin', (value) => {
+    expect(() => loadConfig({ NODE_ENV: 'development', STRATA_APP_URL: value })).toThrow(/STRATA_APP_URL/);
+    expect(() => loadConfig({ NODE_ENV: 'development', CORS_EXTRA_ORIGINS: value })).toThrow(/CORS_EXTRA_ORIGINS/);
+  });
+
+  it('requires https app origins in production', () => {
+    const prod = {
+      NODE_ENV: 'production', PORT: '3000', LOG_LEVEL: 'info', DATABASE_URL: 'postgres://u:p@db:5432/v', REDIS_URL: 'redis://r:6379', S3_ENDPOINT: 'https://s3.example.com',
+      S3_REGION: 'ap-southeast-2', S3_BUCKET_QUARANTINE: 'q', S3_BUCKET_DOCS: 'd', OIDC_ISSUER: 'https://auth.example.com/realms/vertex', OIDC_AUDIENCE: 'vertex-api',
+      SMTP_URL: 'smtp://mail:25', CLAMAV_HOST: 'clamav:3310', CURSOR_SECRET: 'x'.repeat(40), LOCAL_MASTER_KEY: 'y'.repeat(40), PAYMENTS_WEBHOOK_SECRET: 'z'.repeat(20), COLLECTIONS_WEBHOOK_SECRET: 'w'.repeat(20),
+      STRATA_APP_URL: 'https://strata.example.com', FM_APP_URL: 'https://fm.example.com',
+    };
+    expect(loadConfig(prod).FM_APP_URL).toBe('https://fm.example.com');
+    expect(() => loadConfig({ ...prod, FM_APP_URL: 'http://fm.example.com' })).toThrow(/FM_APP_URL: must use https/);
+    expect(() => loadConfig({ ...prod, STRATA_APP_URL: undefined })).toThrow(/STRATA_APP_URL/);
   });
 });

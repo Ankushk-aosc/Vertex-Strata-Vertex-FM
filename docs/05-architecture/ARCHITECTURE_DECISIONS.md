@@ -18,3 +18,4 @@
 | ADR-014 | Strata WO lightweight & separate from FM WO | Accepted | Single WO table | Decoupled modules; escalation link via external_refs |
 | ADR-015 | Shared Supplier & compliance across products | Accepted | Per-product suppliers | One compliance truth (EV-053, EV-077) |
 | ADR-016 | Server-side role resolution (not token roles) | Accepted | Roles in JWT | Fast revocation |
+| ADR-017 | Two independently deployed product web apps (strata.<domain>, fm.<domain>) on one shared platform, API and database ([PRODUCT_DEPLOYMENT.md](PRODUCT_DEPLOYMENT.md)) | Accepted (project requirement, 2026-11-24) | One web app; separate stacks per product | Per-product build/image/pipeline; shared code in packages; CORS allow-list; API enforces product licence (PRODUCT_NOT_LICENSED) |

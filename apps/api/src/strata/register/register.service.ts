@@ -124,8 +124,9 @@ export class RegisterService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  /** The owner portal is part of the Strata app, on its own domain. */
   get portalBase() {
-    return this.config.PUBLIC_BASE_URL;
+    return this.config.STRATA_APP_URL;
   }
 
   private get tx(): Tx {

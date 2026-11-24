@@ -19,6 +19,8 @@ export interface Principal {
   membershipId?: string;
   /** Role assignments loaded server-side for this tenant (never trusted from the token, ADR-016). */
   roles?: RoleGrant[];
+  /** Products the tenant licenses (platform.tenants.products), loaded server-side with the membership. */
+  products?: string[];
 }
 
 export interface RoleGrant {

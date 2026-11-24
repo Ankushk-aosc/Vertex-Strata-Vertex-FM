@@ -1,0 +1,36 @@
+# The two product web apps, each on its own (local) domain, against the shared API and identity provider.
+# Shows independent deployment locally: *.localhost resolves to 127.0.0.1 in browsers.
+#   docker compose -f infra/docker-compose.apps.yml up -d --build
+#   → http://strata.localhost:8081  and  http://fm.localhost:8082
+# Run the API with those origins allowed:
+#   STRATA_APP_URL=http://strata.localhost:8081 FM_APP_URL=http://fm.localhost:8082 pnpm --filter @vertex/api dev
+# Each service can be built, deployed and restarted without touching the other.
+name: vertex-apps
+services:
+  strata-web:
+    build:
+      context: ..
+      dockerfile: infra/web/Dockerfile
+      args: { APP: vertex-strata, PKG: "@vertex/strata-app" }
+    image: vertex-strata-web:local
+    ports: ["8081:80"]
+    environment:
+      STRATA_APP_URL: http://strata.localhost:8081
+      FM_APP_URL: http://fm.localhost:8082
+      API_BASE_URL: http://localhost:3000/api/v1
+      AUTH_BASE_URL: http://localhost:8080
+      OIDC_CLIENT_ID: vertex-strata
+
+  fm-web:
+    build:
+      context: ..
+      dockerfile: infra/web/Dockerfile
+      args: { APP: vertex-fm, PKG: "@vertex/fm-app" }
+    image: vertex-fm-web:local
+    ports: ["8082:80"]
+    environment:
+      STRATA_APP_URL: http://strata.localhost:8081
+      FM_APP_URL: http://fm.localhost:8082
+      API_BASE_URL: http://localhost:3000/api/v1
+      AUTH_BASE_URL: http://localhost:8080
+      OIDC_CLIENT_ID: vertex-fm

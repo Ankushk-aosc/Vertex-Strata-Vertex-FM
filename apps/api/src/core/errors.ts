@@ -12,6 +12,8 @@ export const ERROR_TITLES = {
   UNKNOWN_FILTER: 'Unknown filter',
   UNAUTHENTICATED: 'Authentication required',
   FORBIDDEN: 'Forbidden',
+  /** FT-SH-01: the tenant does not license the product whose route was called. */
+  PRODUCT_NOT_LICENSED: 'Product not licensed',
   NOT_FOUND: 'Not found',
   VERSION_CONFLICT: 'Version conflict',
   IDEMPOTENCY_KEY_REUSED: 'Idempotency key reused',
@@ -93,6 +95,7 @@ export const Errors = {
       headers: { 'WWW-Authenticate': invalidToken ? 'Bearer error="invalid_token"' : 'Bearer' },
     }),
   forbidden: (detail = 'You do not have permission to do this') => new AppError(403, 'FORBIDDEN', { detail }),
+  productNotLicensed: (product: string) => new AppError(403, 'PRODUCT_NOT_LICENSED', { detail: `Your organisation does not have Vertex ${product === 'fm' ? 'FM' : 'Strata'}` }),
   /** Also used for resources that exist but are out of the caller's scope (prevents enumeration). */
   notFound: (detail = 'The resource was not found') => new AppError(404, 'NOT_FOUND', { detail }),
   versionConflict: () =>

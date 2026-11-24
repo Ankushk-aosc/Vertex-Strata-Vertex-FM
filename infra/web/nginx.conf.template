@@ -1,0 +1,43 @@
+# Static product web app (docs/13-devops/DEPLOYMENT.md: Nginx serving the static build with CSP headers).
+# @API_ORIGIN@ and @AUTH_ORIGIN@ are filled at container start by 40-vertex-config.sh (the origins of API_BASE_URL and
+# AUTH_BASE_URL; CSP needs origins, as a source with a path matches only that exact path).
+server {
+  listen 80;
+  server_name _;
+  root /usr/share/nginx/html;
+  server_tokens off;
+
+  # The app may only talk to the shared API and the shared identity provider.
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' @API_ORIGIN@ @AUTH_ORIGIN@; frame-src @AUTH_ORIGIN@; form-action 'self' @AUTH_ORIGIN@; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" always;
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy strict-origin-when-cross-origin always;
+  add_header Permissions-Policy "camera=(self), geolocation=(self), microphone=()" always;
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  # Runtime config and the HTML shell are never cached, so a config change or a new release applies at once.
+  location = /config.js {
+    add_header Cache-Control "no-store" always;
+    add_header Content-Security-Policy "default-src 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
+  }
+
+  location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header X-Content-Type-Options nosniff always;
+    try_files $uri =404;
+  }
+
+  # Client-side routes (/app/..., /auth/callback, /portal, /field, ...) all serve the app shell.
+  location / {
+    add_header Cache-Control "no-cache" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' @API_ORIGIN@ @AUTH_ORIGIN@; frame-src @AUTH_ORIGIN@; form-action 'self' @AUTH_ORIGIN@; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    try_files $uri /index.html;
+  }
+}
