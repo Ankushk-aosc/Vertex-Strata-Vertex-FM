@@ -86,6 +86,10 @@ export const configSchema = z.object({
     .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean))
     .pipe(z.array(origin)),
   SMTP_URL: url,
+  /** Sender for outgoing email (VX-009). */
+  MAIL_FROM: z.string().min(3).default('Vertex <no-reply@vertex.local>'),
+  /** Mock SMS provider endpoint (apps/mocks POST /sms); a real carrier is UNKNOWN (U-32). */
+  SMS_PROVIDER_URL: url.default('http://localhost:4010/sms'),
   CLAMAV_HOST: z.string().min(1),
   /** HMAC key for pagination cursors (docs/07-api/PAGINATION.md). */
   CURSOR_SECRET: z.string().min(32, 'must be at least 32 characters'),
