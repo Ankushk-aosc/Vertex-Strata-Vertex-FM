@@ -9,8 +9,14 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': apiTarget,
-      '/health': apiTarget,
+      '/api': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
+      '/health': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
     },
   },
   test: {

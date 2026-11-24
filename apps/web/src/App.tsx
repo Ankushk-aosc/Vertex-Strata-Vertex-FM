@@ -10,16 +10,30 @@ type ApiState = { kind: 'loading' } | { kind: 'up'; health: HealthResponse } | {
  */
 export function App({ fetchHealth = defaultFetchHealth }: { fetchHealth?: () => Promise<HealthResponse> }) {
   const [api, setApi] = useState<ApiState>({ kind: 'loading' });
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     fetchHealth()
       .then((health) => !cancelled && setApi({ kind: 'up', health }))
-      .catch((err: unknown) => !cancelled && setApi({ kind: 'down', error: err instanceof Error ? err.message : String(err) }));
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setApi({ kind: 'down', error: err instanceof Error ? err.message : String(err) });
+        }
+      });
     return () => {
       cancelled = true;
     };
-  }, [fetchHealth]);
+  }, [fetchHealth, retryCount]);
+
+  // If unreachable, automatically retry every 5 seconds until connected
+  useEffect(() => {
+    if (api.kind !== 'down') return;
+    const timer = setTimeout(() => {
+      setRetryCount((c) => c + 1);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [api.kind]);
 
   return (
     <div style={{ minHeight: '100vh', background: '#f8fafc', color: '#0f172a', fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}>
@@ -46,7 +60,26 @@ export function App({ fetchHealth = defaultFetchHealth }: { fetchHealth?: () => 
               {api.health.status} ({api.health.service} {api.health.version})
             </span>
           )}
-          {api.kind === 'down' && <span style={{ color: '#b91c1c', fontWeight: 600 }}>unreachable — {api.error}</span>}
+          {api.kind === 'down' && (
+            <span style={{ color: '#b91c1c', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+              unreachable — {api.error}
+              <button
+                type="button"
+                onClick={() => setRetryCount((c) => c + 1)}
+                style={{
+                  fontSize: '0.75rem',
+                  padding: '0.1rem 0.4rem',
+                  borderRadius: '4px',
+                  border: '1px solid #f87171',
+                  background: '#fee2e2',
+                  color: '#991b1b',
+                  cursor: 'pointer',
+                }}
+              >
+                Retry
+              </button>
+            </span>
+          )}
         </div>
       </header>
 
