@@ -14,9 +14,13 @@
     "migrate:status": "node scripts/migrate.mjs status",
     "test:db": "vitest run --config vitest.db.config.ts",
     "seed:identity": "node scripts/seed-identity.mjs",
-    "gen:rbac": "node scripts/gen-rbac-catalog.mjs"
+    "gen:rbac": "node scripts/gen-rbac-catalog.mjs",
+    "seed:strata": "nest build && node dist/seed/strata.seed.js",
+    "seed:fm": "nest build && node dist/seed/fm.seed.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.723.0",
+    "@aws-sdk/s3-request-presigner": "3.723.0",
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-fastify": "^11.0.0",

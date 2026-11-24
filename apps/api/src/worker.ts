@@ -11,6 +11,8 @@ import { EVENTS_QUEUE_NAME, EventsModule, JOBS_QUEUE_NAME, RelayModule, redisCon
 import type { EventEnvelope } from './events/relay';
 import { OutboxRelay } from './events/relay';
 import { type JobSpec, Scheduler } from './events/scheduler';
+import { DocumentScanConsumer } from './platform/documents/document-scan.consumer';
+import { DocumentsModule } from './platform/documents/documents.controller';
 
 /**
  * Worker entrypoint (same codebase as the API, ADR-001):
@@ -22,7 +24,7 @@ import { type JobSpec, Scheduler } from './events/scheduler';
 export const SCHEDULED_JOBS: JobSpec[] = [];
 export const CONSUMERS: IdempotentConsumer[] = [];
 
-@Module({ imports: [ConfigModule, CoreModule, EventsModule, RelayModule] })
+@Module({ imports: [ConfigModule, CoreModule, EventsModule, RelayModule, DocumentsModule] })
 class WorkerModule {}
 
 async function main(): Promise<void> {
@@ -30,6 +32,8 @@ async function main(): Promise<void> {
   const logger = new Logger('Worker');
   const config = app.get<AppConfig>(APP_CONFIG);
   const relay = app.get(OutboxRelay);
+  // Consumers that need injected services (VX-008 onwards).
+  CONSUMERS.push(app.get(DocumentScanConsumer));
   const clock = app.get<Clock>(CLOCK);
   const connection = redisConnection(config.REDIS_URL);
   const jobs = new Queue(JOBS_QUEUE_NAME, { connection });

@@ -44,6 +44,8 @@ export async function createApp(options: CreateAppOptions = {}): Promise<NestFas
 
   const app = await NestFactory.create<NestFastifyApplication>(options.module ?? AppModule, adapter, {
     logger: new PinoNestLogger(logger),
+    // Inbound provider webhooks are verified over the exact bytes received (docs/10-integrations/AUTHENTICATION.md).
+    rawBody: true,
   });
   app.setGlobalPrefix(API_PREFIX);
 

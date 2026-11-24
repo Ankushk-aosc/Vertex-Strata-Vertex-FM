@@ -1,0 +1,3620 @@
+{
+ "_comment": "Synthetic FM seed for T1 (docs/15-build/SEED_DATA.md, FM). Asset-type lives and costs are illustrative POC defaults, not industry data (ASSET_LIFECYCLE.md). Names, addresses, coordinates and serials are fictional. QLD public-holiday dates are illustrative and must be checked against the official list before any real use. Technician hourly rates are POC values.",
+ "tenant": "11111111-1111-4111-8111-111111111111",
+ "regions": [
+  "Metro",
+  "Regional"
+ ],
+ "clients": [
+  "Acme Care Group"
+ ],
+ "assetTypes": [
+  {
+   "name": "HVAC split system",
+   "category": "HVAC",
+   "defaultUsefulLifeYears": 12,
+   "defaultReplacementCostCents": 450000
+  },
+  {
+   "name": "Chiller",
+   "category": "HVAC",
+   "defaultUsefulLifeYears": 20,
+   "defaultReplacementCostCents": 9500000
+  },
+  {
+   "name": "Air handling unit",
+   "category": "HVAC",
+   "defaultUsefulLifeYears": 20,
+   "defaultReplacementCostCents": 3500000
+  },
+  {
+   "name": "Exhaust fan",
+   "category": "HVAC",
+   "defaultUsefulLifeYears": 15,
+   "defaultReplacementCostCents": 180000
+  },
+  {
+   "name": "Lift",
+   "category": "Vertical transport",
+   "defaultUsefulLifeYears": 25,
+   "defaultReplacementCostCents": 18000000
+  },
+  {
+   "name": "Fire indicator panel",
+   "category": "Fire",
+   "defaultUsefulLifeYears": 15,
+   "defaultReplacementCostCents": 1200000
+  },
+  {
+   "name": "Emergency light",
+   "category": "Fire",
+   "defaultUsefulLifeYears": 10,
+   "defaultReplacementCostCents": 25000
+  },
+  {
+   "name": "Exit sign",
+   "category": "Fire",
+   "defaultUsefulLifeYears": 10,
+   "defaultReplacementCostCents": 30000
+  },
+  {
+   "name": "Fire extinguisher",
+   "category": "Fire",
+   "defaultUsefulLifeYears": 10,
+   "defaultReplacementCostCents": 15000
+  },
+  {
+   "name": "Fire hose reel",
+   "category": "Fire",
+   "defaultUsefulLifeYears": 15,
+   "defaultReplacementCostCents": 90000
+  },
+  {
+   "name": "Sprinkler valve set",
+   "category": "Fire",
+   "defaultUsefulLifeYears": 25,
+   "defaultReplacementCostCents": 1500000
+  },
+  {
+   "name": "Smoke detector",
+   "category": "Fire",
+   "defaultUsefulLifeYears": 10,
+   "defaultReplacementCostCents": 12000
+  },
+  {
+   "name": "Hot water system",
+   "category": "Hydraulics",
+   "defaultUsefulLifeYears": 12,
+   "defaultReplacementCostCents": 350000
+  },
+  {
+   "name": "Pump",
+   "category": "Hydraulics",
+   "defaultUsefulLifeYears": 15,
+   "defaultReplacementCostCents": 600000
+  },
+  {
+   "name": "Backflow prevention device",
+   "category": "Hydraulics",
+   "defaultUsefulLifeYears": 15,
+   "defaultReplacementCostCents": 250000
+  },
+  {
+   "name": "Thermostatic mixing valve",
+   "category": "Hydraulics",
+   "defaultUsefulLifeYears": 10,
+   "defaultReplacementCostCents": 120000
+  },
+  {
+   "name": "Roof membrane",
+   "category": "Building fabric",
+   "defaultUsefulLifeYears": 25,
+   "defaultReplacementCostCents": 8000000
+  },
+  {
+   "name": "Gutters and downpipes",
+   "category": "Building fabric",
+   "defaultUsefulLifeYears": 20,
+   "defaultReplacementCostCents": 900000
+  },
+  {
+   "name": "Automatic door",
+   "category": "Building fabric",
+   "defaultUsefulLifeYears": 15,
+   "defaultReplacementCostCents": 1100000
+  },
+  {
+   "name": "Carpet",
+   "category": "Finishes",
+   "defaultUsefulLifeYears": 10,
+   "defaultReplacementCostCents": 400000
+  },
+  {
+   "name": "Vinyl flooring",
+   "category": "Finishes",
+   "defaultUsefulLifeYears": 15,
+   "defaultReplacementCostCents": 350000
+  },
+  {
+   "name": "Paint – internal",
+   "category": "Finishes",
+   "defaultUsefulLifeYears": 8,
+   "defaultReplacementCostCents": 600000
+  },
+  {
+   "name": "Paint – external",
+   "category": "Finishes",
+   "defaultUsefulLifeYears": 10,
+   "defaultReplacementCostCents": 1500000
+  },
+  {
+   "name": "Main switchboard",
+   "category": "Electrical",
+   "defaultUsefulLifeYears": 30,
+   "defaultReplacementCostCents": 4500000
+  },
+  {
+   "name": "Distribution board",
+   "category": "Electrical",
+   "defaultUsefulLifeYears": 25,
+   "defaultReplacementCostCents": 800000
+  },
+  {
+   "name": "LED lighting",
+   "category": "Electrical",
+   "defaultUsefulLifeYears": 15,
+   "defaultReplacementCostCents": 20000
+  },
+  {
+   "name": "Solar PV system",
+   "category": "Electrical",
+   "defaultUsefulLifeYears": 20,
+   "defaultReplacementCostCents": 2500000
+  },
+  {
+   "name": "Generator",
+   "category": "Electrical",
+   "defaultUsefulLifeYears": 25,
+   "defaultReplacementCostCents": 6000000
+  },
+  {
+   "name": "Nurse call system",
+   "category": "Communications",
+   "defaultUsefulLifeYears": 12,
+   "defaultReplacementCostCents": 3000000
+  },
+  {
+   "name": "CCTV camera",
+   "category": "Security",
+   "defaultUsefulLifeYears": 8,
+   "defaultReplacementCostCents": 90000
+  }
+ ],
+ "properties": [
+  {
+   "key": "acme-north",
+   "name": "Acme Care – Northside",
+   "code": "ACME-N",
+   "region": "Metro",
+   "client": "Acme Care Group",
+   "flags": [
+    "aged_care"
+   ],
+   "geo": {
+    "lat": -27.4185,
+    "lng": 153.0464
+   },
+   "address": {
+    "line1": "10 Example Road",
+    "suburb": "Nundah",
+    "state": "QLD",
+    "postcode": "4012",
+    "country": "AU"
+   }
+  },
+  {
+   "key": "acme-west",
+   "name": "Acme Care – Westside",
+   "code": "ACME-W",
+   "region": "Regional",
+   "client": "Acme Care Group",
+   "flags": [
+    "aged_care"
+   ],
+   "geo": {
+    "lat": -27.56,
+    "lng": 151.95
+   },
+   "address": {
+    "line1": "25 Sample Street",
+    "suburb": "Toowoomba",
+    "state": "QLD",
+    "postcode": "4350",
+    "country": "AU"
+   }
+  },
+  {
+   "key": "acme-kids",
+   "name": "Acme Kids – Southside",
+   "code": "ACME-K",
+   "region": "Metro",
+   "client": "Acme Care Group",
+   "flags": [
+    "child_safe"
+   ],
+   "geo": {
+    "lat": -27.53,
+    "lng": 153.03
+   },
+   "address": {
+    "line1": "3 Demo Avenue",
+    "suburb": "Moorooka",
+    "state": "QLD",
+    "postcode": "4105",
+    "country": "AU"
+   }
+  },
+  {
+   "key": "harbour-view",
+   "name": "Harbour View – common property",
+   "code": "HV-CP",
+   "region": "Metro",
+   "client": null,
+   "flags": [],
+   "geo": {
+    "lat": -27.475,
+    "lng": 153.035
+   },
+   "address": {
+    "line1": "1 Harbour Esplanade",
+    "suburb": "Kangaroo Point",
+    "state": "QLD",
+    "postcode": "4169",
+    "country": "AU"
+   }
+  }
+ ],
+ "locations": [
+  {
+   "key": "acme-north:b",
+   "property": "acme-north",
+   "name": "Main building",
+   "type": "building"
+  },
+  {
+   "key": "acme-north:f0",
+   "property": "acme-north",
+   "parent": "acme-north:b",
+   "name": "Ground floor",
+   "type": "floor"
+  },
+  {
+   "key": "acme-north:f1",
+   "property": "acme-north",
+   "parent": "acme-north:b",
+   "name": "Level 1",
+   "type": "floor"
+  },
+  {
+   "key": "acme-north:f2",
+   "property": "acme-north",
+   "parent": "acme-north:b",
+   "name": "Level 2",
+   "type": "floor"
+  },
+  {
+   "key": "acme-north:r0",
+   "property": "acme-north",
+   "parent": "acme-north:f0",
+   "name": "Reception",
+   "type": "room"
+  },
+  {
+   "key": "acme-north:r1",
+   "property": "acme-north",
+   "parent": "acme-north:f1",
+   "name": "Lounge",
+   "type": "room"
+  },
+  {
+   "key": "acme-north:r2",
+   "property": "acme-north",
+   "parent": "acme-north:f2",
+   "name": "Dining",
+   "type": "room"
+  },
+  {
+   "key": "acme-north:r3",
+   "property": "acme-north",
+   "parent": "acme-north:f0",
+   "name": "Kitchen",
+   "type": "room"
+  },
+  {
+   "key": "acme-north:r4",
+   "property": "acme-north",
+   "parent": "acme-north:f1",
+   "name": "Laundry",
+   "type": "room"
+  },
+  {
+   "key": "acme-north:r5",
+   "property": "acme-north",
+   "parent": "acme-north:f2",
+   "name": "Plant room",
+   "type": "room"
+  },
+  {
+   "key": "acme-north:r6",
+   "property": "acme-north",
+   "parent": "acme-north:f0",
+   "name": "Office",
+   "type": "room"
+  },
+  {
+   "key": "acme-north:r7",
+   "property": "acme-north",
+   "parent": "acme-north:f1",
+   "name": "Store",
+   "type": "room"
+  },
+  {
+   "key": "acme-north:r8",
+   "property": "acme-north",
+   "parent": "acme-north:f2",
+   "name": "Bathroom 1",
+   "type": "room"
+  },
+  {
+   "key": "acme-north:r9",
+   "property": "acme-north",
+   "parent": "acme-north:f0",
+   "name": "Bathroom 2",
+   "type": "room"
+  },
+  {
+   "key": "acme-north:r10",
+   "property": "acme-north",
+   "parent": "acme-north:f1",
+   "name": "Corridor",
+   "type": "room"
+  },
+  {
+   "key": "acme-west:b",
+   "property": "acme-west",
+   "name": "Main building",
+   "type": "building"
+  },
+  {
+   "key": "acme-west:f0",
+   "property": "acme-west",
+   "parent": "acme-west:b",
+   "name": "Ground floor",
+   "type": "floor"
+  },
+  {
+   "key": "acme-west:f1",
+   "property": "acme-west",
+   "parent": "acme-west:b",
+   "name": "Level 1",
+   "type": "floor"
+  },
+  {
+   "key": "acme-west:f2",
+   "property": "acme-west",
+   "parent": "acme-west:b",
+   "name": "Level 2",
+   "type": "floor"
+  },
+  {
+   "key": "acme-west:r0",
+   "property": "acme-west",
+   "parent": "acme-west:f0",
+   "name": "Reception",
+   "type": "room"
+  },
+  {
+   "key": "acme-west:r1",
+   "property": "acme-west",
+   "parent": "acme-west:f1",
+   "name": "Lounge",
+   "type": "room"
+  },
+  {
+   "key": "acme-west:r2",
+   "property": "acme-west",
+   "parent": "acme-west:f2",
+   "name": "Dining",
+   "type": "room"
+  },
+  {
+   "key": "acme-west:r3",
+   "property": "acme-west",
+   "parent": "acme-west:f0",
+   "name": "Kitchen",
+   "type": "room"
+  },
+  {
+   "key": "acme-west:r4",
+   "property": "acme-west",
+   "parent": "acme-west:f1",
+   "name": "Laundry",
+   "type": "room"
+  },
+  {
+   "key": "acme-west:r5",
+   "property": "acme-west",
+   "parent": "acme-west:f2",
+   "name": "Plant room",
+   "type": "room"
+  },
+  {
+   "key": "acme-west:r6",
+   "property": "acme-west",
+   "parent": "acme-west:f0",
+   "name": "Office",
+   "type": "room"
+  },
+  {
+   "key": "acme-west:r7",
+   "property": "acme-west",
+   "parent": "acme-west:f1",
+   "name": "Store",
+   "type": "room"
+  },
+  {
+   "key": "acme-west:r8",
+   "property": "acme-west",
+   "parent": "acme-west:f2",
+   "name": "Bathroom 1",
+   "type": "room"
+  },
+  {
+   "key": "acme-west:r9",
+   "property": "acme-west",
+   "parent": "acme-west:f0",
+   "name": "Bathroom 2",
+   "type": "room"
+  },
+  {
+   "key": "acme-west:r10",
+   "property": "acme-west",
+   "parent": "acme-west:f1",
+   "name": "Corridor",
+   "type": "room"
+  },
+  {
+   "key": "acme-kids:b",
+   "property": "acme-kids",
+   "name": "Main building",
+   "type": "building"
+  },
+  {
+   "key": "acme-kids:f0",
+   "property": "acme-kids",
+   "parent": "acme-kids:b",
+   "name": "Ground floor",
+   "type": "floor"
+  },
+  {
+   "key": "acme-kids:f1",
+   "property": "acme-kids",
+   "parent": "acme-kids:b",
+   "name": "Level 1",
+   "type": "floor"
+  },
+  {
+   "key": "acme-kids:f2",
+   "property": "acme-kids",
+   "parent": "acme-kids:b",
+   "name": "Level 2",
+   "type": "floor"
+  },
+  {
+   "key": "acme-kids:r0",
+   "property": "acme-kids",
+   "parent": "acme-kids:f0",
+   "name": "Reception",
+   "type": "room"
+  },
+  {
+   "key": "acme-kids:r1",
+   "property": "acme-kids",
+   "parent": "acme-kids:f1",
+   "name": "Lounge",
+   "type": "room"
+  },
+  {
+   "key": "acme-kids:r2",
+   "property": "acme-kids",
+   "parent": "acme-kids:f2",
+   "name": "Dining",
+   "type": "room"
+  },
+  {
+   "key": "acme-kids:r3",
+   "property": "acme-kids",
+   "parent": "acme-kids:f0",
+   "name": "Kitchen",
+   "type": "room"
+  },
+  {
+   "key": "acme-kids:r4",
+   "property": "acme-kids",
+   "parent": "acme-kids:f1",
+   "name": "Laundry",
+   "type": "room"
+  },
+  {
+   "key": "acme-kids:r5",
+   "property": "acme-kids",
+   "parent": "acme-kids:f2",
+   "name": "Plant room",
+   "type": "room"
+  },
+  {
+   "key": "acme-kids:r6",
+   "property": "acme-kids",
+   "parent": "acme-kids:f0",
+   "name": "Office",
+   "type": "room"
+  },
+  {
+   "key": "acme-kids:r7",
+   "property": "acme-kids",
+   "parent": "acme-kids:f1",
+   "name": "Store",
+   "type": "room"
+  },
+  {
+   "key": "acme-kids:r8",
+   "property": "acme-kids",
+   "parent": "acme-kids:f2",
+   "name": "Bathroom 1",
+   "type": "room"
+  },
+  {
+   "key": "acme-kids:r9",
+   "property": "acme-kids",
+   "parent": "acme-kids:f0",
+   "name": "Bathroom 2",
+   "type": "room"
+  },
+  {
+   "key": "acme-kids:r10",
+   "property": "acme-kids",
+   "parent": "acme-kids:f1",
+   "name": "Corridor",
+   "type": "room"
+  },
+  {
+   "key": "harbour-view:b",
+   "property": "harbour-view",
+   "name": "Main building",
+   "type": "building"
+  },
+  {
+   "key": "harbour-view:f0",
+   "property": "harbour-view",
+   "parent": "harbour-view:b",
+   "name": "Ground floor",
+   "type": "floor"
+  },
+  {
+   "key": "harbour-view:f1",
+   "property": "harbour-view",
+   "parent": "harbour-view:b",
+   "name": "Level 1",
+   "type": "floor"
+  },
+  {
+   "key": "harbour-view:f2",
+   "property": "harbour-view",
+   "parent": "harbour-view:b",
+   "name": "Level 2",
+   "type": "floor"
+  },
+  {
+   "key": "harbour-view:r0",
+   "property": "harbour-view",
+   "parent": "harbour-view:f0",
+   "name": "Reception",
+   "type": "room"
+  },
+  {
+   "key": "harbour-view:r1",
+   "property": "harbour-view",
+   "parent": "harbour-view:f1",
+   "name": "Lounge",
+   "type": "room"
+  },
+  {
+   "key": "harbour-view:r2",
+   "property": "harbour-view",
+   "parent": "harbour-view:f2",
+   "name": "Dining",
+   "type": "room"
+  },
+  {
+   "key": "harbour-view:r3",
+   "property": "harbour-view",
+   "parent": "harbour-view:f0",
+   "name": "Kitchen",
+   "type": "room"
+  },
+  {
+   "key": "harbour-view:r4",
+   "property": "harbour-view",
+   "parent": "harbour-view:f1",
+   "name": "Laundry",
+   "type": "room"
+  },
+  {
+   "key": "harbour-view:r5",
+   "property": "harbour-view",
+   "parent": "harbour-view:f2",
+   "name": "Plant room",
+   "type": "room"
+  },
+  {
+   "key": "harbour-view:r6",
+   "property": "harbour-view",
+   "parent": "harbour-view:f0",
+   "name": "Office",
+   "type": "room"
+  },
+  {
+   "key": "harbour-view:r7",
+   "property": "harbour-view",
+   "parent": "harbour-view:f1",
+   "name": "Store",
+   "type": "room"
+  },
+  {
+   "key": "harbour-view:r8",
+   "property": "harbour-view",
+   "parent": "harbour-view:f2",
+   "name": "Bathroom 1",
+   "type": "room"
+  },
+  {
+   "key": "harbour-view:r9",
+   "property": "harbour-view",
+   "parent": "harbour-view:f0",
+   "name": "Bathroom 2",
+   "type": "room"
+  },
+  {
+   "key": "harbour-view:r10",
+   "property": "harbour-view",
+   "parent": "harbour-view:f1",
+   "name": "Corridor",
+   "type": "room"
+  }
+ ],
+ "assets": [
+  {
+   "code": "A-0001",
+   "name": "HVAC split system 1",
+   "property": "acme-north",
+   "location": "acme-north:r0",
+   "type": "HVAC split system",
+   "installDate": "2022-10-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100000"
+  },
+  {
+   "code": "A-0002",
+   "name": "Chiller 2",
+   "property": "acme-west",
+   "location": "acme-west:r10",
+   "type": "Chiller",
+   "installDate": "2017-10-15",
+   "condition": 2,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100001",
+   "warrantyExpiry": "2020-03-01"
+  },
+  {
+   "code": "A-0003",
+   "name": "Air handling unit 3",
+   "property": "acme-kids",
+   "location": "acme-kids:r10",
+   "type": "Air handling unit",
+   "installDate": "2021-06-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100002",
+   "warrantyExpiry": "2029-04-01"
+  },
+  {
+   "code": "A-0004",
+   "name": "Exhaust fan 4",
+   "property": "harbour-view",
+   "location": "harbour-view:r0",
+   "type": "Exhaust fan",
+   "installDate": "2018-06-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100003"
+  },
+  {
+   "code": "A-0005",
+   "name": "Lift 5",
+   "property": "acme-north",
+   "location": "acme-north:r7",
+   "type": "Lift",
+   "installDate": "2011-07-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100004",
+   "warrantyExpiry": "2012-04-01"
+  },
+  {
+   "code": "A-0006",
+   "name": "Fire indicator panel 6",
+   "property": "acme-west",
+   "location": "acme-west:r0",
+   "type": "Fire indicator panel",
+   "installDate": "2022-11-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100005",
+   "warrantyExpiry": "2025-12-01"
+  },
+  {
+   "code": "A-0007",
+   "name": "Emergency light 7",
+   "property": "acme-kids",
+   "location": "acme-kids:r1",
+   "type": "Emergency light",
+   "installDate": "2010-02-15",
+   "condition": 5,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100006"
+  },
+  {
+   "code": "A-0008",
+   "name": "Exit sign 8",
+   "property": "harbour-view",
+   "location": "harbour-view:r2",
+   "type": "Exit sign",
+   "installDate": "2025-10-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100007"
+  },
+  {
+   "code": "A-0009",
+   "name": "Fire extinguisher 9",
+   "property": "acme-north",
+   "location": "acme-north:r0",
+   "type": "Fire extinguisher",
+   "installDate": "2017-03-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Generic Co",
+   "serial": "SN100008",
+   "warrantyExpiry": "2020-01-01"
+  },
+  {
+   "code": "A-0010",
+   "name": "Fire hose reel 10",
+   "property": "acme-west",
+   "location": "acme-west:r8",
+   "type": "Fire hose reel",
+   "installDate": "2016-07-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100009",
+   "warrantyExpiry": "2029-05-01"
+  },
+  {
+   "code": "A-0011",
+   "name": "Sprinkler valve set 11",
+   "property": "acme-kids",
+   "location": "acme-kids:r5",
+   "type": "Sprinkler valve set",
+   "installDate": "2015-08-15",
+   "condition": 1,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100010",
+   "warrantyExpiry": "2017-08-01"
+  },
+  {
+   "code": "A-0012",
+   "name": "Smoke detector 12",
+   "property": "harbour-view",
+   "location": "harbour-view:r9",
+   "type": "Smoke detector",
+   "installDate": "2011-12-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100011",
+   "warrantyExpiry": "2014-03-01"
+  },
+  {
+   "code": "A-0013",
+   "name": "Hot water system 13",
+   "property": "acme-north",
+   "location": "acme-north:r1",
+   "type": "Hot water system",
+   "installDate": "2018-01-15",
+   "condition": 4,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100012"
+  },
+  {
+   "code": "A-0014",
+   "name": "Pump 14",
+   "property": "acme-west",
+   "location": "acme-west:r3",
+   "type": "Pump",
+   "installDate": "2015-10-15",
+   "condition": 1,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100013",
+   "warrantyExpiry": "2016-06-01"
+  },
+  {
+   "code": "A-0015",
+   "name": "Backflow prevention device 15",
+   "property": "acme-kids",
+   "location": "acme-kids:r0",
+   "type": "Backflow prevention device",
+   "installDate": "2008-08-15",
+   "condition": 5,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100014",
+   "warrantyExpiry": "2011-08-01"
+  },
+  {
+   "code": "A-0016",
+   "name": "Thermostatic mixing valve 16",
+   "property": "harbour-view",
+   "location": "harbour-view:r10",
+   "type": "Thermostatic mixing valve",
+   "installDate": "2009-05-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100015"
+  },
+  {
+   "code": "A-0017",
+   "name": "Roof membrane 17",
+   "property": "acme-north",
+   "location": "acme-north:r9",
+   "type": "Roof membrane",
+   "installDate": "2019-02-15",
+   "condition": 1,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100016",
+   "warrantyExpiry": "2021-06-01"
+  },
+  {
+   "code": "A-0018",
+   "name": "Gutters and downpipes 18",
+   "property": "acme-west",
+   "location": "acme-west:r10",
+   "type": "Gutters and downpipes",
+   "installDate": "2020-09-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100017",
+   "warrantyExpiry": "2021-04-01"
+  },
+  {
+   "code": "A-0019",
+   "name": "Automatic door 19",
+   "property": "acme-kids",
+   "location": "acme-kids:r10",
+   "type": "Automatic door",
+   "installDate": "2020-07-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100018"
+  },
+  {
+   "code": "A-0020",
+   "name": "Carpet 20",
+   "property": "harbour-view",
+   "location": "harbour-view:r5",
+   "type": "Carpet",
+   "installDate": "2022-01-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100019",
+   "warrantyExpiry": "2025-11-01"
+  },
+  {
+   "code": "A-0021",
+   "name": "Vinyl flooring 21",
+   "property": "acme-north",
+   "location": "acme-north:r0",
+   "type": "Vinyl flooring",
+   "installDate": "2011-10-15",
+   "condition": 1,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100020",
+   "warrantyExpiry": "2014-06-01"
+  },
+  {
+   "code": "A-0022",
+   "name": "Paint – internal 22",
+   "property": "acme-west",
+   "location": "acme-west:r8",
+   "type": "Paint – internal",
+   "installDate": "2022-03-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100021"
+  },
+  {
+   "code": "A-0023",
+   "name": "Paint – external 23",
+   "property": "acme-kids",
+   "location": "acme-kids:r8",
+   "type": "Paint – external",
+   "installDate": "2020-11-15",
+   "condition": 2,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100022",
+   "warrantyExpiry": "2022-06-01"
+  },
+  {
+   "code": "A-0024",
+   "name": "Main switchboard 24",
+   "property": "harbour-view",
+   "location": "harbour-view:r2",
+   "type": "Main switchboard",
+   "installDate": "2024-06-15",
+   "condition": 1,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100023",
+   "warrantyExpiry": "2025-05-01"
+  },
+  {
+   "code": "A-0025",
+   "name": "Distribution board 25",
+   "property": "acme-north",
+   "location": "acme-north:r7",
+   "type": "Distribution board",
+   "installDate": "2015-08-15",
+   "condition": 4,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100024"
+  },
+  {
+   "code": "A-0026",
+   "name": "LED lighting 26",
+   "property": "acme-west",
+   "location": "acme-west:r5",
+   "type": "LED lighting",
+   "installDate": "2014-08-15",
+   "condition": 1,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100025",
+   "warrantyExpiry": "2015-06-01"
+  },
+  {
+   "code": "A-0027",
+   "name": "Solar PV system 27",
+   "property": "acme-kids",
+   "location": "acme-kids:r9",
+   "type": "Solar PV system",
+   "installDate": "2012-12-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100026",
+   "warrantyExpiry": "2014-08-01"
+  },
+  {
+   "code": "A-0028",
+   "name": "Generator 28",
+   "property": "harbour-view",
+   "location": "harbour-view:r0",
+   "type": "Generator",
+   "installDate": "2024-03-15",
+   "condition": 1,
+   "criticality": 5,
+   "make": "Sample Industries",
+   "serial": "SN100027"
+  },
+  {
+   "code": "A-0029",
+   "name": "Nurse call system 29",
+   "property": "acme-north",
+   "location": "acme-north:r5",
+   "type": "Nurse call system",
+   "installDate": "2023-01-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100028",
+   "warrantyExpiry": "2025-11-01"
+  },
+  {
+   "code": "A-0030",
+   "name": "CCTV camera 30",
+   "property": "acme-west",
+   "location": "acme-west:r10",
+   "type": "CCTV camera",
+   "installDate": "2018-08-15",
+   "condition": 2,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100029",
+   "warrantyExpiry": "2019-05-01"
+  },
+  {
+   "code": "A-0031",
+   "name": "HVAC split system 31",
+   "property": "acme-kids",
+   "location": "acme-kids:r8",
+   "type": "HVAC split system",
+   "installDate": "2010-07-15",
+   "condition": 2,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100030"
+  },
+  {
+   "code": "A-0032",
+   "name": "Chiller 32",
+   "property": "harbour-view",
+   "location": "harbour-view:r3",
+   "type": "Chiller",
+   "installDate": "2023-11-15",
+   "condition": 2,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100031",
+   "warrantyExpiry": "2030-02-01"
+  },
+  {
+   "code": "A-0033",
+   "name": "Air handling unit 33",
+   "property": "acme-north",
+   "location": "acme-north:r3",
+   "type": "Air handling unit",
+   "installDate": "2018-04-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100032",
+   "warrantyExpiry": "2019-02-01"
+  },
+  {
+   "code": "A-0034",
+   "name": "Exhaust fan 34",
+   "property": "acme-west",
+   "location": "acme-west:r10",
+   "type": "Exhaust fan",
+   "installDate": "2024-12-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100033"
+  },
+  {
+   "code": "A-0035",
+   "name": "Lift 35",
+   "property": "acme-kids",
+   "location": "acme-kids:r7",
+   "type": "Lift",
+   "installDate": "2021-09-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100034",
+   "warrantyExpiry": "2024-06-01"
+  },
+  {
+   "code": "A-0036",
+   "name": "Fire indicator panel 36",
+   "property": "harbour-view",
+   "location": "harbour-view:r8",
+   "type": "Fire indicator panel",
+   "installDate": "2018-03-15",
+   "condition": 5,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100035",
+   "warrantyExpiry": "2020-07-01"
+  },
+  {
+   "code": "A-0037",
+   "name": "Emergency light 37",
+   "property": "acme-north",
+   "location": "acme-north:r0",
+   "type": "Emergency light",
+   "installDate": "2010-06-15",
+   "condition": 5,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100036"
+  },
+  {
+   "code": "A-0038",
+   "name": "Exit sign 38",
+   "property": "acme-west",
+   "location": "acme-west:r3",
+   "type": "Exit sign",
+   "installDate": "2008-11-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100037",
+   "warrantyExpiry": "2010-01-01"
+  },
+  {
+   "code": "A-0039",
+   "name": "Fire extinguisher 39",
+   "property": "acme-kids",
+   "location": "acme-kids:r3",
+   "type": "Fire extinguisher",
+   "installDate": "2017-06-15",
+   "condition": 1,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100038",
+   "warrantyExpiry": "2019-08-01"
+  },
+  {
+   "code": "A-0040",
+   "name": "Fire hose reel 40",
+   "property": "harbour-view",
+   "location": "harbour-view:r5",
+   "type": "Fire hose reel",
+   "installDate": "2009-02-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100039"
+  },
+  {
+   "code": "A-0041",
+   "name": "Sprinkler valve set 41",
+   "property": "acme-north",
+   "location": "acme-north:r8",
+   "type": "Sprinkler valve set",
+   "installDate": "2009-09-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100040",
+   "warrantyExpiry": "2011-02-01"
+  },
+  {
+   "code": "A-0042",
+   "name": "Smoke detector 42",
+   "property": "acme-west",
+   "location": "acme-west:r7",
+   "type": "Smoke detector",
+   "installDate": "2018-04-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100041",
+   "warrantyExpiry": "2019-11-01"
+  },
+  {
+   "code": "A-0043",
+   "name": "Hot water system 43",
+   "property": "acme-kids",
+   "location": "acme-kids:r0",
+   "type": "Hot water system",
+   "installDate": "2015-10-15",
+   "condition": 4,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100042"
+  },
+  {
+   "code": "A-0044",
+   "name": "Pump 44",
+   "property": "harbour-view",
+   "location": "harbour-view:r0",
+   "type": "Pump",
+   "installDate": "2013-03-15",
+   "condition": 4,
+   "criticality": 3,
+   "make": "Generic Co",
+   "serial": "SN100043",
+   "warrantyExpiry": "2015-11-01"
+  },
+  {
+   "code": "A-0045",
+   "name": "Backflow prevention device 45",
+   "property": "acme-north",
+   "location": "acme-north:r10",
+   "type": "Backflow prevention device",
+   "installDate": "2016-10-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100044",
+   "warrantyExpiry": "2018-03-01"
+  },
+  {
+   "code": "A-0046",
+   "name": "Thermostatic mixing valve 46",
+   "property": "acme-west",
+   "location": "acme-west:r2",
+   "type": "Thermostatic mixing valve",
+   "installDate": "2015-08-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100045"
+  },
+  {
+   "code": "A-0047",
+   "name": "Roof membrane 47",
+   "property": "acme-kids",
+   "location": "acme-kids:r6",
+   "type": "Roof membrane",
+   "installDate": "2015-10-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100046",
+   "warrantyExpiry": "2029-11-01"
+  },
+  {
+   "code": "A-0048",
+   "name": "Gutters and downpipes 48",
+   "property": "harbour-view",
+   "location": "harbour-view:r5",
+   "type": "Gutters and downpipes",
+   "installDate": "2016-08-15",
+   "condition": 5,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100047",
+   "warrantyExpiry": "2017-11-01"
+  },
+  {
+   "code": "A-0049",
+   "name": "Automatic door 49",
+   "property": "acme-north",
+   "location": "acme-north:r8",
+   "type": "Automatic door",
+   "installDate": "2017-11-15",
+   "condition": 4,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100048"
+  },
+  {
+   "code": "A-0050",
+   "name": "Carpet 50",
+   "property": "acme-west",
+   "location": "acme-west:r5",
+   "type": "Carpet",
+   "installDate": "2008-10-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100049",
+   "warrantyExpiry": "2010-05-01"
+  },
+  {
+   "code": "A-0051",
+   "name": "Vinyl flooring 51",
+   "property": "acme-kids",
+   "location": "acme-kids:r2",
+   "type": "Vinyl flooring",
+   "installDate": "2022-11-15",
+   "condition": 1,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100050",
+   "warrantyExpiry": "2024-12-01"
+  },
+  {
+   "code": "A-0052",
+   "name": "Paint – internal 52",
+   "property": "harbour-view",
+   "location": "harbour-view:r5",
+   "type": "Paint – internal",
+   "installDate": "2013-12-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100051"
+  },
+  {
+   "code": "A-0053",
+   "name": "Paint – external 53",
+   "property": "acme-north",
+   "location": "acme-north:r10",
+   "type": "Paint – external",
+   "installDate": "2010-07-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100052",
+   "warrantyExpiry": "2012-05-01"
+  },
+  {
+   "code": "A-0054",
+   "name": "Main switchboard 54",
+   "property": "acme-west",
+   "location": "acme-west:r5",
+   "type": "Main switchboard",
+   "installDate": "2023-07-15",
+   "condition": 5,
+   "criticality": 3,
+   "make": "Generic Co",
+   "serial": "SN100053",
+   "warrantyExpiry": "2025-04-01"
+  },
+  {
+   "code": "A-0055",
+   "name": "Distribution board 55",
+   "property": "acme-kids",
+   "location": "acme-kids:r5",
+   "type": "Distribution board",
+   "installDate": "2009-11-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100054"
+  },
+  {
+   "code": "A-0056",
+   "name": "LED lighting 56",
+   "property": "harbour-view",
+   "location": "harbour-view:r3",
+   "type": "LED lighting",
+   "installDate": "2024-08-15",
+   "condition": 1,
+   "criticality": 3,
+   "make": "Generic Co",
+   "serial": "SN100055",
+   "warrantyExpiry": "2025-05-01"
+  },
+  {
+   "code": "A-0057",
+   "name": "Solar PV system 57",
+   "property": "acme-north",
+   "location": "acme-north:r10",
+   "type": "Solar PV system",
+   "installDate": "2011-09-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100056",
+   "warrantyExpiry": "2014-11-01"
+  },
+  {
+   "code": "A-0058",
+   "name": "Generator 58",
+   "property": "acme-west",
+   "location": "acme-west:r7",
+   "type": "Generator",
+   "installDate": "2021-06-15",
+   "condition": 1,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100057"
+  },
+  {
+   "code": "A-0059",
+   "name": "Nurse call system 59",
+   "property": "acme-kids",
+   "location": "acme-kids:r10",
+   "type": "Nurse call system",
+   "installDate": "2009-05-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100058",
+   "warrantyExpiry": "2012-02-01"
+  },
+  {
+   "code": "A-0060",
+   "name": "CCTV camera 60",
+   "property": "harbour-view",
+   "location": "harbour-view:r9",
+   "type": "CCTV camera",
+   "installDate": "2020-03-15",
+   "condition": 5,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100059",
+   "warrantyExpiry": "2021-05-01"
+  },
+  {
+   "code": "A-0061",
+   "name": "HVAC split system 61",
+   "property": "acme-north",
+   "location": "acme-north:r10",
+   "type": "HVAC split system",
+   "installDate": "2023-07-15",
+   "condition": 3,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100060"
+  },
+  {
+   "code": "A-0062",
+   "name": "Chiller 62",
+   "property": "acme-west",
+   "location": "acme-west:r3",
+   "type": "Chiller",
+   "installDate": "2024-07-15",
+   "condition": 2,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100061",
+   "warrantyExpiry": "2025-07-01"
+  },
+  {
+   "code": "A-0063",
+   "name": "Air handling unit 63",
+   "property": "acme-kids",
+   "location": "acme-kids:r10",
+   "type": "Air handling unit",
+   "installDate": "2018-11-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100062",
+   "warrantyExpiry": "2027-06-01"
+  },
+  {
+   "code": "A-0064",
+   "name": "Exhaust fan 64",
+   "property": "harbour-view",
+   "location": "harbour-view:r2",
+   "type": "Exhaust fan",
+   "installDate": "2008-03-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100063"
+  },
+  {
+   "code": "A-0065",
+   "name": "Lift 65",
+   "property": "acme-north",
+   "location": "acme-north:r3",
+   "type": "Lift",
+   "installDate": "2009-07-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100064",
+   "warrantyExpiry": "2010-06-01"
+  },
+  {
+   "code": "A-0066",
+   "name": "Fire indicator panel 66",
+   "property": "acme-west",
+   "location": "acme-west:r4",
+   "type": "Fire indicator panel",
+   "installDate": "2025-02-15",
+   "condition": 2,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100065",
+   "warrantyExpiry": "2025-03-01"
+  },
+  {
+   "code": "A-0067",
+   "name": "Emergency light 67",
+   "property": "acme-kids",
+   "location": "acme-kids:r2",
+   "type": "Emergency light",
+   "installDate": "2019-01-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100066"
+  },
+  {
+   "code": "A-0068",
+   "name": "Exit sign 68",
+   "property": "harbour-view",
+   "location": "harbour-view:r0",
+   "type": "Exit sign",
+   "installDate": "2021-02-15",
+   "condition": 5,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100067",
+   "warrantyExpiry": "2023-12-01"
+  },
+  {
+   "code": "A-0069",
+   "name": "Fire extinguisher 69",
+   "property": "acme-north",
+   "location": "acme-north:r4",
+   "type": "Fire extinguisher",
+   "installDate": "2009-11-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100068",
+   "warrantyExpiry": "2012-08-01"
+  },
+  {
+   "code": "A-0070",
+   "name": "Fire hose reel 70",
+   "property": "acme-west",
+   "location": "acme-west:r3",
+   "type": "Fire hose reel",
+   "installDate": "2014-01-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100069"
+  },
+  {
+   "code": "A-0071",
+   "name": "Sprinkler valve set 71",
+   "property": "acme-kids",
+   "location": "acme-kids:r6",
+   "type": "Sprinkler valve set",
+   "installDate": "2025-09-15",
+   "condition": 1,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100070",
+   "warrantyExpiry": "2025-10-01"
+  },
+  {
+   "code": "A-0072",
+   "name": "Smoke detector 72",
+   "property": "harbour-view",
+   "location": "harbour-view:r7",
+   "type": "Smoke detector",
+   "installDate": "2014-06-15",
+   "condition": 3,
+   "criticality": 5,
+   "make": "Sample Industries",
+   "serial": "SN100071",
+   "warrantyExpiry": "2017-08-01"
+  },
+  {
+   "code": "A-0073",
+   "name": "Hot water system 73",
+   "property": "acme-north",
+   "location": "acme-north:r4",
+   "type": "Hot water system",
+   "installDate": "2013-11-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100072"
+  },
+  {
+   "code": "A-0074",
+   "name": "Pump 74",
+   "property": "acme-west",
+   "location": "acme-west:r4",
+   "type": "Pump",
+   "installDate": "2012-06-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100073",
+   "warrantyExpiry": "2015-05-01"
+  },
+  {
+   "code": "A-0075",
+   "name": "Backflow prevention device 75",
+   "property": "acme-kids",
+   "location": "acme-kids:r6",
+   "type": "Backflow prevention device",
+   "installDate": "2010-07-15",
+   "condition": 3,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100074",
+   "warrantyExpiry": "2011-11-01"
+  },
+  {
+   "code": "A-0076",
+   "name": "Thermostatic mixing valve 76",
+   "property": "harbour-view",
+   "location": "harbour-view:r5",
+   "type": "Thermostatic mixing valve",
+   "installDate": "2011-08-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100075"
+  },
+  {
+   "code": "A-0077",
+   "name": "Roof membrane 77",
+   "property": "acme-north",
+   "location": "acme-north:r2",
+   "type": "Roof membrane",
+   "installDate": "2015-07-15",
+   "condition": 1,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100076",
+   "warrantyExpiry": "2027-08-01"
+  },
+  {
+   "code": "A-0078",
+   "name": "Gutters and downpipes 78",
+   "property": "acme-west",
+   "location": "acme-west:r10",
+   "type": "Gutters and downpipes",
+   "installDate": "2015-11-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100077",
+   "warrantyExpiry": "2017-02-01"
+  },
+  {
+   "code": "A-0079",
+   "name": "Automatic door 79",
+   "property": "acme-kids",
+   "location": "acme-kids:r9",
+   "type": "Automatic door",
+   "installDate": "2018-10-15",
+   "condition": 2,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100078"
+  },
+  {
+   "code": "A-0080",
+   "name": "Carpet 80",
+   "property": "harbour-view",
+   "location": "harbour-view:r6",
+   "type": "Carpet",
+   "installDate": "2010-11-15",
+   "condition": 2,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100079",
+   "warrantyExpiry": "2013-05-01"
+  },
+  {
+   "code": "A-0081",
+   "name": "Vinyl flooring 81",
+   "property": "acme-north",
+   "location": "acme-north:r0",
+   "type": "Vinyl flooring",
+   "installDate": "2009-12-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100080",
+   "warrantyExpiry": "2030-08-01"
+  },
+  {
+   "code": "A-0082",
+   "name": "Paint – internal 82",
+   "property": "acme-west",
+   "location": "acme-west:r5",
+   "type": "Paint – internal",
+   "installDate": "2013-11-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100081"
+  },
+  {
+   "code": "A-0083",
+   "name": "Paint – external 83",
+   "property": "acme-kids",
+   "location": "acme-kids:r8",
+   "type": "Paint – external",
+   "installDate": "2025-12-15",
+   "condition": 2,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100082"
+  },
+  {
+   "code": "A-0084",
+   "name": "Main switchboard 84",
+   "property": "harbour-view",
+   "location": "harbour-view:r3",
+   "type": "Main switchboard",
+   "installDate": "2017-04-15",
+   "condition": 4,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100083",
+   "warrantyExpiry": "2019-02-01"
+  },
+  {
+   "code": "A-0085",
+   "name": "Distribution board 85",
+   "property": "acme-north",
+   "location": "acme-north:r4",
+   "type": "Distribution board",
+   "installDate": "2016-02-15",
+   "condition": 3,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100084"
+  },
+  {
+   "code": "A-0086",
+   "name": "LED lighting 86",
+   "property": "acme-west",
+   "location": "acme-west:r6",
+   "type": "LED lighting",
+   "installDate": "2013-03-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100085",
+   "warrantyExpiry": "2015-02-01"
+  },
+  {
+   "code": "A-0087",
+   "name": "Solar PV system 87",
+   "property": "acme-kids",
+   "location": "acme-kids:r5",
+   "type": "Solar PV system",
+   "installDate": "2017-11-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100086",
+   "warrantyExpiry": "2018-03-01"
+  },
+  {
+   "code": "A-0088",
+   "name": "Generator 88",
+   "property": "harbour-view",
+   "location": "harbour-view:r0",
+   "type": "Generator",
+   "installDate": "2012-09-15",
+   "condition": 2,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100087"
+  },
+  {
+   "code": "A-0089",
+   "name": "Nurse call system 89",
+   "property": "acme-north",
+   "location": "acme-north:r5",
+   "type": "Nurse call system",
+   "installDate": "2016-04-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100088",
+   "warrantyExpiry": "2017-03-01"
+  },
+  {
+   "code": "A-0090",
+   "name": "CCTV camera 90",
+   "property": "acme-west",
+   "location": "acme-west:r7",
+   "type": "CCTV camera",
+   "installDate": "2018-04-15",
+   "condition": 2,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100089",
+   "warrantyExpiry": "2019-11-01"
+  },
+  {
+   "code": "A-0091",
+   "name": "HVAC split system 91",
+   "property": "acme-kids",
+   "location": "acme-kids:r4",
+   "type": "HVAC split system",
+   "installDate": "2011-06-15",
+   "condition": 5,
+   "criticality": 5,
+   "make": "Sample Industries",
+   "serial": "SN100090"
+  },
+  {
+   "code": "A-0092",
+   "name": "Chiller 92",
+   "property": "harbour-view",
+   "location": "harbour-view:r2",
+   "type": "Chiller",
+   "installDate": "2009-01-15",
+   "condition": 2,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100091",
+   "warrantyExpiry": "2012-06-01"
+  },
+  {
+   "code": "A-0093",
+   "name": "Air handling unit 93",
+   "property": "acme-north",
+   "location": "acme-north:r0",
+   "type": "Air handling unit",
+   "installDate": "2013-02-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100092",
+   "warrantyExpiry": "2016-04-01"
+  },
+  {
+   "code": "A-0094",
+   "name": "Exhaust fan 94",
+   "property": "acme-west",
+   "location": "acme-west:r3",
+   "type": "Exhaust fan",
+   "installDate": "2023-10-15",
+   "condition": 2,
+   "criticality": 5,
+   "make": "Sample Industries",
+   "serial": "SN100093"
+  },
+  {
+   "code": "A-0095",
+   "name": "Lift 95",
+   "property": "acme-kids",
+   "location": "acme-kids:r6",
+   "type": "Lift",
+   "installDate": "2022-01-15",
+   "condition": 5,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100094",
+   "warrantyExpiry": "2025-11-01"
+  },
+  {
+   "code": "A-0096",
+   "name": "Fire indicator panel 96",
+   "property": "harbour-view",
+   "location": "harbour-view:r3",
+   "type": "Fire indicator panel",
+   "installDate": "2010-11-15",
+   "condition": 5,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100095",
+   "warrantyExpiry": "2013-12-01"
+  },
+  {
+   "code": "A-0097",
+   "name": "Emergency light 97",
+   "property": "acme-north",
+   "location": "acme-north:r5",
+   "type": "Emergency light",
+   "installDate": "2016-06-15",
+   "condition": 3,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100096"
+  },
+  {
+   "code": "A-0098",
+   "name": "Exit sign 98",
+   "property": "acme-west",
+   "location": "acme-west:r9",
+   "type": "Exit sign",
+   "installDate": "2008-03-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100097",
+   "warrantyExpiry": "2011-07-01"
+  },
+  {
+   "code": "A-0099",
+   "name": "Fire extinguisher 99",
+   "property": "acme-kids",
+   "location": "acme-kids:r1",
+   "type": "Fire extinguisher",
+   "installDate": "2014-08-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100098",
+   "warrantyExpiry": "2017-05-01"
+  },
+  {
+   "code": "A-0100",
+   "name": "Fire hose reel 100",
+   "property": "harbour-view",
+   "location": "harbour-view:r4",
+   "type": "Fire hose reel",
+   "installDate": "2010-09-15",
+   "condition": 1,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100099"
+  },
+  {
+   "code": "A-0101",
+   "name": "Sprinkler valve set 101",
+   "property": "acme-north",
+   "location": "acme-north:r1",
+   "type": "Sprinkler valve set",
+   "installDate": "2014-02-15",
+   "condition": 4,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100100",
+   "warrantyExpiry": "2015-06-01"
+  },
+  {
+   "code": "A-0102",
+   "name": "Smoke detector 102",
+   "property": "acme-west",
+   "location": "acme-west:r7",
+   "type": "Smoke detector",
+   "installDate": "2009-11-15",
+   "condition": 4,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100101",
+   "warrantyExpiry": "2029-08-01"
+  },
+  {
+   "code": "A-0103",
+   "name": "Hot water system 103",
+   "property": "acme-kids",
+   "location": "acme-kids:r9",
+   "type": "Hot water system",
+   "installDate": "2011-03-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100102"
+  },
+  {
+   "code": "A-0104",
+   "name": "Pump 104",
+   "property": "harbour-view",
+   "location": "harbour-view:r10",
+   "type": "Pump",
+   "installDate": "2019-12-15",
+   "condition": 2,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100103",
+   "warrantyExpiry": "2020-05-01"
+  },
+  {
+   "code": "A-0105",
+   "name": "Backflow prevention device 105",
+   "property": "acme-north",
+   "location": "acme-north:r10",
+   "type": "Backflow prevention device",
+   "installDate": "2021-09-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100104",
+   "warrantyExpiry": "2022-05-01"
+  },
+  {
+   "code": "A-0106",
+   "name": "Thermostatic mixing valve 106",
+   "property": "acme-west",
+   "location": "acme-west:r10",
+   "type": "Thermostatic mixing valve",
+   "installDate": "2019-01-15",
+   "condition": 5,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100105"
+  },
+  {
+   "code": "A-0107",
+   "name": "Roof membrane 107",
+   "property": "acme-kids",
+   "location": "acme-kids:r4",
+   "type": "Roof membrane",
+   "installDate": "2021-10-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Generic Co",
+   "serial": "SN100106",
+   "warrantyExpiry": "2022-12-01"
+  },
+  {
+   "code": "A-0108",
+   "name": "Gutters and downpipes 108",
+   "property": "harbour-view",
+   "location": "harbour-view:r3",
+   "type": "Gutters and downpipes",
+   "installDate": "2010-05-15",
+   "condition": 5,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100107",
+   "warrantyExpiry": "2013-05-01"
+  },
+  {
+   "code": "A-0109",
+   "name": "Automatic door 109",
+   "property": "acme-north",
+   "location": "acme-north:r8",
+   "type": "Automatic door",
+   "installDate": "2018-01-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100108"
+  },
+  {
+   "code": "A-0110",
+   "name": "Carpet 110",
+   "property": "acme-west",
+   "location": "acme-west:r5",
+   "type": "Carpet",
+   "installDate": "2016-04-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100109",
+   "warrantyExpiry": "2017-09-01"
+  },
+  {
+   "code": "A-0111",
+   "name": "Vinyl flooring 111",
+   "property": "acme-kids",
+   "location": "acme-kids:r0",
+   "type": "Vinyl flooring",
+   "installDate": "2012-09-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100110",
+   "warrantyExpiry": "2013-12-01"
+  },
+  {
+   "code": "A-0112",
+   "name": "Paint – internal 112",
+   "property": "harbour-view",
+   "location": "harbour-view:r1",
+   "type": "Paint – internal",
+   "installDate": "2013-11-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100111"
+  },
+  {
+   "code": "A-0113",
+   "name": "Paint – external 113",
+   "property": "acme-north",
+   "location": "acme-north:r1",
+   "type": "Paint – external",
+   "installDate": "2017-04-15",
+   "condition": 5,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100112",
+   "warrantyExpiry": "2020-10-01"
+  },
+  {
+   "code": "A-0114",
+   "name": "Main switchboard 114",
+   "property": "acme-west",
+   "location": "acme-west:r3",
+   "type": "Main switchboard",
+   "installDate": "2018-03-15",
+   "condition": 2,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100113",
+   "warrantyExpiry": "2021-03-01"
+  },
+  {
+   "code": "A-0115",
+   "name": "Distribution board 115",
+   "property": "acme-kids",
+   "location": "acme-kids:r0",
+   "type": "Distribution board",
+   "installDate": "2025-07-15",
+   "condition": 4,
+   "criticality": 5,
+   "make": "Sample Industries",
+   "serial": "SN100114"
+  },
+  {
+   "code": "A-0116",
+   "name": "LED lighting 116",
+   "property": "harbour-view",
+   "location": "harbour-view:r9",
+   "type": "LED lighting",
+   "installDate": "2019-11-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100115",
+   "warrantyExpiry": "2027-09-01"
+  },
+  {
+   "code": "A-0117",
+   "name": "Solar PV system 117",
+   "property": "acme-north",
+   "location": "acme-north:r0",
+   "type": "Solar PV system",
+   "installDate": "2024-07-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100116",
+   "warrantyExpiry": "2025-01-01"
+  },
+  {
+   "code": "A-0118",
+   "name": "Generator 118",
+   "property": "acme-west",
+   "location": "acme-west:r5",
+   "type": "Generator",
+   "installDate": "2013-05-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100117"
+  },
+  {
+   "code": "A-0119",
+   "name": "Nurse call system 119",
+   "property": "acme-kids",
+   "location": "acme-kids:r10",
+   "type": "Nurse call system",
+   "installDate": "2018-07-15",
+   "condition": 4,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100118",
+   "warrantyExpiry": "2021-08-01"
+  },
+  {
+   "code": "A-0120",
+   "name": "CCTV camera 120",
+   "property": "harbour-view",
+   "location": "harbour-view:r5",
+   "type": "CCTV camera",
+   "installDate": "2012-10-15",
+   "condition": 3,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100119",
+   "warrantyExpiry": "2014-04-01"
+  },
+  {
+   "code": "A-0121",
+   "name": "HVAC split system 121",
+   "property": "acme-north",
+   "location": "acme-north:r3",
+   "type": "HVAC split system",
+   "installDate": "2012-11-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100120"
+  },
+  {
+   "code": "A-0122",
+   "name": "Chiller 122",
+   "property": "acme-west",
+   "location": "acme-west:r3",
+   "type": "Chiller",
+   "installDate": "2010-02-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100121",
+   "warrantyExpiry": "2013-02-01"
+  },
+  {
+   "code": "A-0123",
+   "name": "Air handling unit 123",
+   "property": "acme-kids",
+   "location": "acme-kids:r0",
+   "type": "Air handling unit",
+   "installDate": "2013-09-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100122",
+   "warrantyExpiry": "2027-01-01"
+  },
+  {
+   "code": "A-0124",
+   "name": "Exhaust fan 124",
+   "property": "harbour-view",
+   "location": "harbour-view:r10",
+   "type": "Exhaust fan",
+   "installDate": "2014-10-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100123"
+  },
+  {
+   "code": "A-0125",
+   "name": "Lift 125",
+   "property": "acme-north",
+   "location": "acme-north:r1",
+   "type": "Lift",
+   "installDate": "2021-10-15",
+   "condition": 1,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100124",
+   "warrantyExpiry": "2024-09-01"
+  },
+  {
+   "code": "A-0126",
+   "name": "Fire indicator panel 126",
+   "property": "acme-west",
+   "location": "acme-west:r6",
+   "type": "Fire indicator panel",
+   "installDate": "2009-03-15",
+   "condition": 2,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100125",
+   "warrantyExpiry": "2010-04-01"
+  },
+  {
+   "code": "A-0127",
+   "name": "Emergency light 127",
+   "property": "acme-kids",
+   "location": "acme-kids:r9",
+   "type": "Emergency light",
+   "installDate": "2014-01-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100126"
+  },
+  {
+   "code": "A-0128",
+   "name": "Exit sign 128",
+   "property": "harbour-view",
+   "location": "harbour-view:r10",
+   "type": "Exit sign",
+   "installDate": "2023-01-15",
+   "condition": 5,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100127",
+   "warrantyExpiry": "2024-05-01"
+  },
+  {
+   "code": "A-0129",
+   "name": "Fire extinguisher 129",
+   "property": "acme-north",
+   "location": "acme-north:r5",
+   "type": "Fire extinguisher",
+   "installDate": "2016-03-15",
+   "condition": 2,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100128",
+   "warrantyExpiry": "2018-12-01"
+  },
+  {
+   "code": "A-0130",
+   "name": "Fire hose reel 130",
+   "property": "acme-west",
+   "location": "acme-west:r7",
+   "type": "Fire hose reel",
+   "installDate": "2022-09-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100129"
+  },
+  {
+   "code": "A-0131",
+   "name": "Sprinkler valve set 131",
+   "property": "acme-kids",
+   "location": "acme-kids:r1",
+   "type": "Sprinkler valve set",
+   "installDate": "2024-02-15",
+   "condition": 2,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100130",
+   "warrantyExpiry": "2025-09-01"
+  },
+  {
+   "code": "A-0132",
+   "name": "Smoke detector 132",
+   "property": "harbour-view",
+   "location": "harbour-view:r4",
+   "type": "Smoke detector",
+   "installDate": "2019-02-15",
+   "condition": 5,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100131",
+   "warrantyExpiry": "2022-02-01"
+  },
+  {
+   "code": "A-0133",
+   "name": "Hot water system 133",
+   "property": "acme-north",
+   "location": "acme-north:r1",
+   "type": "Hot water system",
+   "installDate": "2018-12-15",
+   "condition": 5,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100132"
+  },
+  {
+   "code": "A-0134",
+   "name": "Pump 134",
+   "property": "acme-west",
+   "location": "acme-west:r9",
+   "type": "Pump",
+   "installDate": "2025-09-15",
+   "condition": 1,
+   "criticality": 3,
+   "make": "Generic Co",
+   "serial": "SN100133",
+   "warrantyExpiry": "2028-09-01"
+  },
+  {
+   "code": "A-0135",
+   "name": "Backflow prevention device 135",
+   "property": "acme-kids",
+   "location": "acme-kids:r9",
+   "type": "Backflow prevention device",
+   "installDate": "2011-08-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100134",
+   "warrantyExpiry": "2013-09-01"
+  },
+  {
+   "code": "A-0136",
+   "name": "Thermostatic mixing valve 136",
+   "property": "harbour-view",
+   "location": "harbour-view:r4",
+   "type": "Thermostatic mixing valve",
+   "installDate": "2011-07-15",
+   "condition": 2,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100135"
+  },
+  {
+   "code": "A-0137",
+   "name": "Roof membrane 137",
+   "property": "acme-north",
+   "location": "acme-north:r0",
+   "type": "Roof membrane",
+   "installDate": "2019-09-15",
+   "condition": 5,
+   "criticality": 5,
+   "make": "Sample Industries",
+   "serial": "SN100136",
+   "warrantyExpiry": "2020-08-01"
+  },
+  {
+   "code": "A-0138",
+   "name": "Gutters and downpipes 138",
+   "property": "acme-west",
+   "location": "acme-west:r4",
+   "type": "Gutters and downpipes",
+   "installDate": "2010-08-15",
+   "condition": 1,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100137",
+   "warrantyExpiry": "2013-05-01"
+  },
+  {
+   "code": "A-0139",
+   "name": "Automatic door 139",
+   "property": "acme-kids",
+   "location": "acme-kids:r7",
+   "type": "Automatic door",
+   "installDate": "2014-11-15",
+   "condition": 1,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100138"
+  },
+  {
+   "code": "A-0140",
+   "name": "Carpet 140",
+   "property": "harbour-view",
+   "location": "harbour-view:r0",
+   "type": "Carpet",
+   "installDate": "2011-06-15",
+   "condition": 3,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100139",
+   "warrantyExpiry": "2012-03-01"
+  },
+  {
+   "code": "A-0141",
+   "name": "Vinyl flooring 141",
+   "property": "acme-north",
+   "location": "acme-north:r5",
+   "type": "Vinyl flooring",
+   "installDate": "2012-05-15",
+   "condition": 4,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100140",
+   "warrantyExpiry": "2014-05-01"
+  },
+  {
+   "code": "A-0142",
+   "name": "Paint – internal 142",
+   "property": "acme-west",
+   "location": "acme-west:r4",
+   "type": "Paint – internal",
+   "installDate": "2010-02-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100141"
+  },
+  {
+   "code": "A-0143",
+   "name": "Paint – external 143",
+   "property": "acme-kids",
+   "location": "acme-kids:r3",
+   "type": "Paint – external",
+   "installDate": "2016-05-15",
+   "condition": 4,
+   "criticality": 5,
+   "make": "Sample Industries",
+   "serial": "SN100142",
+   "warrantyExpiry": "2018-08-01"
+  },
+  {
+   "code": "A-0144",
+   "name": "Main switchboard 144",
+   "property": "harbour-view",
+   "location": "harbour-view:r3",
+   "type": "Main switchboard",
+   "installDate": "2016-03-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100143",
+   "warrantyExpiry": "2028-09-01"
+  },
+  {
+   "code": "A-0145",
+   "name": "Distribution board 145",
+   "property": "acme-north",
+   "location": "acme-north:r2",
+   "type": "Distribution board",
+   "installDate": "2009-08-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100144"
+  },
+  {
+   "code": "A-0146",
+   "name": "LED lighting 146",
+   "property": "acme-west",
+   "location": "acme-west:r6",
+   "type": "LED lighting",
+   "installDate": "2015-04-15",
+   "condition": 5,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100145",
+   "warrantyExpiry": "2016-06-01"
+  },
+  {
+   "code": "A-0147",
+   "name": "Solar PV system 147",
+   "property": "acme-kids",
+   "location": "acme-kids:r7",
+   "type": "Solar PV system",
+   "installDate": "2021-04-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100146",
+   "warrantyExpiry": "2022-02-01"
+  },
+  {
+   "code": "A-0148",
+   "name": "Generator 148",
+   "property": "harbour-view",
+   "location": "harbour-view:r9",
+   "type": "Generator",
+   "installDate": "2023-06-15",
+   "condition": 1,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100147"
+  },
+  {
+   "code": "A-0149",
+   "name": "Nurse call system 149",
+   "property": "acme-north",
+   "location": "acme-north:r3",
+   "type": "Nurse call system",
+   "installDate": "2015-09-15",
+   "condition": 2,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100148",
+   "warrantyExpiry": "2017-09-01"
+  },
+  {
+   "code": "A-0150",
+   "name": "CCTV camera 150",
+   "property": "acme-west",
+   "location": "acme-west:r6",
+   "type": "CCTV camera",
+   "installDate": "2016-09-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100149",
+   "warrantyExpiry": "2017-09-01"
+  },
+  {
+   "code": "A-0151",
+   "name": "HVAC split system 151",
+   "property": "acme-kids",
+   "location": "acme-kids:r0",
+   "type": "HVAC split system",
+   "installDate": "2011-04-15",
+   "condition": 2,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100150"
+  },
+  {
+   "code": "A-0152",
+   "name": "Chiller 152",
+   "property": "harbour-view",
+   "location": "harbour-view:r2",
+   "type": "Chiller",
+   "installDate": "2009-04-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100151",
+   "warrantyExpiry": "2012-05-01"
+  },
+  {
+   "code": "A-0153",
+   "name": "Air handling unit 153",
+   "property": "acme-north",
+   "location": "acme-north:r9",
+   "type": "Air handling unit",
+   "installDate": "2011-07-15",
+   "condition": 2,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100152",
+   "warrantyExpiry": "2012-02-01"
+  },
+  {
+   "code": "A-0154",
+   "name": "Exhaust fan 154",
+   "property": "acme-west",
+   "location": "acme-west:r10",
+   "type": "Exhaust fan",
+   "installDate": "2008-03-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100153"
+  },
+  {
+   "code": "A-0155",
+   "name": "Lift 155",
+   "property": "acme-kids",
+   "location": "acme-kids:r6",
+   "type": "Lift",
+   "installDate": "2024-02-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100154",
+   "warrantyExpiry": "2025-10-01"
+  },
+  {
+   "code": "A-0156",
+   "name": "Fire indicator panel 156",
+   "property": "harbour-view",
+   "location": "harbour-view:r1",
+   "type": "Fire indicator panel",
+   "installDate": "2017-05-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100155",
+   "warrantyExpiry": "2020-03-01"
+  },
+  {
+   "code": "A-0157",
+   "name": "Emergency light 157",
+   "property": "acme-north",
+   "location": "acme-north:r3",
+   "type": "Emergency light",
+   "installDate": "2010-07-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100156"
+  },
+  {
+   "code": "A-0158",
+   "name": "Exit sign 158",
+   "property": "acme-west",
+   "location": "acme-west:r10",
+   "type": "Exit sign",
+   "installDate": "2022-05-15",
+   "condition": 3,
+   "criticality": 5,
+   "make": "Sample Industries",
+   "serial": "SN100157",
+   "warrantyExpiry": "2024-07-01"
+  },
+  {
+   "code": "A-0159",
+   "name": "Fire extinguisher 159",
+   "property": "acme-kids",
+   "location": "acme-kids:r4",
+   "type": "Fire extinguisher",
+   "installDate": "2017-12-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100158",
+   "warrantyExpiry": "2020-10-01"
+  },
+  {
+   "code": "A-0160",
+   "name": "Fire hose reel 160",
+   "property": "harbour-view",
+   "location": "harbour-view:r7",
+   "type": "Fire hose reel",
+   "installDate": "2014-01-15",
+   "condition": 5,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100159"
+  },
+  {
+   "code": "A-0161",
+   "name": "Sprinkler valve set 161",
+   "property": "acme-north",
+   "location": "acme-north:r10",
+   "type": "Sprinkler valve set",
+   "installDate": "2015-09-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100160",
+   "warrantyExpiry": "2016-08-01"
+  },
+  {
+   "code": "A-0162",
+   "name": "Smoke detector 162",
+   "property": "acme-west",
+   "location": "acme-west:r3",
+   "type": "Smoke detector",
+   "installDate": "2016-12-15",
+   "condition": 1,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100161",
+   "warrantyExpiry": "2017-08-01"
+  },
+  {
+   "code": "A-0163",
+   "name": "Hot water system 163",
+   "property": "acme-kids",
+   "location": "acme-kids:r6",
+   "type": "Hot water system",
+   "installDate": "2023-03-15",
+   "condition": 5,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100162"
+  },
+  {
+   "code": "A-0164",
+   "name": "Pump 164",
+   "property": "harbour-view",
+   "location": "harbour-view:r8",
+   "type": "Pump",
+   "installDate": "2019-04-15",
+   "condition": 4,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100163",
+   "warrantyExpiry": "2022-09-01"
+  },
+  {
+   "code": "A-0165",
+   "name": "Backflow prevention device 165",
+   "property": "acme-north",
+   "location": "acme-north:r10",
+   "type": "Backflow prevention device",
+   "installDate": "2017-01-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100164",
+   "warrantyExpiry": "2018-01-01"
+  },
+  {
+   "code": "A-0166",
+   "name": "Thermostatic mixing valve 166",
+   "property": "acme-west",
+   "location": "acme-west:r1",
+   "type": "Thermostatic mixing valve",
+   "installDate": "2020-01-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100165"
+  },
+  {
+   "code": "A-0167",
+   "name": "Roof membrane 167",
+   "property": "acme-kids",
+   "location": "acme-kids:r8",
+   "type": "Roof membrane",
+   "installDate": "2024-09-15",
+   "condition": 3,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100166",
+   "warrantyExpiry": "2025-02-01"
+  },
+  {
+   "code": "A-0168",
+   "name": "Gutters and downpipes 168",
+   "property": "harbour-view",
+   "location": "harbour-view:r8",
+   "type": "Gutters and downpipes",
+   "installDate": "2016-11-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100167",
+   "warrantyExpiry": "2017-05-01"
+  },
+  {
+   "code": "A-0169",
+   "name": "Automatic door 169",
+   "property": "acme-north",
+   "location": "acme-north:r1",
+   "type": "Automatic door",
+   "installDate": "2016-04-15",
+   "condition": 2,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100168"
+  },
+  {
+   "code": "A-0170",
+   "name": "Carpet 170",
+   "property": "acme-west",
+   "location": "acme-west:r6",
+   "type": "Carpet",
+   "installDate": "2014-10-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100169",
+   "warrantyExpiry": "2017-08-01"
+  },
+  {
+   "code": "A-0171",
+   "name": "Vinyl flooring 171",
+   "property": "acme-kids",
+   "location": "acme-kids:r0",
+   "type": "Vinyl flooring",
+   "installDate": "2009-06-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100170",
+   "warrantyExpiry": "2010-10-01"
+  },
+  {
+   "code": "A-0172",
+   "name": "Paint – internal 172",
+   "property": "harbour-view",
+   "location": "harbour-view:r3",
+   "type": "Paint – internal",
+   "installDate": "2024-12-15",
+   "condition": 2,
+   "criticality": 5,
+   "make": "Sample Industries",
+   "serial": "SN100171",
+   "warrantyExpiry": "2029-02-01"
+  },
+  {
+   "code": "A-0173",
+   "name": "Paint – external 173",
+   "property": "acme-north",
+   "location": "acme-north:r2",
+   "type": "Paint – external",
+   "installDate": "2018-03-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100172",
+   "warrantyExpiry": "2019-07-01"
+  },
+  {
+   "code": "A-0174",
+   "name": "Main switchboard 174",
+   "property": "acme-west",
+   "location": "acme-west:r10",
+   "type": "Main switchboard",
+   "installDate": "2025-06-15",
+   "condition": 5,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100173"
+  },
+  {
+   "code": "A-0175",
+   "name": "Distribution board 175",
+   "property": "acme-kids",
+   "location": "acme-kids:r8",
+   "type": "Distribution board",
+   "installDate": "2009-03-15",
+   "condition": 1,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100174"
+  },
+  {
+   "code": "A-0176",
+   "name": "LED lighting 176",
+   "property": "harbour-view",
+   "location": "harbour-view:r2",
+   "type": "LED lighting",
+   "installDate": "2025-04-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100175",
+   "warrantyExpiry": "2025-12-01"
+  },
+  {
+   "code": "A-0177",
+   "name": "Solar PV system 177",
+   "property": "acme-north",
+   "location": "acme-north:r0",
+   "type": "Solar PV system",
+   "installDate": "2017-03-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100176",
+   "warrantyExpiry": "2019-08-01"
+  },
+  {
+   "code": "A-0178",
+   "name": "Generator 178",
+   "property": "acme-west",
+   "location": "acme-west:r5",
+   "type": "Generator",
+   "installDate": "2011-04-15",
+   "condition": 5,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100177"
+  },
+  {
+   "code": "A-0179",
+   "name": "Nurse call system 179",
+   "property": "acme-kids",
+   "location": "acme-kids:r8",
+   "type": "Nurse call system",
+   "installDate": "2008-01-15",
+   "condition": 1,
+   "criticality": 2,
+   "make": "Demo Systems",
+   "serial": "SN100178",
+   "warrantyExpiry": "2011-08-01"
+  },
+  {
+   "code": "A-0180",
+   "name": "CCTV camera 180",
+   "property": "harbour-view",
+   "location": "harbour-view:r6",
+   "type": "CCTV camera",
+   "installDate": "2021-01-15",
+   "condition": 1,
+   "criticality": 5,
+   "make": "Sample Industries",
+   "serial": "SN100179",
+   "warrantyExpiry": "2023-09-01"
+  },
+  {
+   "code": "A-0181",
+   "name": "HVAC split system 181",
+   "property": "acme-north",
+   "location": "acme-north:r4",
+   "type": "HVAC split system",
+   "installDate": "2011-08-15",
+   "condition": 2,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100180"
+  },
+  {
+   "code": "A-0182",
+   "name": "Chiller 182",
+   "property": "acme-west",
+   "location": "acme-west:r6",
+   "type": "Chiller",
+   "installDate": "2016-02-15",
+   "condition": 4,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100181",
+   "warrantyExpiry": "2018-10-01"
+  },
+  {
+   "code": "A-0183",
+   "name": "Air handling unit 183",
+   "property": "acme-kids",
+   "location": "acme-kids:r0",
+   "type": "Air handling unit",
+   "installDate": "2012-08-15",
+   "condition": 4,
+   "criticality": 3,
+   "make": "Generic Co",
+   "serial": "SN100182",
+   "warrantyExpiry": "2013-04-01"
+  },
+  {
+   "code": "A-0184",
+   "name": "Exhaust fan 184",
+   "property": "harbour-view",
+   "location": "harbour-view:r1",
+   "type": "Exhaust fan",
+   "installDate": "2024-02-15",
+   "condition": 3,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100183"
+  },
+  {
+   "code": "A-0185",
+   "name": "Lift 185",
+   "property": "acme-north",
+   "location": "acme-north:r3",
+   "type": "Lift",
+   "installDate": "2025-10-15",
+   "condition": 1,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100184"
+  },
+  {
+   "code": "A-0186",
+   "name": "Fire indicator panel 186",
+   "property": "acme-west",
+   "location": "acme-west:r4",
+   "type": "Fire indicator panel",
+   "installDate": "2018-04-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100185",
+   "warrantyExpiry": "2021-09-01"
+  },
+  {
+   "code": "A-0187",
+   "name": "Emergency light 187",
+   "property": "acme-kids",
+   "location": "acme-kids:r2",
+   "type": "Emergency light",
+   "installDate": "2021-08-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100186"
+  },
+  {
+   "code": "A-0188",
+   "name": "Exit sign 188",
+   "property": "harbour-view",
+   "location": "harbour-view:r9",
+   "type": "Exit sign",
+   "installDate": "2014-08-15",
+   "condition": 1,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100187",
+   "warrantyExpiry": "2017-10-01"
+  },
+  {
+   "code": "A-0189",
+   "name": "Fire extinguisher 189",
+   "property": "acme-north",
+   "location": "acme-north:r2",
+   "type": "Fire extinguisher",
+   "installDate": "2017-06-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100188",
+   "warrantyExpiry": "2018-10-01"
+  },
+  {
+   "code": "A-0190",
+   "name": "Fire hose reel 190",
+   "property": "acme-west",
+   "location": "acme-west:r0",
+   "type": "Fire hose reel",
+   "installDate": "2024-02-15",
+   "condition": 1,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100189"
+  },
+  {
+   "code": "A-0191",
+   "name": "Sprinkler valve set 191",
+   "property": "acme-kids",
+   "location": "acme-kids:r5",
+   "type": "Sprinkler valve set",
+   "installDate": "2019-01-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100190",
+   "warrantyExpiry": "2020-09-01"
+  },
+  {
+   "code": "A-0192",
+   "name": "Smoke detector 192",
+   "property": "harbour-view",
+   "location": "harbour-view:r10",
+   "type": "Smoke detector",
+   "installDate": "2011-05-15",
+   "condition": 4,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100191",
+   "warrantyExpiry": "2012-05-01"
+  },
+  {
+   "code": "A-0193",
+   "name": "Hot water system 193",
+   "property": "acme-north",
+   "location": "acme-north:r3",
+   "type": "Hot water system",
+   "installDate": "2011-09-15",
+   "condition": 2,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100192"
+  },
+  {
+   "code": "A-0194",
+   "name": "Pump 194",
+   "property": "acme-west",
+   "location": "acme-west:r9",
+   "type": "Pump",
+   "installDate": "2015-01-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100193",
+   "warrantyExpiry": "2018-12-01"
+  },
+  {
+   "code": "A-0195",
+   "name": "Backflow prevention device 195",
+   "property": "acme-kids",
+   "location": "acme-kids:r7",
+   "type": "Backflow prevention device",
+   "installDate": "2008-01-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100194",
+   "warrantyExpiry": "2010-11-01"
+  },
+  {
+   "code": "A-0196",
+   "name": "Thermostatic mixing valve 196",
+   "property": "harbour-view",
+   "location": "harbour-view:r4",
+   "type": "Thermostatic mixing valve",
+   "installDate": "2016-08-15",
+   "condition": 5,
+   "criticality": 2,
+   "make": "Generic Co",
+   "serial": "SN100195",
+   "warrantyExpiry": "2028-12-01"
+  },
+  {
+   "code": "A-0197",
+   "name": "Roof membrane 197",
+   "property": "acme-north",
+   "location": "acme-north:r9",
+   "type": "Roof membrane",
+   "installDate": "2012-09-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100196",
+   "warrantyExpiry": "2015-01-01"
+  },
+  {
+   "code": "A-0198",
+   "name": "Gutters and downpipes 198",
+   "property": "acme-west",
+   "location": "acme-west:r4",
+   "type": "Gutters and downpipes",
+   "installDate": "2018-09-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100197",
+   "warrantyExpiry": "2021-04-01"
+  },
+  {
+   "code": "A-0199",
+   "name": "Automatic door 199",
+   "property": "acme-kids",
+   "location": "acme-kids:r1",
+   "type": "Automatic door",
+   "installDate": "2020-05-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100198"
+  },
+  {
+   "code": "A-0200",
+   "name": "Carpet 200",
+   "property": "harbour-view",
+   "location": "harbour-view:r1",
+   "type": "Carpet",
+   "installDate": "2024-07-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Demo Systems",
+   "serial": "SN100199",
+   "warrantyExpiry": "2025-10-01"
+  },
+  {
+   "code": "A-0201",
+   "name": "Vinyl flooring 201",
+   "property": "acme-north",
+   "location": "acme-north:r4",
+   "type": "Vinyl flooring",
+   "installDate": "2020-09-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100200",
+   "warrantyExpiry": "2023-11-01"
+  },
+  {
+   "code": "A-0202",
+   "name": "Paint – internal 202",
+   "property": "acme-west",
+   "location": "acme-west:r4",
+   "type": "Paint – internal",
+   "installDate": "2019-12-15",
+   "condition": 5,
+   "criticality": 3,
+   "make": "Demo Systems",
+   "serial": "SN100201"
+  },
+  {
+   "code": "A-0203",
+   "name": "Paint – external 203",
+   "property": "acme-kids",
+   "location": "acme-kids:r3",
+   "type": "Paint – external",
+   "installDate": "2012-06-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Sample Industries",
+   "serial": "SN100202",
+   "warrantyExpiry": "2015-01-01"
+  },
+  {
+   "code": "A-0204",
+   "name": "Main switchboard 204",
+   "property": "harbour-view",
+   "location": "harbour-view:r0",
+   "type": "Main switchboard",
+   "installDate": "2021-05-15",
+   "condition": 3,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100203",
+   "warrantyExpiry": "2023-07-01"
+  },
+  {
+   "code": "A-0205",
+   "name": "Distribution board 205",
+   "property": "acme-north",
+   "location": "acme-north:r10",
+   "type": "Distribution board",
+   "installDate": "2014-08-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100204"
+  },
+  {
+   "code": "A-0206",
+   "name": "LED lighting 206",
+   "property": "acme-west",
+   "location": "acme-west:r0",
+   "type": "LED lighting",
+   "installDate": "2025-06-15",
+   "condition": 4,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100205"
+  },
+  {
+   "code": "A-0207",
+   "name": "Solar PV system 207",
+   "property": "acme-kids",
+   "location": "acme-kids:r2",
+   "type": "Solar PV system",
+   "installDate": "2015-08-15",
+   "condition": 2,
+   "criticality": 3,
+   "make": "Sample Industries",
+   "serial": "SN100206",
+   "warrantyExpiry": "2018-03-01"
+  },
+  {
+   "code": "A-0208",
+   "name": "Generator 208",
+   "property": "harbour-view",
+   "location": "harbour-view:r4",
+   "type": "Generator",
+   "installDate": "2016-10-15",
+   "condition": 5,
+   "criticality": 5,
+   "make": "Generic Co",
+   "serial": "SN100207"
+  },
+  {
+   "code": "A-0209",
+   "name": "Nurse call system 209",
+   "property": "acme-north",
+   "location": "acme-north:r8",
+   "type": "Nurse call system",
+   "installDate": "2023-02-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100208",
+   "warrantyExpiry": "2024-04-01"
+  },
+  {
+   "code": "A-0210",
+   "name": "CCTV camera 210",
+   "property": "acme-west",
+   "location": "acme-west:r8",
+   "type": "CCTV camera",
+   "installDate": "2018-04-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Generic Co",
+   "serial": "SN100209",
+   "warrantyExpiry": "2021-05-01"
+  },
+  {
+   "code": "A-0211",
+   "name": "HVAC split system 211",
+   "property": "acme-kids",
+   "location": "acme-kids:r0",
+   "type": "HVAC split system",
+   "installDate": "2010-10-15",
+   "condition": 4,
+   "criticality": 5,
+   "make": "Demo Systems",
+   "serial": "SN100210"
+  },
+  {
+   "code": "A-0212",
+   "name": "Chiller 212",
+   "property": "harbour-view",
+   "location": "harbour-view:r7",
+   "type": "Chiller",
+   "installDate": "2020-04-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100211",
+   "warrantyExpiry": "2021-09-01"
+  },
+  {
+   "code": "A-0213",
+   "name": "Air handling unit 213",
+   "property": "acme-north",
+   "location": "acme-north:r10",
+   "type": "Air handling unit",
+   "installDate": "2018-06-15",
+   "condition": 4,
+   "criticality": 1,
+   "make": "Generic Co",
+   "serial": "SN100212",
+   "warrantyExpiry": "2021-01-01"
+  },
+  {
+   "code": "A-0214",
+   "name": "Exhaust fan 214",
+   "property": "acme-west",
+   "location": "acme-west:r0",
+   "type": "Exhaust fan",
+   "installDate": "2017-03-15",
+   "condition": 3,
+   "criticality": 3,
+   "make": "Generic Co",
+   "serial": "SN100213"
+  },
+  {
+   "code": "A-0215",
+   "name": "Lift 215",
+   "property": "acme-kids",
+   "location": "acme-kids:r6",
+   "type": "Lift",
+   "installDate": "2013-04-15",
+   "condition": 3,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100214",
+   "warrantyExpiry": "2016-03-01"
+  },
+  {
+   "code": "A-0216",
+   "name": "Fire indicator panel 216",
+   "property": "harbour-view",
+   "location": "harbour-view:r3",
+   "type": "Fire indicator panel",
+   "installDate": "2019-12-15",
+   "condition": 2,
+   "criticality": 4,
+   "make": "Sample Industries",
+   "serial": "SN100215",
+   "warrantyExpiry": "2021-06-01"
+  },
+  {
+   "code": "A-0217",
+   "name": "Emergency light 217",
+   "property": "acme-north",
+   "location": "acme-north:r10",
+   "type": "Emergency light",
+   "installDate": "2023-05-15",
+   "condition": 3,
+   "criticality": 5,
+   "make": "Sample Industries",
+   "serial": "SN100216",
+   "warrantyExpiry": "2030-03-01"
+  },
+  {
+   "code": "A-0218",
+   "name": "Exit sign 218",
+   "property": "acme-west",
+   "location": "acme-west:r7",
+   "type": "Exit sign",
+   "installDate": "2008-01-15",
+   "condition": 1,
+   "criticality": 4,
+   "make": "Generic Co",
+   "serial": "SN100217",
+   "warrantyExpiry": "2010-05-01"
+  },
+  {
+   "code": "A-0219",
+   "name": "Fire extinguisher 219",
+   "property": "acme-kids",
+   "location": "acme-kids:r4",
+   "type": "Fire extinguisher",
+   "installDate": "2024-06-15",
+   "condition": 3,
+   "criticality": 4,
+   "make": "Demo Systems",
+   "serial": "SN100218",
+   "warrantyExpiry": "2025-10-01"
+  },
+  {
+   "code": "A-0220",
+   "name": "Fire hose reel 220",
+   "property": "harbour-view",
+   "location": "harbour-view:r6",
+   "type": "Fire hose reel",
+   "installDate": "2013-12-15",
+   "condition": 2,
+   "criticality": 2,
+   "make": "Sample Industries",
+   "serial": "SN100219"
+  }
+ ],
+ "calendars": [
+  {
+   "name": "Mon–Fri 8–17 (QLD)",
+   "timezone": "Australia/Brisbane",
+   "weekly_hours": {
+    "1": [
+     [
+      "08:00",
+      "17:00"
+     ]
+    ],
+    "2": [
+     [
+      "08:00",
+      "17:00"
+     ]
+    ],
+    "3": [
+     [
+      "08:00",
+      "17:00"
+     ]
+    ],
+    "4": [
+     [
+      "08:00",
+      "17:00"
+     ]
+    ],
+    "5": [
+     [
+      "08:00",
+      "17:00"
+     ]
+    ]
+   },
+   "holidays": [
+    "2026-01-01",
+    "2026-01-26",
+    "2026-04-03",
+    "2026-04-04",
+    "2026-04-06",
+    "2026-04-25",
+    "2026-05-04",
+    "2026-08-12",
+    "2026-10-05",
+    "2026-12-25",
+    "2026-12-26",
+    "2026-12-28",
+    "2027-01-01",
+    "2027-01-26"
+   ]
+  }
+ ],
+ "slaPolicies": [
+  {
+   "name": "Standard",
+   "calendar": "Mon–Fri 8–17 (QLD)",
+   "targets": [
+    {
+     "priority": "P1",
+     "response_minutes": 60,
+     "completion_minutes": 240,
+     "clock": "24x7"
+    },
+    {
+     "priority": "P2",
+     "response_minutes": 240,
+     "completion_minutes": 1440,
+     "clock": "business"
+    },
+    {
+     "priority": "P3",
+     "response_minutes": 540,
+     "completion_minutes": 2700,
+     "clock": "business"
+    },
+    {
+     "priority": "P4",
+     "response_minutes": 2700,
+     "completion_minutes": 10800,
+     "clock": "business"
+    }
+   ]
+  },
+  {
+   "name": "24×7 Critical",
+   "calendar": null,
+   "targets": [
+    {
+     "priority": "P1",
+     "response_minutes": 60,
+     "completion_minutes": 240,
+     "clock": "24x7"
+    },
+    {
+     "priority": "P2",
+     "response_minutes": 240,
+     "completion_minutes": 1440,
+     "clock": "24x7"
+    },
+    {
+     "priority": "P3",
+     "response_minutes": 540,
+     "completion_minutes": 2700,
+     "clock": "24x7"
+    },
+    {
+     "priority": "P4",
+     "response_minutes": 2700,
+     "completion_minutes": 10800,
+     "clock": "24x7"
+    }
+   ]
+  }
+ ],
+ "technicians": [
+  {
+   "userId": "a1000000-0000-4000-8000-000000000006",
+   "name": "Tara Technician",
+   "trades": [
+    "hvac",
+    "general"
+   ],
+   "hourlyRateCents": 9500,
+   "region": "Metro"
+  },
+  {
+   "userId": "a1000000-0000-4000-8000-000000000007",
+   "name": "Tom Technician",
+   "trades": [
+    "electrical",
+    "plumbing"
+   ],
+   "hourlyRateCents": 9500,
+   "region": "Metro"
+  }
+ ]
+}
