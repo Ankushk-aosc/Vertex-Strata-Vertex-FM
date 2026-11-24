@@ -159,6 +159,18 @@ describe('FM Frontend UI Components', () => {
       expect(screen.getByTestId('notification-drawer')).toBeTruthy();
       expect(screen.getByText('Notification Dispatch Center')).toBeTruthy();
       expect(screen.getByText(/Work Order Dispatched: WO-2026-00101/)).toBeTruthy();
+
+      // Test composing a new email
+      const composeBtn = screen.getByTestId('compose-email-btn');
+      fireEvent.click(composeBtn);
+
+      const toInput = screen.getByTestId('compose-to');
+      fireEvent.change(toInput, { target: { value: 'test.user@example.com' } });
+
+      const sendBtn = screen.getByTestId('send-email-btn');
+      fireEvent.click(sendBtn);
+
+      expect(screen.getAllByText('test.user@example.com', { exact: false }).length).toBeGreaterThan(0);
     });
   });
 });

@@ -27,6 +27,12 @@ export function FmConsole() {
   const [showNotifDrawer, setShowNotifDrawer] = useState(false);
   const [activeToast, setActiveToast] = useState<UiNotification | null>(null);
 
+  // Custom email compose state
+  const [isComposing, setIsComposing] = useState(false);
+  const [composeTo, setComposeTo] = useState('manager@horizonowners.com.au');
+  const [composeSubject, setComposeSubject] = useState('Work Order Update Notice');
+  const [composeBody, setComposeBody] = useState('Please be advised that scheduled maintenance has been completed.');
+
   // Stats calculation
   const totalOrders = workOrders.length;
   const p1Count = workOrders.filter((w) => w.priority === 'P1' && w.status !== 'completed').length;
@@ -476,6 +482,103 @@ export function FmConsole() {
               ✕
             </button>
           </div>
+
+          {/* Header Action: Compose Email */}
+          <div style={{ padding: '0.625rem 1rem', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b' }}>Outbox History ({notifications.length})</span>
+            <button
+              type="button"
+              data-testid="compose-email-btn"
+              onClick={() => setIsComposing(!isComposing)}
+              style={{
+                background: isComposing ? '#e2e8f0' : '#0284c7',
+                color: isComposing ? '#0f172a' : '#ffffff',
+                border: 'none',
+                borderRadius: '4px',
+                padding: '0.25rem 0.625rem',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {isComposing ? '✕ Close Form' : '+ Compose New Email'}
+            </button>
+          </div>
+
+          {/* Inline Email Composition Form */}
+          {isComposing && (
+            <div style={{ padding: '1rem', background: '#f1f5f9', borderBottom: '2px solid #cbd5e1', display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#334155', marginBottom: '0.2rem' }}>
+                  To (Recipient Email)
+                </label>
+                <input
+                  type="email"
+                  data-testid="compose-to"
+                  value={composeTo}
+                  onChange={(e) => setComposeTo(e.target.value)}
+                  placeholder="e.g. yourname@domain.com"
+                  style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.8125rem' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#334155', marginBottom: '0.2rem' }}>
+                  Subject
+                </label>
+                <input
+                  type="text"
+                  data-testid="compose-subject"
+                  value={composeSubject}
+                  onChange={(e) => setComposeSubject(e.target.value)}
+                  placeholder="Email subject..."
+                  style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.8125rem' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#334155', marginBottom: '0.2rem' }}>
+                  Message Content
+                </label>
+                <textarea
+                  rows={2}
+                  data-testid="compose-body"
+                  value={composeBody}
+                  onChange={(e) => setComposeBody(e.target.value)}
+                  placeholder="Type your message..."
+                  style={{ width: '100%', padding: '0.4rem 0.6rem', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.8125rem', fontFamily: 'inherit' }}
+                />
+              </div>
+
+              <button
+                type="button"
+                data-testid="send-email-btn"
+                onClick={() => {
+                  if (!composeTo.trim()) return;
+                  pushNotification({
+                    type: 'email',
+                    recipient: composeTo.trim(),
+                    title: composeSubject.trim() || 'Vertex FM Notification',
+                    message: composeBody.trim(),
+                  });
+                  setIsComposing(false);
+                }}
+                style={{
+                  background: '#059669',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '4px',
+                  padding: '0.45rem',
+                  fontSize: '0.8125rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  marginTop: '0.25rem',
+                }}
+              >
+                ✉️ Send Email Now
+              </button>
+            </div>
+          )}
 
           <div style={{ maxHeight: 360, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
             {notifications.map((notif) => (
