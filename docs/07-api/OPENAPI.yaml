@@ -446,6 +446,13 @@ paths:
       requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/WorkOrderCreate'}}}}
       responses:
         '201': {description: Created with SLA due times (VX-043), content: {application/json: {schema: {$ref: '#/components/schemas/WorkOrder'}}}}
+  /fm/work-orders/property-options:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.manage
+      summary: Properties the caller may raise work orders on (create form picker)
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, code: {type: [string, 'null']}}}}}}}}}
   /fm/work-orders/{id}:
     get:
       tags: [FM]

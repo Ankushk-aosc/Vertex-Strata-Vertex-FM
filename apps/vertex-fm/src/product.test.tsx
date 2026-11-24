@@ -51,7 +51,7 @@ describe('work orders screen (VX-043 API)', () => {
       if (url.startsWith('/fm/work-orders?')) return ok({ data: [wo], nextCursor: null });
       if (url === `/fm/work-orders/${wo.id}`) return ok(wo);
       if (url === `/fm/work-orders/${wo.id}/events`) return ok({ data: [{ type: 'created', to: 'new', occurredAt: '2026-11-25T01:00:00.000Z' }] });
-      if (url.startsWith('/fm/properties')) return ok({ data: [{ id: 'p1', name: 'Harbour View' }], nextCursor: null });
+      if (url === '/fm/work-orders/property-options') return ok({ data: [{ id: 'p1', name: 'Harbour View' }] });
       if (req.method === 'POST') {
         void req.clone().json().then((body) => posted.push({ url, body }));
         return url.endsWith('/transitions') ? ok({ ...wo, status: 'verified' }) : new Response(JSON.stringify({ ...wo, id: '22222222-2222-4222-8222-222222222222', status: 'new' }), { status: 201, headers: { 'content-type': 'application/json' } });
@@ -71,6 +71,22 @@ describe('work orders screen (VX-043 API)', () => {
     expect(within(detail).getByTestId('sla').textContent).toContain('met');
     fireEvent.click(within(detail).getByRole('button', { name: 'Verify' }));
     await waitFor(() => expect(posted.find((p) => p.url.endsWith('/transitions'))?.body).toMatchObject({ to: 'verified' }));
+  });
+
+  it('hides create and verify for a read-only user (the API enforces it too)', async () => {
+    const readOnly = jsonFetch((req) => {
+      const url = req.url.replace(API, '');
+      if (url === '/me') return ok(meFixture(['fm'], ['fm.workorder.read']));
+      if (url.startsWith('/fm/work-orders?')) return ok({ data: [wo], nextCursor: null });
+      if (url === `/fm/work-orders/${wo.id}`) return ok(wo);
+      if (url === `/fm/work-orders/${wo.id}/events`) return ok({ data: [] });
+      return new Response(null, { status: 404 });
+    });
+    renderProduct(fmProduct, '/app/fm/work-orders', session(), readOnly);
+    fireEvent.click(await screen.findByText('WO-000042'));
+    const detail = await screen.findByRole('region', { name: 'Work order WO-000042' });
+    expect(within(detail).queryByRole('button', { name: 'Verify' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New work order' })).toBeNull();
   });
 
   it('creates a work order through the form', async () => {

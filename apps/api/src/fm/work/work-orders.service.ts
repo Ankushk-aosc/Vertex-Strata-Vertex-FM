@@ -122,7 +122,7 @@ export const workOrderDto = (r: Row, currency = 'AUD') => ({
   cost: { amountCents: Number(r.cost_cents ?? 0), currency },
   underWarranty: r.under_warranty,
   checklist: r.checklist,
-  assignment: r.assignment ?? null,
+  assignment: r.assignment ?? (r.assignee_name ? { assigneeName: r.assignee_name } : null),
   createdAt: iso(r.created_at),
   version: r.version,
 });
@@ -275,6 +275,19 @@ export class WorkOrdersService implements OnModuleInit {
     return out;
   }
 
+  /** Properties the caller may raise work orders on (the create form's picker; fm.workorder.manage reach). */
+  async propertyOptions() {
+    const scope = scopeOf(this.principal, 'fm.workorder.manage');
+    return this.tx
+      .selectFrom('fm.properties')
+      .select(['id', 'name', 'code'])
+      .where('deleted_at', 'is', null)
+      .where((eb) => scopeWhere(eb, scope, { property: 'id', region: 'region_id', client: 'client_id' }))
+      .orderBy('name')
+      .limit(500)
+      .execute();
+  }
+
   // ---------------------------------------------------------------- service requests
 
   async createRequest(input: ServiceRequestInput) {
@@ -416,6 +429,11 @@ export class WorkOrdersService implements OnModuleInit {
       .selectFrom('fm.work_orders as w')
       .innerJoin('fm.properties as p', 'p.id', 'w.property_id')
       .selectAll('w')
+      .select(
+        sql<string | null>`(SELECT coalesce(u.name, s.name) FROM fm.assignments a LEFT JOIN fm.technicians t ON t.id = a.technician_id
+          LEFT JOIN platform.users u ON u.id = t.user_id LEFT JOIN common.suppliers s ON s.id = a.supplier_id
+          WHERE a.work_order_id = w.id AND a.status IN ('offered','accepted','done') ORDER BY a.created_at DESC LIMIT 1)`.as('assignee_name'),
+      )
       .where((eb) => {
         const ors = [scopeWhere(eb, scope, { property: 'w.property_id', region: 'p.region_id', client: 'p.client_id' })];
         if (own && principal) {
@@ -627,6 +645,7 @@ export class WorkOrdersService implements OnModuleInit {
       await this.tx.updateTable('fm.assignments').set({ status: 'accepted' }).where('work_order_id', '=', id).where('status', '=', 'offered').execute();
       if (!wo.responded_at) extra.responded_at = now;
     }
+    if (to === 'cancelled') await this.tx.updateTable('fm.assignments').set({ status: 'withdrawn' }).where('work_order_id', '=', id).where('status', 'in', ['offered', 'accepted']).execute();
     if (to === 'declined') await this.tx.updateTable('fm.assignments').set({ status: 'declined' }).where('work_order_id', '=', id).where('status', '=', 'offered').execute();
     if (to === 'on_hold') await this.tx.insertInto('fm.sla_events').values({ tenant_id: this.tenantId, work_order_id: id, type: 'paused', target: 'completion', occurred_at: now }).execute();
     if (wo.status === 'on_hold' && to === 'in_progress') {

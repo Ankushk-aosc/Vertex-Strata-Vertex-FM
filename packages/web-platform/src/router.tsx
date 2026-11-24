@@ -146,6 +146,10 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
             const { error } = await api.POST('/me/tenant-switch', { body: { tenantId } });
             if (error) return;
             await auth.refresh(router.state.location.href);
+            // Leave the page: its local state (tables, open details) belongs to the previous tenant. Then drop every
+            // cached query so nothing from that tenant is shown again.
+            await router.navigate({ to: '/app' });
+            qc.clear();
             await qc.invalidateQueries();
           }}
         />

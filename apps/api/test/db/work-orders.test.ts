@@ -200,6 +200,10 @@ describe('reach (BR-FM-11, RBAC-N04, tenant isolation)', () => {
     await coord('POST', `/fm/work-orders/${mine.id}/assign`, { technicianId: tara.technicianId });
     await coord('POST', `/fm/work-orders/${theirs.id}/assign`, { technicianId: tom.technicianId });
     const list = (await as(tara, 'GET', '/fm/me/work-orders?limit=100')).json().data as Array<{ id: string }>;
+    const coordView = (await coord('GET', '/fm/work-orders?limit=100')).json().data.find((w: { id: string }) => w.id === mine.id);
+    expect(coordView.assignment).toMatchObject({ assigneeName: expect.any(String) }); // list shows the assignee too
+    expect((await tr('coord', theirs.id, 'cancelled')).json()).toMatchObject({ status: 'cancelled', assignment: null }); // offer withdrawn
+    expect((await as(tom, 'GET', `/fm/work-orders/${theirs.id}`)).statusCode).toBe(404); // no longer Tom's job
     expect(list.some((w) => w.id === mine.id)).toBe(true);
     expect(list.some((w) => w.id === theirs.id)).toBe(false);
     expect((await as(tara, 'GET', `/fm/work-orders/${theirs.id}`)).statusCode).toBe(404);

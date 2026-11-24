@@ -29,11 +29,23 @@ const NEXT_ACTIONS: Record<string, Array<{ to: string; label: string }>> = {
 };
 const CANCELLABLE = new Set(['new', 'assigned', 'accepted', 'declined', 'in_progress', 'on_hold', 'awaiting_approval']);
 const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('en-AU', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+/** The signed-in user's permissions in the active tenant (the shell loaded /me). The API enforces them anyway. */
+function usePermissions() {
+  const me = useQueryClient().getQueryData<{ permissions?: string[] }>(['me']);
+  return new Set(me?.permissions ?? []);
+}
 const problemOf = (e: unknown) => (e && typeof e === 'object' ? (e as { detail?: string; title?: string; code?: string }) : { detail: String(e) });
 
 function NewWorkOrder({ onCreated }: { onCreated: (wo: WorkOrder) => void }) {
   const api = useApi();
-  const properties = useQuery({ queryKey: ['fm', 'properties'], queryFn: async () => (await api.GET('/fm/properties', { params: { query: { limit: 100 } } })).data?.data ?? [] });
+  const properties = useQuery({
+    queryKey: ['fm', 'property-options'],
+    queryFn: async () => {
+      const { data, error } = await api.GET('/fm/work-orders/property-options');
+      if (error || !data) throw problemOf(error);
+      return data.data ?? [];
+    },
+  });
   const [error, setError] = useState<string>();
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -44,6 +56,9 @@ function NewWorkOrder({ onCreated }: { onCreated: (wo: WorkOrder) => void }) {
     onCreated(data as WorkOrder);
   };
   const list = properties.data ?? [];
+  if (properties.isPending) return <Skeleton label="Loading properties" />;
+  if (properties.isError) return <ErrorState problem={properties.error as never} onRetry={() => void properties.refetch()} />;
+  if (!list.length) return <EmptyState title="No properties you can raise work orders on" />;
   return (
     <form onSubmit={submit} aria-label="New work order" className="mb-4 grid max-w-xl gap-2 rounded border border-slate-200 bg-white p-4">
       <label className="text-sm">
@@ -89,6 +104,7 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
     return data as WorkOrder & Record<string, unknown>;
   } });
   const events = useQuery({ queryKey: ['fm', 'wo', id, 'events'], queryFn: async () => (await api.GET('/fm/work-orders/{id}/events', { params: { path: { id } } })).data?.data ?? [] });
+  const perms = usePermissions();
   const act = useMutation({
     mutationFn: async (to: string) => {
       const { data, error } = await api.POST('/fm/work-orders/{id}/transitions', { params: { path: { id } }, body: { to: to as 'verified', clientEventId: crypto.randomUUID() } });
@@ -103,7 +119,10 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
   if (wo.isPending) return <Skeleton label="Loading work order" />;
   if (wo.isError) return <ErrorState problem={wo.error as never} />;
   const w = wo.data;
-  const actions = [...(NEXT_ACTIONS[w.status] ?? []), ...(CANCELLABLE.has(w.status) ? [{ to: 'cancelled', label: 'Cancel' }] : [])];
+  const actions = [
+    ...(perms.has('fm.workorder.verify') ? (NEXT_ACTIONS[w.status] ?? []) : []),
+    ...(CANCELLABLE.has(w.status) && perms.has('fm.workorder.manage') ? [{ to: 'cancelled', label: 'Cancel' }] : []),
+  ];
   return (
     <section aria-label={`Work order ${w.number}`} className="rounded border border-slate-200 bg-white p-4">
       <h2 className="text-lg font-semibold">
@@ -149,6 +168,7 @@ export function WorkOrdersPage() {
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [version, setVersion] = useState(0);
+  const canCreate = usePermissions().has('fm.workorder.manage');
   const columns: Column<WorkOrder>[] = [
     { key: 'number', header: 'Number', cell: (w) => w.number },
     { key: 'priority', header: 'Priority', cell: (w) => w.priority },
@@ -166,9 +186,11 @@ export function WorkOrdersPage() {
     <div>
       <div className="flex items-center gap-3">
         <PageTitle>Work orders</PageTitle>
-        <button type="button" className="rounded bg-blue-700 px-3 py-1 text-sm text-white" onClick={() => setCreating((c) => !c)}>
-          {creating ? 'Close' : 'New work order'}
-        </button>
+        {canCreate && (
+          <button type="button" className="rounded bg-blue-700 px-3 py-1 text-sm text-white" onClick={() => setCreating((c) => !c)}>
+            {creating ? 'Close' : 'New work order'}
+          </button>
+        )}
         <label className="text-sm">
           Status{' '}
           <select aria-label="Status filter" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded border px-2 py-1">
