@@ -76,10 +76,12 @@ jobs:
         with:
           fetch-depth: 0
       # The gitleaks CLI in its official container: no licence key needed (unlike gitleaks-action for org repos).
+      # Full history of the commit under test (HEAD), not every fetched branch: gitleaks defaults to `git log --all`,
+      # so another branch's finding would fail this one. Each branch is scanned in full when it is tested itself.
       - name: Scan history for secrets
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo zricethezav/gitleaks:v8.24.3 \
-            git --config=.gitleaks.toml --redact --verbose --exit-code=1 .
+            git --config=.gitleaks.toml --redact --verbose --exit-code=1 --log-opts="HEAD" .
 
   compose:
     name: compose config
