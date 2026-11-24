@@ -44,6 +44,28 @@ describe('FM Frontend UI Components', () => {
 
       expect(handleTransition).toHaveBeenCalledWith('wo-101', 'on_hold');
     });
+
+    it('opens quotation modal and submits contractor quote', () => {
+      const handleUpdateQuote = vi.fn();
+      render(<WorkOrdersBoard workOrders={INITIAL_WORK_ORDERS} onUpdateQuote={handleUpdateQuote} />);
+
+      const enterQuoteBtn = screen.getByRole('button', { name: /Enter Quote/ });
+      fireEvent.click(enterQuoteBtn);
+
+      expect(screen.getByTestId('quotation-modal')).toBeTruthy();
+      expect(screen.getByText('Quotation & Contractor Assignment')).toBeTruthy();
+
+      const approveBtn = screen.getByRole('button', { name: /✓ Approve & Dispatch/ });
+      fireEvent.click(approveBtn);
+
+      expect(handleUpdateQuote).toHaveBeenCalledWith(
+        'wo-103',
+        expect.objectContaining({
+          costCents: expect.any(Number),
+          approveAndDispatch: true,
+        })
+      );
+    });
   });
 
   describe('ServiceRequestForm', () => {

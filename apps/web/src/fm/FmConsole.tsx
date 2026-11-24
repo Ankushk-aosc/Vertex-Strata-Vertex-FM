@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { WorkOrdersBoard } from './WorkOrdersBoard';
+import { WorkOrdersBoard, type QuoteData } from './WorkOrdersBoard';
 import { ServiceRequestForm } from './ServiceRequestForm';
 import { SupplierList } from './SupplierList';
 import { AuditTimeline } from './AuditTimeline';
@@ -63,6 +63,52 @@ export function FmConsole() {
         previousState: targetOrder.status,
         newState: nextState,
         workOrderRef: targetOrder.reference,
+      },
+      verified: true,
+    };
+
+    setAuditEvents((prev) => [...prev, newEvent]);
+  };
+
+  const handleUpdateQuote = (id: string, quote: QuoteData) => {
+    setWorkOrders((prev) =>
+      prev.map((wo) => {
+        if (wo.id !== id) return wo;
+        return {
+          ...wo,
+          assignedSupplierName: quote.supplierName,
+          assignedSupplierId: quote.supplierId,
+          estimatedCostCents: quote.costCents,
+          status: quote.approveAndDispatch ? 'dispatched' : 'quoted',
+        };
+      })
+    );
+
+    const targetOrder = workOrders.find((w) => w.id === id);
+    if (!targetOrder) return;
+
+    const newSeq = auditEvents.length + 1;
+    const prevHash = auditEvents[auditEvents.length - 1]?.hash || '0'.repeat(64);
+    const simulatedHash = Array.from({ length: 64 }, (_, i) =>
+      ((newSeq * 37 + i * 23) % 16).toString(16)
+    ).join('');
+
+    const newEvent: UiAuditEvent = {
+      id: `aud-${String(newSeq).padStart(3, '0')}`,
+      sequenceNumber: newSeq,
+      eventType: quote.approveAndDispatch ? 'work_order.quote_approved' : 'work_order.quote_recorded',
+      entityType: 'work_order',
+      entityId: id,
+      actorId: 'usr-fm-manager',
+      occurredAt: new Date().toISOString(),
+      hash: simulatedHash,
+      prevHash,
+      payloadRedacted: {
+        workOrderRef: targetOrder.reference,
+        supplier: quote.supplierName,
+        quotedAmountCents: quote.costCents,
+        quoteReference: quote.quoteReference,
+        approved: !!quote.approveAndDispatch,
       },
       verified: true,
     };
@@ -265,7 +311,11 @@ export function FmConsole() {
       {/* Tab Panels */}
       <div>
         {activeTab === 'work_orders' && (
-          <WorkOrdersBoard workOrders={workOrders} onTransition={handleTransition} />
+          <WorkOrdersBoard
+            workOrders={workOrders}
+            onTransition={handleTransition}
+            onUpdateQuote={handleUpdateQuote}
+          />
         )}
 
         {activeTab === 'new_request' && (
