@@ -63,6 +63,7 @@ const checkInSchema = z.object({ clientEventId: z.string().uuid(), geo: geo.opti
 const checklistSchema = z.object({ items: z.array(z.object({ id: z.string().uuid(), done: z.boolean() }).strict()).min(1).max(50) }).strict();
 const timeSchema = z.object({ minutes: z.number().int().min(1).max(24 * 60) }).strict();
 const materialSchema = z.object({ description: z.string().min(1).max(200), qty: z.number().positive().max(100_000), unitCostCents: z.number().int().min(0) }).strict();
+const variationSchema = z.object({ costEstimate: money, reason: z.string().max(2000).optional() }).strict();
 const evidenceSchema = z.object({ documentId: z.string().uuid(), kind: z.enum(['before', 'after', 'signature', 'other']), capturedAt: z.string().datetime({ offset: true }).optional() }).strict();
 
 const requestSpec: ListSpec = {
@@ -222,6 +223,13 @@ export class WorkOrdersController {
   @Permission('fm.workorder.execute')
   material(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(materialSchema)) body: z.infer<typeof materialSchema>) {
     return this.tenantTx.run(() => this.wo.addMaterial(id, body));
+  }
+
+  /** VX-045: cost above NTE → awaiting_approval + a variation approval request for the client (BR-FM-09). */
+  @Post('work-orders/:id/approval-requests')
+  @Permission('fm.workorder.manage')
+  variation(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(variationSchema)) body: z.infer<typeof variationSchema>) {
+    return this.tenantTx.run(() => this.wo.requestVariation(id, { costEstimateCents: body.costEstimate.amountCents, reason: body.reason }));
   }
 
   @Post('work-orders/:id/evidence')

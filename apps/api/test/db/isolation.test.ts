@@ -35,7 +35,8 @@ async function seed(tenant: number, into: Record<string, string>, label: string)
   into.asset = (await ok(c('POST', '/fm/assets', { propertyId: into.property, assetTypeId: into.assetType, code: `${label}-A1`, name: 'Pump' }, 'fm_manager'))).id;
   into.supplier = (await ok(c('POST', '/suppliers', { name: `${label} Electrical`, trades: ['electrical'] }))).id;
   into.request = (await ok(c('POST', '/fm/service-requests', { propertyId: into.property, category: 'plumbing', description: `${label} leak` }, 'fm_coordinator'))).id;
-  into.workOrder = (await ok(c('POST', '/fm/work-orders', { propertyId: into.property, priority: 'P3', category: 'plumbing', description: `${label} job` }, 'fm_coordinator'))).id;
+  into.workOrder = (await ok(c('POST', '/fm/work-orders', { propertyId: into.property, priority: 'P3', category: 'plumbing', description: `${label} job`, nte: { amountCents: 10_000 } }, 'fm_coordinator'))).id;
+  into.approval = (await ok(c('POST', `/fm/work-orders/${into.workOrder}/approval-requests`, { costEstimate: { amountCents: 20_000 } }, 'fm_coordinator'))).approval.id;
   into.document = (await ok(c('POST', '/documents', { title: `${label} by-laws`, kind: 'by_law', mime: 'application/pdf', sizeBytes: 10, sha256: 'a'.repeat(64), links: [{ entityType: 'scheme', entityId: into.scheme }] }))).document.id;
 }
 
@@ -47,7 +48,7 @@ beforeAll(async () => {
 afterAll(async () => h?.close());
 
 /** The resource an :id belongs to, from the path segment before it. Unknown segments fail the coverage check. */
-const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task' };
+const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval' };
 /** A role holding the route's permission with full access, so a 404 proves isolation rather than a missing permission. */
 function roleFor(permission?: string): string {
   const roles = Object.entries(GRANTS as Record<string, Record<string, { access: string }>>);

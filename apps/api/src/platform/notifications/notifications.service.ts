@@ -43,6 +43,7 @@ export const DEFAULT_TEMPLATES: Record<string, { subject: string; body: string }
   'fm.workorder.completed': { subject: '{{number}} completed', body: 'Work order {{number}} was completed and is ready to verify.' },
   'approval.requested': { subject: 'Approval needed: {{title}}', body: '{{title}} needs your approval ({{amount}}).' },
   'approval.decided': { subject: '{{title}} was {{decision}}', body: 'Your request "{{title}}" was {{decision}}{{commentSuffix}}.' },
+  'approval.expired': { subject: 'Approval expired: {{title}}', body: '{{title}} was not decided within 7 days and needs follow-up.' },
   'statutory.notice': { subject: '{{title}}', body: '{{body}}' },
   generic: { subject: '{{title}}', body: '{{body}}' },
 };

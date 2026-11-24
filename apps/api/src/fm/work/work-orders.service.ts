@@ -15,12 +15,13 @@
  * tenant setting fm.evidenceRequiredCategories, default ["plumbing", "electrical"]; check-in is its own endpoint.
  */
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { type BusinessCalendar, WEEKDAYS_8_TO_5, localDate } from '@vertex/domain-kit';
 import { sql } from 'kysely';
 import { can } from '../../auth/rbac/rbac';
 import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
 import { GRANTS, type PermissionKey } from '../../auth/rbac/catalog.generated';
+import { ApprovalsService, type ApproverScope } from '../../common/approvals/approvals.service';
 import { SuppliersService } from '../../common/suppliers/suppliers.service';
 import { CLOCK, type Clock } from '../../core/clock';
 import { TenantTransaction } from '../../core/database';
@@ -128,13 +129,58 @@ function ownAccess(principal: Principal | undefined, permission: PermissionKey) 
 }
 
 @Injectable()
-export class WorkOrdersService {
+export class WorkOrdersService implements OnModuleInit {
   constructor(
     private readonly tenantTx: TenantTransaction,
     private readonly changes: ChangeRecorder,
     private readonly suppliers: SuppliersService,
+    private readonly approvals: ApprovalsService,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
+
+  /** VX-045: the outcome of a variation approval moves the work order on (FT-FM-15). */
+  onModuleInit() {
+    this.approvals.registerHandler('variation', async (request, decision) => {
+      const wo = await this.load(request.subject_id as string, { skipScope: true });
+      if (wo.status !== 'awaiting_approval') return;
+      const back = ((request.context as Row)?.statusBeforeApproval ?? 'new') as 'new' | 'in_progress';
+      if (decision === 'approve') {
+        const to = transitionWorkOrder('awaiting_approval', back, { ...this.ctx(wo), statusBeforeApproval: back });
+        await this.setStatus(wo, to, { type: 'variation_approved', note: `approved ${request.amount_cents} cents` }, { nte_cents: request.amount_cents });
+        await this.record('fm.workorder.variation_approved', wo.id, { status: to, nteCents: Number(request.amount_cents) }, { workOrderId: wo.id, approvalId: request.id });
+      } else {
+        const to = transitionWorkOrder('awaiting_approval', 'cancelled', this.ctx(wo));
+        await this.setStatus(wo, to, { type: 'variation_rejected', note: (request.comment as string) ?? undefined });
+        await this.record('fm.workorder.cancelled', wo.id, { status: to }, { workOrderId: wo.id, approvalId: request.id, reason: 'variation_rejected' });
+      }
+    });
+  }
+
+  /**
+   * POST /fm/work-orders/{id}/approval-requests (VX-045, BR-FM-09): a cost estimate above the NTE puts the work order in
+   * awaiting_approval and asks the property's client (fm_client scoped to that client) to approve the variation; for a
+   * property with no client, an fm_manager decides (PROPOSED, flagged).
+   */
+  async requestVariation(id: string, input: { costEstimateCents: number; reason?: string }) {
+    const wo = await this.load(id, { permission: 'fm.workorder.manage' });
+    const from = wo.status as WorkOrderStatus;
+    if (from !== 'new' && from !== 'in_progress') throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: `A ${from} work order cannot request a variation` });
+    const to = transitionWorkOrder(from, 'awaiting_approval', { ...this.ctx(wo), costEstimateCents: input.costEstimateCents, nteCents: wo.nte_cents == null ? null : Number(wo.nte_cents) });
+    const p = await this.tx.selectFrom('fm.properties').select(['client_id', 'name']).where('id', '=', wo.property_id).executeTakeFirstOrThrow();
+    const scope: ApproverScope = p.client_id ? { roles: ['fm_client'], scopeType: 'client', scopeId: p.client_id as string } : { roles: ['fm_manager'], scopeType: 'tenant' };
+    const approval = await this.approvals.request({
+      subjectType: 'variation',
+      subjectId: id,
+      amountCents: input.costEstimateCents,
+      title: `Variation for ${wo.number} at ${p.name}`,
+      approverScope: scope,
+      context: { statusBeforeApproval: from, workOrderNumber: wo.number, reason: input.reason ?? null, nteCents: wo.nte_cents == null ? null : Number(wo.nte_cents) },
+    });
+    await this.setStatus(wo, to, { type: 'variation_requested', note: input.reason });
+    const after = await this.get(id, { skipScope: true });
+    await this.record('fm.workorder.awaiting_approval', id, after, { workOrderId: id, approvalId: approval.id, costEstimateCents: input.costEstimateCents }, workOrderDto(wo));
+    return { workOrder: after, approval };
+  }
 
   private get tx(): Tx {
     return this.tenantTx.current();

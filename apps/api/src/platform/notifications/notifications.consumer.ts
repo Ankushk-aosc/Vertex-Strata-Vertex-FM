@@ -6,6 +6,7 @@
  *   fm.workorder.completed       → every fm_coordinator (to verify)
  *   approval.requested           → each eligible approver given in the event (VX-010)
  *   approval.decided             → the requester (VX-010)
+ *   approval.expired             → the requester and fm managers (variations) or strata managers (BR-FM-10)
  */
 import { Injectable } from '@nestjs/common';
 import { TenantTransaction } from '../../core/database';
@@ -16,7 +17,7 @@ import { NotificationsService } from './notifications.service';
 
 @Injectable()
 export class NotificationsConsumer extends IdempotentConsumer {
-  readonly types = ['fm.workorder.assigned', 'fm.workorder.sla_at_risk', 'fm.workorder.sla_breached', 'fm.workorder.completed', 'approval.requested', 'approval.decided'] as const;
+  readonly types = ['fm.workorder.assigned', 'fm.workorder.sla_at_risk', 'fm.workorder.sla_breached', 'fm.workorder.completed', 'approval.requested', 'approval.decided', 'approval.expired'] as const;
 
   constructor(
     tenantTx: TenantTransaction,
@@ -66,6 +67,9 @@ export class NotificationsConsumer extends IdempotentConsumer {
         return;
       case 'approval.decided':
         await send([d.requestedBy as string], event.type, { ...d, commentSuffix: d.comment ? `: ${String(d.comment)}` : '' });
+        return;
+      case 'approval.expired':
+        await send([d.requestedBy as string, ...(await this.usersWithRole(tx, d.subjectType === 'variation' ? 'fm_manager' : 'strata_manager'))], event.type, d);
         return;
     }
   }

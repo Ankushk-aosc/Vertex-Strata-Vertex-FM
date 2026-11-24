@@ -1,0 +1,222 @@
+/**
+ * Shared approvals engine (VX-010; docs/04-shared-platform/COMMON_SERVICES.md "Approvals", BR-FM-09/10, EV-040, EV-090).
+ *
+ * A request names its subject (supplier_invoice | quote | variation | budget), the amount and who may decide:
+ * approver_scope = { roles: [...], scopeType, scopeId } — a user qualifies when one of their role assignments has one
+ * of those roles and covers the scope (tenant-wide assignments cover everything). Deciding needs the subject's
+ * permission (strata.invoice.approve / strata.budget.approve / fm.approval.decide), a qualifying assignment and, when
+ * that assignment has an approval_limit_cents, an amount within it (403 APPROVAL_LIMIT_EXCEEDED, RBAC-N06).
+ * A decided or expired request cannot be decided again (409, API-STATE-02). Pending requests expire after 7 days
+ * (BR-FM-10; the expiry job publishes approval.expired, which notifies fm managers; the subject stays where it is).
+ * Owning modules register a decision handler per subject type (e.g. FM variations resume or cancel the work order).
+ */
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { sql } from 'kysely';
+import type { PermissionKey } from '../../auth/rbac/catalog.generated';
+import { can } from '../../auth/rbac/rbac';
+import { CLOCK, type Clock } from '../../core/clock';
+import { TenantTransaction } from '../../core/database';
+import { AppError, Errors } from '../../core/errors';
+import { type Principal, type RoleGrant, type Tx, currentContext } from '../../core/request-context';
+import { ChangeRecorder } from '../../events/outbox.service';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+
+export type SubjectType = 'supplier_invoice' | 'quote' | 'variation' | 'budget';
+export type Decision = 'approve' | 'reject';
+export interface ApproverScope {
+  roles: string[];
+  scopeType: 'tenant' | 'scheme' | 'property' | 'client' | 'region';
+  scopeId?: string | null;
+}
+
+export const EXPIRY_DAYS = 7;
+
+export const SUBJECT_PERMISSION: Record<SubjectType, PermissionKey> = {
+  supplier_invoice: 'strata.invoice.approve',
+  quote: 'strata.invoice.approve',
+  budget: 'strata.budget.approve',
+  variation: 'fm.approval.decide',
+};
+
+export type DecisionHandler = (request: Row, decision: Decision) => Promise<void>;
+
+export const approvalDto = (r: Row, currency = 'AUD') => ({
+  id: r.id,
+  subjectType: r.subject_type,
+  subjectId: r.subject_id,
+  title: r.title,
+  amount: { amountCents: Number(r.amount_cents), currency },
+  approverScope: r.approver_scope,
+  status: r.status,
+  requestedBy: r.requested_by,
+  decidedBy: r.decided_by,
+  decidedAt: r.decided_at instanceof Date ? r.decided_at.toISOString() : r.decided_at,
+  comment: r.comment,
+  expiresAt: r.expires_at instanceof Date ? r.expires_at.toISOString() : r.expires_at,
+  createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at,
+  context: r.context,
+});
+
+/** Does the assignment cover the approver scope? Tenant-wide assignments cover every scope. */
+function covers(a: RoleGrant, s: ApproverScope) {
+  if (!s.roles.includes(a.role)) return false;
+  if (a.scopeType === 'tenant') return true;
+  return s.scopeType !== 'tenant' && a.scopeType === s.scopeType && a.scopeId === s.scopeId;
+}
+
+export function qualifying(principal: Principal | undefined, s: ApproverScope) {
+  return (principal?.roles ?? []).filter((a) => covers(a, s));
+}
+
+@Injectable()
+export class ApprovalsService {
+  private readonly handlers = new Map<SubjectType, DecisionHandler>();
+
+  constructor(
+    private readonly tenantTx: TenantTransaction,
+    private readonly changes: ChangeRecorder,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  registerHandler(subject: SubjectType, handler: DecisionHandler) {
+    this.handlers.set(subject, handler);
+  }
+
+  private get tx(): Tx {
+    return this.tenantTx.current();
+  }
+
+  private get principal() {
+    return currentContext()?.principal;
+  }
+
+  private async currency() {
+    const t = await this.tx.selectFrom('platform.tenants').select('currency').where('id', '=', this.tenantTx.currentTenantId()).executeTakeFirst();
+    return ((t?.currency as string) ?? 'AUD').trim();
+  }
+
+  /** Users holding a role in the scope (for the approval.requested notification). */
+  private async approverUserIds(s: ApproverScope) {
+    const rows = await this.tx
+      .selectFrom('platform.role_assignments as r')
+      .innerJoin('platform.memberships as m', 'm.id', 'r.membership_id')
+      .select('m.user_id')
+      .distinct()
+      .where('r.role', 'in', s.roles)
+      .where('m.status', '=', 'active')
+      .where((eb) => eb.or([eb('r.scope_type', '=', 'tenant'), ...(s.scopeType !== 'tenant' ? [eb.and([eb('r.scope_type', '=', s.scopeType), eb('r.scope_id', '=', s.scopeId!)])] : [])]))
+      .execute();
+    return rows.map((r) => r.user_id as string);
+  }
+
+  /** Creates a pending request (called by owning services inside their transaction). */
+  async request(input: { subjectType: SubjectType; subjectId: string; amountCents: number; title: string; approverScope: ApproverScope; context?: Row; expiresInDays?: number }) {
+    const pending = await this.tx.selectFrom('common.approval_requests').select('id').where('subject_type', '=', input.subjectType).where('subject_id', '=', input.subjectId).where('status', '=', 'pending').executeTakeFirst();
+    if (pending) throw new AppError(409, 'APPROVAL_ALREADY_PENDING', { detail: 'This item already has a pending approval request' });
+    const id = randomUUID();
+    const now = this.clock.now();
+    const row = await this.tx
+      .insertInto('common.approval_requests')
+      .values({
+        id,
+        tenant_id: this.tenantTx.currentTenantId(),
+        subject_type: input.subjectType,
+        subject_id: input.subjectId,
+        amount_cents: input.amountCents,
+        approver_scope: JSON.stringify(input.approverScope),
+        requested_by: this.principal?.actorId ?? null,
+        expires_at: new Date(now.getTime() + (input.expiresInDays ?? EXPIRY_DAYS) * 86_400_000),
+        title: input.title,
+        context: JSON.stringify(input.context ?? {}),
+        created_at: now,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    const currency = await this.currency();
+    const dto = approvalDto(row, currency);
+    await this.changes.record(this.tx, { action: 'approval.requested', entityType: 'approval_request', entityId: id, after: dto }, {
+      type: 'approval.requested',
+      subject: { type: 'approval_request', id },
+      data: { approvalId: id, subjectType: input.subjectType, subjectId: input.subjectId, title: input.title, amount: `${(input.amountCents / 100).toFixed(2)} ${currency}`, approverUserIds: await this.approverUserIds(input.approverScope) },
+    });
+    return dto;
+  }
+
+  /** Requests the caller can see: those they may decide, plus those they asked for. */
+  visibleQuery() {
+    const p = this.principal;
+    return this.tx.selectFrom('common.approval_requests as a').selectAll('a').where((eb) => {
+      const ors = [sql<boolean>`false`];
+      if (p?.actorId) ors.push(sql<boolean>`a.requested_by = ${p.actorId}::uuid`);
+      for (const g of p?.roles ?? []) {
+        const roleMatch = sql<boolean>`a.approver_scope->'roles' ? ${g.role}`;
+        if (g.scopeType === 'tenant') ors.push(roleMatch);
+        else ors.push(sql<boolean>`(${roleMatch} AND a.approver_scope->>'scopeType' = ${g.scopeType} AND a.approver_scope->>'scopeId' = ${g.scopeId ?? ''})`);
+      }
+      return eb.or(ors);
+    });
+  }
+
+  async list(opts: { status?: string; mine?: boolean }) {
+    let q = this.visibleQuery();
+    if (opts.status) q = q.where('a.status', '=', opts.status);
+    const rows = await q.orderBy('a.created_at', 'desc').limit(200).execute();
+    const currency = await this.currency();
+    const out = rows.filter((r) => !opts.mine || qualifying(this.principal, r.approver_scope as ApproverScope).length > 0);
+    return out.map((r) => approvalDto(r, currency));
+  }
+
+  async get(id: string) {
+    const r = await this.visibleQuery().where('a.id', '=', id).executeTakeFirst();
+    if (!r) throw Errors.notFound();
+    return r as Row;
+  }
+
+  async decide(id: string, decision: Decision, comment?: string) {
+    const r = await this.get(id);
+    const now = this.clock.now();
+    if (r.status === 'pending' && r.expires_at && new Date(r.expires_at) < now) {
+      await this.expireOne(r);
+      throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: 'The approval request has expired' });
+    }
+    if (r.status !== 'pending') throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: `The approval request is already ${r.status}` });
+    const scope = r.approver_scope as ApproverScope;
+    const permission = SUBJECT_PERMISSION[r.subject_type as SubjectType];
+    const grants = qualifying(this.principal, scope);
+    if (!grants.length || !can(this.principal, permission, undefined, true).allowed) throw Errors.forbidden('You are not an approver for this request');
+    if (decision === 'approve') {
+      const limits = grants.map((g) => g.approvalLimitCents);
+      const unlimited = limits.some((l) => l == null);
+      const best = Math.max(...limits.filter((l): l is number => l != null), 0);
+      if (!unlimited && Number(r.amount_cents) > best) {
+        throw new AppError(403, 'APPROVAL_LIMIT_EXCEEDED', { detail: `The amount exceeds your approval limit`, extensions: { limitCents: best, amountCents: Number(r.amount_cents) } });
+      }
+    }
+    const status = decision === 'approve' ? 'approved' : 'rejected';
+    const row = await this.tx.updateTable('common.approval_requests').set({ status, decided_by: this.principal?.actorId ?? null, decided_at: now, comment: comment ?? null }).where('id', '=', id).where('status', '=', 'pending').returningAll().executeTakeFirst();
+    if (!row) throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: 'The approval request was decided by someone else' });
+    await this.handlers.get(r.subject_type as SubjectType)?.(row, decision);
+    const dto = approvalDto(row, await this.currency());
+    await this.changes.record(this.tx, { action: `approval.${status}`, entityType: 'approval_request', entityId: id, before: approvalDto(r), after: dto }, {
+      type: 'approval.decided',
+      subject: { type: 'approval_request', id },
+      data: { approvalId: id, subjectType: r.subject_type, subjectId: r.subject_id, title: r.title, decision: status, comment: comment ?? null, requestedBy: r.requested_by },
+    });
+    return dto;
+  }
+
+  private async expireOne(r: Row) {
+    await this.tx.updateTable('common.approval_requests').set({ status: 'expired' }).where('id', '=', r.id).where('status', '=', 'pending').execute();
+    await this.changes.record(this.tx, { action: 'approval.expired', entityType: 'approval_request', entityId: r.id, after: { status: 'expired' } }, { type: 'approval.expired', subject: { type: 'approval_request', id: r.id }, data: { approvalId: r.id, subjectType: r.subject_type, subjectId: r.subject_id, title: r.title, requestedBy: r.requested_by } });
+  }
+
+  /** Expiry job body (BR-FM-10): pending requests past expires_at become expired. Runs in the tenant's transaction. */
+  async expireDue(now = this.clock.now()) {
+    const due = await this.tx.selectFrom('common.approval_requests').selectAll().where('status', '=', 'pending').where('expires_at', '<', now).execute();
+    for (const r of due) await this.expireOne(r as Row);
+    return due.length;
+  }
+}
