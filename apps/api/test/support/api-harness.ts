@@ -15,6 +15,8 @@ type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 export interface Harness {
   app: NestFastifyApplication;
   db: pg.Client;
+  /** Captured API log lines (pino JSON), for asserting on or debugging server-side errors. */
+  logs: LogCapture;
   tenants: string[];
   /** Token for a user holding `role` (tenant scope) in tenants[tenantIndex]. */
   token(role: string, tenantIndex?: number): Promise<string>;
@@ -31,7 +33,8 @@ export async function startHarness(options: { tenants?: number; module?: any } =
   const tenants: string[] = [];
   for (let i = 0; i < (options.tenants ?? 2); i++) tenants.push(await createActiveTenant(db, `Harness tenant ${i + 1}`));
   process.env.OIDC_JWKS_URL = issuer.jwksUrl;
-  const app = await createApp({ module: options.module ?? AppModule, logDestination: new LogCapture() });
+  const logs = new LogCapture();
+  const app = await createApp({ module: options.module ?? AppModule, logDestination: logs });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 
@@ -63,6 +66,7 @@ export async function startHarness(options: { tenants?: number; module?: any } =
   return {
     app,
     db,
+    logs,
     tenants,
     token,
     identity,

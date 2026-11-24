@@ -398,7 +398,7 @@ export class FmRegisterService {
     return dto;
   }
 
-  /** Asset history (FR-FM-02): its audit timeline. Work orders, inspections and costs join it from Day 3 (VX-043+). */
+  /** Asset history (FR-FM-02): its audit timeline and the work orders raised against it (VX-043). */
   async history(id: string) {
     await this.getAsset(id);
     const events = await this.tx
@@ -409,7 +409,18 @@ export class FmRegisterService {
       .orderBy('occurred_at', 'desc')
       .limit(200)
       .execute();
-    return { assetId: id, events: events.map((e) => ({ id: e.id, occurredAt: e.occurred_at, actorType: e.actor_type, actorId: e.actor_id, action: e.action })), workOrders: [] as unknown[] };
+    const workOrders = await this.tx
+      .selectFrom('fm.work_orders')
+      .select(['id', 'number', 'status', 'priority', 'category', 'cost_cents', 'created_at', 'completed_at'])
+      .where('asset_id', '=', id)
+      .orderBy('created_at', 'desc')
+      .limit(200)
+      .execute();
+    return {
+      assetId: id,
+      events: events.map((e) => ({ id: e.id, occurredAt: e.occurred_at, actorType: e.actor_type, actorId: e.actor_id, action: e.action })),
+      workOrders: workOrders.map((w) => ({ id: w.id, number: w.number, status: w.status, priority: w.priority, category: w.category, costCents: Number(w.cost_cents), createdAt: w.created_at, completedAt: w.completed_at })),
+    };
   }
 }
 
