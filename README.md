@@ -11,6 +11,7 @@ Prerequisites: Node 22+ (see `.nvmrc`), pnpm 10 (`corepack enable`), and Docker 
 ```sh
 docker compose up -d     # Postgres, Redis, S3 object store, Keycloak, Mailpit, ClamAV
 pnpm install
+pnpm db:migrate          # schema baseline with RLS (run once, and after pulling new migrations)
 pnpm dev                 # api :3000, web :5173, mocks :4010
 ```
 
@@ -37,6 +38,8 @@ On a cold start, Keycloak needs about 2–3 minutes (a one-off build step), and 
 | `pnpm typecheck` | `tsc --noEmit` in every package |
 | `pnpm test` | Vitest unit tests in every package |
 | `pnpm build` | Production builds of api and web |
+| `pnpm db:migrate` | Applies `apps/api/migrations/*.sql` as the `migrator` role (forward-only, advisory-locked) |
+| `pnpm test:db` | Database acceptance tests (RLS, ledger triggers, grants) as `app_user`; needs compose up and migrations applied |
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests and build. It also runs gitleaks over the full git history and validates the compose file.
 
