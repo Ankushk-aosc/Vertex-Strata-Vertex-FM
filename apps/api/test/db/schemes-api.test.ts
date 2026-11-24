@@ -53,7 +53,13 @@ class TestAuthentication implements CanActivate {
     } satisfies SchemePermissions },
     { provide: SCHEME_TRUST_ACCOUNTS, useValue: { resolve: async () => account } },
     { provide: STRATA_LOT_CRN, useValue: {
-      generate: ({ schemeId, lotNumber }: Parameters<LotCrn['generate']>[0]) => `${schemeId}:${lotNumber}`,
+      profileId: 'synthetic-test-v1',
+      uniquenessScope: 'tenant',
+      generate: ({ schemeId, lotNumber }: Parameters<LotCrn['generate']>[0]) => {
+        if (lotNumber.startsWith('collision-')) return `${schemeId}:collision`;
+        if (lotNumber === 'leading-zero') return '0000123';
+        return `${schemeId}:${lotNumber}`;
+      },
     } satisfies LotCrn },
     { provide: STRATA_CHANGES, useValue: { record: async () => undefined } },
   ],
@@ -175,6 +181,24 @@ it('creates and lists buildings and lots within a scheme and enforces access and
   const duplicate = await app.inject({ method: 'POST', url: lotUrl, headers, payload: lot });
   expect(duplicate.statusCode).toBe(409);
   expect(duplicate.json().code).toBe('DUPLICATE_LOT_NUMBER');
+
+  const collisionResults = await Promise.all(['collision-a', 'collision-b'].map((lotNumber) =>
+    app.inject({ method: 'POST', url: lotUrl, headers, payload: { ...lot, lotNumber } }),
+  ));
+  expect(collisionResults.map((response) => response.statusCode).sort()).toEqual([201, 409]);
+  expect(collisionResults.find((response) => response.statusCode === 409)?.json().code).toBe('DUPLICATE_CRN');
+
+  const leadingZero = await app.inject({
+    method: 'POST', url: lotUrl, headers, payload: { ...lot, lotNumber: 'leading-zero' },
+  });
+  expect(leadingZero.statusCode).toBe(201);
+  const savedLeadingZero = await app.get(TenantTransaction).run((tx) => tx.selectFrom('strata.lots')
+    .select(['crn', 'crn_profile as profile', 'crn_uniqueness_scope as scope'])
+    .where('id', '=', leadingZero.json().id).executeTakeFirstOrThrow(), { tenantId });
+  expect(savedLeadingZero).toEqual({ crn: '0000123', profile: 'synthetic-test-v1', scope: 'tenant' });
+  await expect(app.get(TenantTransaction).run((tx) => tx.updateTable('strata.lots')
+    .set({ crn: '0000999' }).where('id', '=', leadingZero.json().id).execute(), { tenantId }))
+    .rejects.toThrow(/CRN_IMMUTABLE/);
 
   const first = await app.inject({ method: 'GET', url: `${lotUrl}?limit=1`, headers });
   expect(first.statusCode).toBe(200);

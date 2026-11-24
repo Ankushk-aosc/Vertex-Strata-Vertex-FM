@@ -22,5 +22,6 @@ describe('loadConfig', () => {
   it('rejects malformed values', () => {
     expect(() => loadConfig({ NODE_ENV: 'development', PORT: 'not-a-port' })).toThrow(/PORT/);
     expect(() => loadConfig({ NODE_ENV: 'development', DATABASE_URL: 'nope' })).toThrow(/DATABASE_URL/);
+    expect(() => loadConfig({ NODE_ENV: 'development', STRATA_CRN_PROFILE: 'Invalid profile!' })).toThrow(/STRATA_CRN_PROFILE/);
   });
 });

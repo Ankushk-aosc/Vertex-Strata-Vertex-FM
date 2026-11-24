@@ -36,6 +36,7 @@ All thresholds are **configurable defaults (PROPOSED)** unless an evidence ID is
 | BR-ST-20 | Owner sees only lots they own; committee_member sees scheme-level financial summary and approvals for their scheme; occupier sees no financials. | EV-032, EV-038 |
 | BR-ST-21 | Campaign audience resolved at send; test send mandatory before first send. | EV-047 |
 | BR-ST-22 | Insurance renewal task created 60 days before policy end. | EV-054 |
+| BR-ST-23 | A lot CRN is issued once, stored as text, and cannot be changed through normal application writes. Its versioned provider profile and declared uniqueness scope are retained with the lot. Production issuance requires an approved provider profile. | PROPOSED / D-CRN-01..10 |
 
 ## FM
 | ID | Rule | Evidence |

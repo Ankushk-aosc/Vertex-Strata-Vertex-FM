@@ -124,7 +124,9 @@ CREATE TABLE platform.notifications (
   channel text NOT NULL CHECK (channel IN ('email','sms','in_app','post')),
   template_key text NOT NULL, payload jsonb NOT NULL,
   status text NOT NULL DEFAULT 'queued' CHECK (status IN ('queued','sent','delivered','failed','bounced','read')),
-  provider_id text, attempts int NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now(), sent_at timestamptz
+  provider_id text, attempts int NOT NULL DEFAULT 0,
+  retention_class text NOT NULL DEFAULT 'business' CHECK (retention_class IN ('transient','business','statutory')),
+  created_at timestamptz NOT NULL DEFAULT now(), sent_at timestamptz
 );
 CREATE INDEX ON platform.notifications (tenant_id, recipient_user_id, status);
 
@@ -132,6 +134,7 @@ CREATE TABLE platform.audit_events (
   id uuid PRIMARY KEY, tenant_id uuid, occurred_at timestamptz NOT NULL DEFAULT now(),
   actor_type text NOT NULL CHECK (actor_type IN ('user','system','api_client','ai')),
   actor_id text, on_behalf_of uuid, action text NOT NULL,
+  audit_class text NOT NULL DEFAULT 'business' CHECK (audit_class IN ('business','security')),
   entity_type text, entity_id uuid, before jsonb, after jsonb,
   ip inet, user_agent text, trace_id text,
   prev_hash char(64), hash char(64) NOT NULL
@@ -256,7 +259,10 @@ CREATE TABLE strata.lots (
   id uuid PRIMARY KEY, tenant_id uuid NOT NULL, scheme_id uuid NOT NULL REFERENCES strata.schemes(id),
   building_id uuid REFERENCES strata.buildings(id), lot_number text NOT NULL, unit_label text, floor_label text,
   entitlement integer NOT NULL CHECK (entitlement > 0), lot_type text NOT NULL DEFAULT 'residential',
-  crn text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz,
+  crn text NOT NULL, crn_profile text NOT NULL DEFAULT 'legacy',
+  crn_uniqueness_scope text NOT NULL DEFAULT 'tenant' CHECK (crn_uniqueness_scope IN ('tenant','scheme','provider_account','global')),
+  crn_issued_at timestamptz DEFAULT now(), created_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz,
+  CHECK (crn_profile = 'legacy' OR crn_issued_at IS NOT NULL),
   UNIQUE (scheme_id, lot_number), UNIQUE (tenant_id, crn)
 );
 CREATE TABLE strata.ownerships (
@@ -397,7 +403,9 @@ CREATE TABLE fm.work_orders (
   sla_paused_minutes int NOT NULL DEFAULT 0, sla_state text NOT NULL DEFAULT 'ok' CHECK (sla_state IN ('ok','at_risk','breached','met')),
   nte_cents bigint, cost_cents bigint NOT NULL DEFAULT 0, under_warranty boolean NOT NULL DEFAULT false,
   status text NOT NULL CHECK (status IN ('new','assigned','accepted','declined','in_progress','on_hold','awaiting_approval','completed','verified','closed','cancelled')),
-  hold_reason text, checklist jsonb NOT NULL DEFAULT '[]', created_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 1,
+  hold_reason text, checklist jsonb NOT NULL DEFAULT '[]',
+  record_class text NOT NULL DEFAULT 'ordinary' CHECK (record_class IN ('ordinary','building','safety')),
+  created_at timestamptz NOT NULL DEFAULT now(), version int NOT NULL DEFAULT 1,
   UNIQUE (tenant_id, number)
 );
 CREATE INDEX ON fm.work_orders (tenant_id, status, complete_due_at);

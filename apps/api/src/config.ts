@@ -43,7 +43,8 @@ export const configSchema = z.object({
   OIDC_ISSUER: url,
   OIDC_AUDIENCE: z.string().min(1),
   STRATA_TRUST_ACCOUNTS_JSON: z.string().optional(),
-  STRATA_CRN_PROFILE: z.literal('numeric-luhn-poc').optional(),
+  /** Versioned CRN adapter/profile ID. Unknown or unapproved profiles remain unavailable. */
+  STRATA_CRN_PROFILE: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,99}$/).optional(),
   PUBLIC_BASE_URL: url,
   SMTP_URL: url,
   CLAMAV_HOST: z.string().min(1),

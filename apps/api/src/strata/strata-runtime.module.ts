@@ -4,7 +4,7 @@ import type { AppConfig } from '../config';
 import { APP_CONFIG } from '../core/config.module';
 import { AppError, Errors } from '../core/errors';
 import type { Principal } from '../core/request-context';
-import { numericPocCrn } from './lot-crn';
+import { CrnGenerationError, createNumericPocLotCrn } from './lot-crn';
 import { LedgerService } from './ledger.service';
 import { StandardPostings } from './standard-postings';
 import { PeriodClose } from './period-close';
@@ -51,20 +51,25 @@ class ConfiguredTrustAccounts implements SchemeTrustAccounts {
 }
 
 @Injectable()
-class ConfiguredLotCrn implements LotCrn {
+export class ConfiguredLotCrn implements LotCrn {
+  private readonly generator = createNumericPocLotCrn();
+  readonly profileId = this.generator.profileId;
+  readonly uniquenessScope = this.generator.uniquenessScope;
+
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
-  generate({ registrationNo, lotNumber }: Parameters<LotCrn['generate']>[0]): string {
+  generate(input: Parameters<LotCrn['generate']>[0]): string {
     if (this.config.NODE_ENV === 'production' || this.config.STRATA_CRN_PROFILE !== 'numeric-luhn-poc') {
       throw new AppError(503, 'CRN_UNAVAILABLE', { detail: 'An approved payment reference generator has not been configured' });
     }
-    const digits = /^(?:[A-Za-z]+\s*)?(\d+)$/.exec(registrationNo)?.[1];
-    if (!digits || !/^\d{1,4}$/.test(lotNumber)) {
+    try {
+      return this.generator.generate(input);
+    } catch (error) {
+      if (!(error instanceof CrnGenerationError)) throw error;
       throw Errors.validation([
-        { path: '/lotNumber', code: 'CRN_FORMAT', message: 'The approved numeric profile requires a numeric registration and a lot number of up to four digits' },
+        { path: '/lotNumber', code: error.code, message: error.message },
       ]);
     }
-    return numericPocCrn(digits, lotNumber);
   }
 }
 

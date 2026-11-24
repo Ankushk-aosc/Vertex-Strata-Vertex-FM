@@ -9,6 +9,19 @@ export interface PurgeResult {
   purgedTenantsCount: number;
 }
 
+export const RETENTION_DEFAULTS = {
+  financialYearsAfterFyEnd: 7,
+  businessAuditDays: 7 * 365,
+  securityAuditDays: 365,
+  aiConversationDays: 90,
+  transientNotificationDays: 90,
+  businessNotificationDays: 2 * 365,
+  ordinaryWorkOrderDaysAfterClosure: 7 * 365,
+  buildingWorkOrderDaysAfterClosure: 7 * 365,
+  safetyWorkOrderDaysAfterClosure: 7 * 365,
+  applicationDebugLogDays: 30,
+} as const;
+
 @Injectable()
 export class RetentionService {
   constructor(private readonly transactions: TenantTransaction) {}
@@ -17,7 +30,7 @@ export class RetentionService {
    * Purges AI conversations, messages and tool calls older than retentionDays (default 90 days).
    * As specified in DATA_GOVERNANCE.md: AI conversations/messages 90 days.
    */
-  async purgeExpiredAiData(retentionDays = 90, tenantId?: string): Promise<{
+  async purgeExpiredAiData(retentionDays = RETENTION_DEFAULTS.aiConversationDays, tenantId?: string): Promise<{
     conversations: number;
     messages: number;
     toolCalls: number;
@@ -65,13 +78,19 @@ export class RetentionService {
   }
 
   /**
-   * Purges notifications older than retentionDays (default 2 years = 730 days).
+   * Purges only notifications explicitly classified as transient. Business and
+   * statutory notices follow separate archive-aware retention rules.
    */
-  async purgeExpiredNotifications(retentionDays = 730, tenantId?: string): Promise<{ notifications: number }> {
+  async purgeExpiredNotifications(
+    retentionDays = RETENTION_DEFAULTS.transientNotificationDays,
+    tenantId?: string,
+  ): Promise<{ notifications: number }> {
     return this.transactions.run(async (tx) => {
       const cutoffDate = new Date(Date.now() - retentionDays * 86400000).toISOString();
 
-      let query = tx.deleteFrom('platform.notifications').where('created_at', '<', cutoffDate as unknown as Date);
+      let query = tx.deleteFrom('platform.notifications')
+        .where('retention_class', '=', 'transient')
+        .where('created_at', '<', cutoffDate as unknown as Date);
       if (tenantId) query = query.where('tenant_id', '=', tenantId);
 
       const result = await query.executeTakeFirst();
@@ -83,25 +102,30 @@ export class RetentionService {
    * Evaluates financial retention status (7 years after FY end).
    * Records within 7 years of FY end cannot be purged.
    */
-  isFinancialRecordRetained(recordDate: Date | string, fyEndMonth = 6): boolean {
+  isFinancialRecordRetained(
+    recordDate: Date | string,
+    fyEndMonth = 6,
+    retentionYears: number = RETENTION_DEFAULTS.financialYearsAfterFyEnd,
+    now = new Date(),
+  ): boolean {
     const date = new Date(recordDate);
     const recordYear = date.getUTCFullYear();
     const recordMonth = date.getUTCMonth() + 1;
 
     // Determine FY end year for this record
     const fyEndYear = recordMonth <= fyEndMonth ? recordYear : recordYear + 1;
-    const currentYear = new Date().getUTCFullYear();
+    const currentYear = now.getUTCFullYear();
 
     // Must be retained for 7 full years after the end of the financial year
-    return currentYear - fyEndYear < 7;
+    return currentYear - fyEndYear < retentionYears;
   }
 
   /**
    * Runs all automated lifecycle retention and cleanup tasks.
    */
   async runLifecyclePurge(tenantId?: string): Promise<PurgeResult> {
-    const aiResult = await this.purgeExpiredAiData(90, tenantId);
-    const notifResult = await this.purgeExpiredNotifications(730, tenantId);
+    const aiResult = await this.purgeExpiredAiData(RETENTION_DEFAULTS.aiConversationDays, tenantId);
+    const notifResult = await this.purgeExpiredNotifications(RETENTION_DEFAULTS.transientNotificationDays, tenantId);
 
     return {
       purgedAiConversations: aiResult.conversations,

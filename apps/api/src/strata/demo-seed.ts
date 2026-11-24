@@ -82,6 +82,7 @@ export async function seedStrataDemo(db: Db, namespace = 'demo') {
             ...scope, id: idFor(`lot-${number}`), building_id: idFor(number <= 6 ? 'building-A' : 'building-B'),
             lot_number: String(number), unit_label: `Unit ${number}`, entitlement: 8 + ((number - 1) % 5),
             crn: numericPocCrn(scheme.registrationNo.replace(/\D/g, ''), String(number)),
+            crn_profile: 'numeric-luhn-poc-v1', crn_uniqueness_scope: 'tenant',
           }))).onConflict((conflict) => conflict.column('id').doNothing()).execute();
           await tx.insertInto('platform.contacts').values(lots.map((number) => ({
             tenant_id: tenantId, id: idFor(`owner-${number}`), kind: 'person',

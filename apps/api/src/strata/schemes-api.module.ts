@@ -16,6 +16,7 @@ import { listPage } from '../core/pagination';
 import { type Principal, type Tx, currentContext } from '../core/request-context';
 import { ZodPipe } from '../core/validation';
 import { ContactsController, OccupanciesController } from './contacts-api';
+import type { LotCrn } from './lot-crn';
 import { LotLedgerController } from './ledger-api';
 import { LedgerQueries } from './ledger-queries';
 import { OwnershipController, StrataRollController } from './ownership-api';
@@ -28,6 +29,7 @@ import {
 export { SCHEME_PERMISSIONS, type SchemePermissions } from './strata-route-permissions';
 export const SCHEME_TRUST_ACCOUNTS = Symbol('SCHEME_TRUST_ACCOUNTS');
 export const STRATA_LOT_CRN = Symbol('STRATA_LOT_CRN');
+export type { LotCrn } from './lot-crn';
 
 const schemeCreateSchema = z.object({
   name: z.string().trim().min(1).max(200),
@@ -80,11 +82,6 @@ export type SchemeCreateRequest = z.infer<typeof schemeCreateSchema>;
 export interface SchemeTrustAccounts {
   /** Resolve encrypted details for this scheme and tenant from a trusted application source. */
   resolve(principal: Principal, scheme: SchemeCreateRequest): Promise<SchemeProvisioningInput['trustAccount']>;
-}
-
-export interface LotCrn {
-  /** Generate the payment reference for this lot using the VX-020 rules. */
-  generate(input: { tenantId: string; schemeId: string; registrationNo: string; lotNumber: string }): string;
 }
 
 @Controller('strata/schemes')
@@ -240,9 +237,11 @@ class SchemesController {
         id, tenant_id: tenantId, scheme_id: schemeId, building_id: body.buildingId,
         lot_number: body.lotNumber, unit_label: body.unitLabel, floor_label: body.floorLabel,
         entitlement: body.entitlement, lot_type: body.lotType, crn,
+        crn_profile: this.crn.profileId ?? 'legacy-adapter',
+        crn_uniqueness_scope: this.crn.uniquenessScope ?? 'tenant',
       }).onConflict((conflict) => conflict.columns(['scheme_id', 'lot_number']).doNothing())
         .returning('id').executeTakeFirst().catch((err: unknown) => {
-          if (err && typeof err === 'object' && 'constraint' in err && err.constraint === 'lots_tenant_id_crn_key') {
+          if (isCrnUniqueViolation(err)) {
             throw new AppError(409, 'DUPLICATE_CRN', { detail: 'This payment reference already exists in the tenant' });
           }
           throw err;
@@ -263,6 +262,12 @@ class SchemesController {
   private cursorSecret(schemeId: string, resource: 'buildings' | 'lots'): string {
     return `${this.config.CURSOR_SECRET}:${this.transactions.currentTenantId()}:${schemeId}:${resource}`;
   }
+}
+
+function isCrnUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as { code?: unknown; constraint?: unknown };
+  return candidate.code === '23505' && typeof candidate.constraint === 'string' && candidate.constraint.includes('crn');
 }
 
 @Module({})

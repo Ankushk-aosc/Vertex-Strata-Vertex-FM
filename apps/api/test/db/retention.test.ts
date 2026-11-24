@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createDb, TenantTransaction } from '../../src/core/database';
 import { requestContext } from '../../src/core/request-context';
-import { RetentionService } from '../../src/core/retention.service';
+import { RETENTION_DEFAULTS, RetentionService } from '../../src/core/retention.service';
 import { APP_DATABASE_URL } from './helpers';
 
 const db = createDb(APP_DATABASE_URL);
@@ -79,6 +79,42 @@ describe('Data Retention & Purging (DATA_GOVERNANCE.md)', () => {
     // A financial record from 10 years ago can be archived / purged
     const tenYearsAgo = new Date(Date.UTC(currentYear - 10, 0, 1));
     expect(retention.isFinancialRecordRetained(tenYearsAgo)).toBe(false);
+  });
+
+  it('supports jurisdiction-specific financial retention periods', () => {
+    const now = new Date(Date.UTC(2026, 10, 24));
+    const record = new Date(Date.UTC(2017, 0, 1));
+    expect(retention.isFinancialRecordRetained(record, 6, 7, now)).toBe(false);
+    expect(retention.isFinancialRecordRetained(record, 6, 10, now)).toBe(true);
+  });
+
+  it('defines category-specific defaults', () => {
+    expect(RETENTION_DEFAULTS.aiConversationDays).toBe(90);
+    expect(RETENTION_DEFAULTS.transientNotificationDays).toBe(90);
+    expect(RETENTION_DEFAULTS.securityAuditDays).toBe(365);
+    expect(RETENTION_DEFAULTS.applicationDebugLogDays).toBe(30);
+  });
+
+  it('purges only expired transient notifications', async () => {
+    const tenantId = randomUUID();
+    const oldDate = new Date(Date.now() - 100 * 86400000);
+    await requestContext.run({ principal: { tenantId, actorId: randomUUID(), actorType: 'user' } }, () =>
+      transactions.run(async (tx) => {
+        await tx.insertInto('platform.tenants').values({
+          id: tenantId, name: 'Notification Retention Test', slug: tenantId, products: ['strata'], currency: 'AUD',
+        }).execute();
+        await tx.insertInto('platform.notifications').values([
+          { id: randomUUID(), tenant_id: tenantId, channel: 'in_app', template_key: 'status', payload: {}, created_at: oldDate, retention_class: 'transient' },
+          { id: randomUUID(), tenant_id: tenantId, channel: 'email', template_key: 'invoice', payload: {}, created_at: oldDate, retention_class: 'business' },
+          { id: randomUUID(), tenant_id: tenantId, channel: 'post', template_key: 'statutory-notice', payload: {}, created_at: oldDate, retention_class: 'statutory' },
+        ]).execute();
+
+        expect(await retention.purgeExpiredNotifications(90, tenantId)).toEqual({ notifications: 1 });
+        const remaining = await tx.selectFrom('platform.notifications').select('retention_class as retentionClass')
+          .orderBy('retention_class').execute();
+        expect(remaining.map((row) => row.retentionClass)).toEqual(['business', 'statutory']);
+      }),
+    );
   });
 });
 
