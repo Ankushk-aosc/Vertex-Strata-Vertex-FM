@@ -1,0 +1,162 @@
+# Shared platform: API + worker (one image), database migrations, mocks, domain-kit and contracts.
+# Build → test → deploy. Runs only when the shared platform or a contract it shares with the apps changes;
+# a change to only the Strata or FM web app does not run or deploy this.
+name: platform
+
+on:
+  pull_request:
+    paths:
+      - apps/api/**
+      - apps/mocks/**
+      - packages/domain-kit/**
+      - packages/contracts/**
+      - packages/eslint-config/**
+      - docs/07-api/OPENAPI.yaml
+      - docs/04-shared-platform/RBAC.md
+      - infra/docker-compose.yml
+      - infra/postgres/**
+      - infra/seaweedfs/**
+      - infra/keycloak/**
+      - seed/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+      - .nvmrc
+      - .dockerignore
+      - .github/workflows/platform.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/api/**
+      - apps/mocks/**
+      - packages/domain-kit/**
+      - packages/contracts/**
+      - packages/eslint-config/**
+      - docs/07-api/OPENAPI.yaml
+      - docs/04-shared-platform/RBAC.md
+      - infra/docker-compose.yml
+      - infra/postgres/**
+      - infra/seaweedfs/**
+      - infra/keycloak/**
+      - seed/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+      - .nvmrc
+      - .dockerignore
+      - .github/workflows/platform.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLATFORM: --filter @vertex/api... --filter @vertex/mocks... --filter @vertex/contracts
+
+jobs:
+  checks:
+    name: platform · typecheck · unit · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm $PLATFORM run typecheck
+      - run: pnpm $PLATFORM run test
+      - run: pnpm $PLATFORM run build
+
+  database:
+    name: migrations · RLS · ledger triggers · API core
+    runs-on: ubuntu-latest
+    # ClamAV downloads its signature database on first start (a few minutes).
+    timeout-minutes: 25
+    services:
+      db:
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_DB: vertex
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: dev-only-postgres-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d vertex"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      # /readyz checks Redis too (VX-003).
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://app_user:dev-only-app-password@localhost:5432/vertex
+      DATABASE_MIGRATOR_URL: postgres://migrator:dev-only-migrator-password@localhost:5432/vertex
+      # IPv4 explicitly: Node resolves "localhost" to ::1 first.
+      S3_ENDPOINT: http://127.0.0.1:9000
+      CLAMAV_HOST: 127.0.0.1:3310
+    steps:
+      - uses: actions/checkout@v4
+      # Object store (with its buckets) and ClamAV for the documents tests (VX-008), from the same compose file as
+      # local dev: they need the repo's s3.json mounted, which service containers cannot do. Started first so the
+      # ClamAV signature download overlaps the install.
+      - name: Start object store and ClamAV
+        run: docker compose up -d objectstore clamav
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Wait for object store and ClamAV, create buckets
+        run: |
+          docker compose up -d --wait --wait-timeout 900 objectstore clamav
+          docker compose run --rm objectstore-init
+      # Same roles and extensions as local compose (infra/postgres/init); service containers cannot mount repo files.
+      - name: Create roles and extensions
+        run: psql "postgres://postgres:dev-only-postgres-password@localhost:5432/vertex" -v ON_ERROR_STOP=1 -f infra/postgres/init/01-extensions-and-roles.sql
+      - run: pnpm db:migrate
+      # Re-running must be a no-op.
+      - run: pnpm db:migrate
+      - run: pnpm test:db
+
+  image:
+    name: platform · image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/api/Dockerfile -t vertex-api:${{ github.sha }} .
+
+  deploy:
+    name: platform · deploy
+    # Deploy target and registry are decision D-16 (demo hosting), so this is off until the repository variable
+    # DEPLOY_ENABLED is "true". Order per DEPLOYMENT.md: migrations first, then a rolling update of api and worker.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    needs: [checks, database, image]
+    runs-on: ubuntu-latest
+    environment: platform
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push the image
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}/vertex-api:${GITHUB_SHA}"
+          docker build -f apps/api/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+      - name: Run migrations, then roll out api and worker
+        run: echo "Rollout target not configured yet (D-16). Image ghcr.io/${GITHUB_REPOSITORY,,}/vertex-api:${GITHUB_SHA} is ready." && exit 1

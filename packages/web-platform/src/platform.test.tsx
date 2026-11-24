@@ -1,0 +1,141 @@
+/**
+ * Shared platform behaviour used by both product apps (VX-060): sign-in and deep links, licence and permission
+ * aware menu, product-licence gate, link to the other product, runtime config, API client.
+ */
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApi } from './api';
+import { safeReturnTo } from './auth';
+import { parseRuntimeConfig } from './config';
+import { SHARED_SECTIONS, visibleMenu } from './menu';
+import { ProductApp } from './ProductApp';
+import { type ProductDefinition, placeholderArea } from './router';
+import { TEST_CONFIG, fakeAuth, jsonFetch, meApi, meFixture, ok, renderProduct } from './testing';
+
+afterEach(cleanup);
+
+const TEST_PRODUCT: ProductDefinition = {
+  product: 'strata',
+  sections: [{ id: 'strata', label: 'Strata', products: ['strata'], items: [{ label: 'Arrears', to: '/app/strata/arrears', anyOf: ['strata.arrears.manage'] }] }],
+  routes: (p) => ({ root: [placeholderArea(p, '/portal', 'Owner portal'), placeholderArea(p, '/pay/$token', 'Pay levy', { public: true })] }),
+};
+const PERMS = ['strata.arrears.manage', 'supplier.manage'];
+
+describe('menu (INFORMATION_ARCHITECTURE.md: licensed product AND a permission in the area)', () => {
+  const sections = [...TEST_PRODUCT.sections, ...SHARED_SECTIONS];
+  it('shows the product section and the shared sections the user can use', () => {
+    expect(visibleMenu(meFixture(['strata'], PERMS), sections).map((s) => s.id)).toEqual(['strata', 'common']);
+  });
+  it('hides a product section the tenant does not license, even with permissions', () => {
+    expect(visibleMenu(meFixture(['fm'], PERMS), sections).map((s) => s.id)).toEqual(['common']);
+  });
+  it('hides sections and items without a permission', () => {
+    expect(visibleMenu(meFixture(['strata', 'fm'], []), sections)).toEqual([]);
+  });
+});
+
+describe('product shell', () => {
+  it('E2E-SH-01 (component level): a signed-in user sees this product, the shared sections and the tenant', async () => {
+    renderProduct(TEST_PRODUCT, '/app', fakeAuth({ accessToken: 'tok', expired: false }), meApi(meFixture(['strata'], PERMS)));
+    const nav = await screen.findByRole('complementary', { name: 'Main navigation' });
+    expect(within(nav).getByRole('link', { name: 'Vertex Strata' })).toBeTruthy();
+    expect(within(nav).getByRole('link', { name: 'Arrears' })).toBeTruthy();
+    expect(within(nav).getByRole('link', { name: 'Suppliers & compliance' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Switch tenant' }).textContent).toBe('Harbour Strata');
+    expect(await screen.findByText(/Signed in to Harbour Strata as strata_manager/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Open Vertex FM/ })).toBeNull();
+  });
+
+  it('links to the other product app (its own domain) when the tenant licenses both', async () => {
+    renderProduct(TEST_PRODUCT, '/app', fakeAuth({ accessToken: 'tok', expired: false }), meApi(meFixture(['strata', 'fm'], PERMS)));
+    const link = await screen.findByRole('link', { name: 'Open Vertex FM' });
+    expect(link.getAttribute('href')).toBe('https://fm.vertex.test/app');
+  });
+
+  it('FT-SH-01: a tenant without this product gets the not-enabled page, with a way to the product it has', async () => {
+    renderProduct(TEST_PRODUCT, '/app/strata/arrears', fakeAuth({ accessToken: 'tok', expired: false }), meApi(meFixture(['fm'], PERMS)));
+    expect(await screen.findByRole('heading', { name: 'Vertex Strata is not enabled' })).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Main navigation' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Go to Vertex FM' }).getAttribute('href')).toBe('https://fm.vertex.test/app');
+  });
+
+  it('calls the API at the configured API_BASE_URL (a different origin from the app)', async () => {
+    const fetchImpl = meApi(meFixture(['strata'], PERMS));
+    renderProduct(TEST_PRODUCT, '/app', fakeAuth({ accessToken: 'tok', expired: false }), fetchImpl);
+    await screen.findByRole('complementary', { name: 'Main navigation' });
+    const urls = fetchImpl.mock.calls.map(([input]) => (input instanceof Request ? input.url : String(input)));
+    expect(urls).toContain('https://api.vertex.test/api/v1/me');
+  });
+
+  it('expired session on a deep link → redirected to sign-in with that deep link', async () => {
+    const auth = fakeAuth({ accessToken: 'old', expired: true });
+    renderProduct(TEST_PRODUCT, '/app/strata/arrears?status=open', auth, jsonFetch(() => ok({})));
+    await waitFor(() => expect(auth.login).toHaveBeenCalledWith('/app/strata/arrears?status=open'));
+    expect(screen.getByRole('status').textContent).toMatch(/Redirecting to sign in/);
+  });
+
+  it('a 401 from the API mid-session also goes back to sign-in for the current page', async () => {
+    const auth = fakeAuth({ accessToken: 'revoked', expired: false });
+    renderProduct(TEST_PRODUCT, '/app/strata/arrears', auth, jsonFetch(() => new Response(JSON.stringify({ code: 'UNAUTHENTICATED' }), { status: 401 })));
+    await waitFor(() => expect(auth.login).toHaveBeenCalledWith('/app/strata/arrears'));
+  });
+
+  it('after sign-in the callback returns the user to the original deep link', async () => {
+    const auth = fakeAuth({ accessToken: 'tok', expired: false }, '/app/strata/arrears?status=open');
+    const history = createMemoryHistory({ initialEntries: ['/auth/callback?code=x&state=y'] });
+    render(<ProductApp definition={TEST_PRODUCT} config={TEST_CONFIG} auth={auth} fetch={meApi(meFixture(['strata'], PERMS))} history={history} />);
+    await waitFor(() => expect(history.location.pathname).toBe('/app/strata/arrears'));
+    expect(history.location.search).toBe('?status=open');
+  });
+
+  it("product areas: public routes need no session, protected ones do", async () => {
+    const auth = fakeAuth(null);
+    renderProduct(TEST_PRODUCT, '/pay/abc123', auth, jsonFetch(() => ok({})));
+    expect(await screen.findByRole('heading', { name: 'Pay levy' })).toBeTruthy();
+    expect(auth.login).not.toHaveBeenCalled();
+    cleanup();
+    renderProduct(TEST_PRODUCT, '/portal', auth, jsonFetch(() => ok({})));
+    await waitFor(() => expect(auth.login).toHaveBeenCalledWith('/portal'));
+  });
+});
+
+describe('safeReturnTo (no open redirect)', () => {
+  it.each([
+    ['/app/strata/schemes?x=1', '/app/strata/schemes?x=1'],
+    ['//evil.example', '/app'],
+    ['/\\evil.example', '/app'],
+    ['https://evil.example', '/app'],
+    ['/auth/callback', '/app'],
+    [undefined, '/app'],
+  ])('%s → %s', (input, expected) => expect(safeReturnTo(input)).toBe(expected));
+});
+
+describe('runtime config (no domain is compiled in)', () => {
+  const raw = { apiBaseUrl: 'https://api.example.com/api/v1/', authBaseUrl: 'https://auth.example.com', oidcClientId: 'vertex-strata', strataAppUrl: 'https://strata.example.com', fmAppUrl: 'https://fm.example.com' };
+  it('builds the OIDC authority from AUTH_BASE_URL and trims trailing slashes', () => {
+    expect(parseRuntimeConfig(raw)).toEqual({
+      apiBaseUrl: 'https://api.example.com/api/v1',
+      oidcAuthority: 'https://auth.example.com/realms/vertex',
+      oidcClientId: 'vertex-strata',
+      appUrls: { strata: 'https://strata.example.com', fm: 'https://fm.example.com' },
+    });
+  });
+  it.each([
+    [undefined, /not loaded/],
+    [{ ...raw, apiBaseUrl: '/api/v1' }, /apiBaseUrl must be an absolute URL/],
+    [{ ...raw, fmAppUrl: '' }, /missing fmAppUrl/],
+    [{ ...raw, oidcClientId: '' }, /missing oidcClientId/],
+    [{ ...raw, authBaseUrl: 'javascript:alert(1)' }, /must be http/],
+  ])('rejects a misconfiguration %#', (input, message) => expect(() => parseRuntimeConfig(input)).toThrow(message));
+});
+
+describe('generated API client', () => {
+  it('sends the bearer token and calls onUnauthenticated on 401', async () => {
+    const onUnauthenticated = vi.fn();
+    const api = createApi({ auth: fakeAuth({ accessToken: 't', expired: false }), onUnauthenticated, baseUrl: 'http://api.test/api/v1', fetch: jsonFetch(() => new Response('{}', { status: 401 })) });
+    const res = await api.GET('/me');
+    expect(res.response.status).toBe(401);
+    expect(onUnauthenticated).toHaveBeenCalledOnce();
+  });
+});

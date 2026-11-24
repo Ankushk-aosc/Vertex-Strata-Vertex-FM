@@ -42,8 +42,8 @@ export class IdentityService {
     const hit = this.cache.get(key);
     if (hit && hit.expiresAt > Date.now()) return hit.principal;
 
-    const tenant = await sql<{ status: string }>`SELECT status FROM platform.tenants WHERE id = ${tenantId}`.execute(this.db);
-    if (tenant.rows[0]?.status !== 'active') throw Errors.unauthenticated('The tenant is not active', true);
+    const tenant = (await sql<{ status: string; products: string[] }>`SELECT status, products FROM platform.tenants WHERE id = ${tenantId}`.execute(this.db)).rows[0];
+    if (tenant?.status !== 'active') throw Errors.unauthenticated('The tenant is not active', true);
 
     let user = (await sql<UserRow>`SELECT id, email, name, status FROM platform.users WHERE kc_subject = ${claims.sub}`.execute(this.db)).rows[0];
     let linkByEmail = false;
@@ -78,6 +78,7 @@ export class IdentityService {
       subject: claims.sub,
       membershipId: access.membershipId,
       roles: access.roles,
+      products: tenant.products,
     };
     if (this.config.AUTH_ROLE_CACHE_SECONDS > 0) {
       this.cache.set(key, { principal, expiresAt: Date.now() + this.config.AUTH_ROLE_CACHE_SECONDS * 1000 });

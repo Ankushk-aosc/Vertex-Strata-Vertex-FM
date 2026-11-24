@@ -1,0 +1,12 @@
+# Build context is the repo root (images: infra/web/Dockerfile, apps/api/Dockerfile).
+**/node_modules
+**/dist
+**/coverage
+.git
+.github
+.env
+.env.*
+!.env.example
+docs
+deliverables
+e2e

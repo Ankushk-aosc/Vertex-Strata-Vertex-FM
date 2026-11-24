@@ -3,7 +3,7 @@
 Evidence: SSO for Microsoft Azure AD exists (EV-006). Implementation UNKNOWN → PROPOSED.
 
 ## Components
-- **Keycloak** (POC IdP/broker) — realm `vertex`; clients `vertex-web` (public, PKCE), `vertex-api` (bearer-only), integration clients (confidential, client credentials).
+- **Keycloak** (POC IdP/broker) — realm `vertex`; clients `vertex-strata` and `vertex-fm` (public, PKCE; one per product app, each with redirect URIs only for its own domain; same realm, so single sign-on across strata.<domain> and fm.<domain>), `vertex-api` (bearer-only), integration clients (confidential, client credentials).
 - Identity brokering: per tenant, an OIDC IdP config to Microsoft Entra ID; home-realm discovery by email domain.
 - API validates JWT (RS256, JWKS cache 10 min): `iss`, `aud=vertex-api`, `exp`, `sub`; custom claims `tid` (active tenant), `mid` (membership id). Roles are **not** trusted from token for authorization — loaded server-side from `role_assignments` (cached 60 s) so revocations take effect quickly.
 

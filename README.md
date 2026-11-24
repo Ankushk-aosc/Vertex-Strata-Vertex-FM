@@ -13,7 +13,8 @@ docker compose up -d     # Postgres, Redis, S3 object store, Keycloak, Mailpit, 
 pnpm install
 pnpm db:migrate          # schema baseline with RLS (run once, and after pulling new migrations)
 pnpm db:seed             # tenants and test users (seed/identity.json), matching the Keycloak realm
-pnpm dev                 # api :3000, web :5173, mocks :4010
+pnpm auth:sync-clients   # once: adds the vertex-strata / vertex-fm OIDC clients to a running Keycloak
+pnpm dev                 # api :3000, Strata app :5173, FM app :5174, mocks :4010
 ```
 
 ### Signing in (local)
@@ -27,14 +28,15 @@ Every API route needs a Keycloak access token except the probes. Seeded users (a
 | Contractor in both tenants | `sparky@brightelectrical.example` | No roles yet (supplier scopes arrive with VX-042); use for tenant switching |
 | SSO user | `dana.sso@northshore.example` | Choose "Northshore corporate SSO" on the login page; signs in through the local `corp-idp` realm, which stands in for Microsoft Entra ID |
 
-Realm changes need a re-import: `docker compose up -d --force-recreate keycloak` (this resets local Keycloak data, including enrolled TOTP devices).
+Realm changes need a re-import: `docker compose up -d --force-recreate keycloak` (this resets local Keycloak data, including enrolled TOTP devices). For the web app clients only, `pnpm auth:sync-clients` updates a running Keycloak without a reset.
 
 No `.env` is needed for local development. The API falls back to the local compose defaults, which are the same dummy values as [.env.example](.env.example).
 Copy `.env.example` to `.env` only to override something.
 
 | Service | URL | Notes |
 |---|---|---|
-| Web app | http://localhost:5173 | Proxies `/api` to the API |
+| Vertex Strata app | http://localhost:5173 | `apps/vertex-strata`; calls the API cross-origin (CORS allow-list) |
+| Vertex FM app | http://localhost:5174 | `apps/vertex-fm`; same sign-in (single sign-on) and tenant as the Strata app |
 | API | http://localhost:3000/api/v1/health | Probes: `/healthz` (liveness), `/readyz` (Postgres and Redis) |
 | Mocks | http://localhost:4010/health | bank, payments, collections, resident-app, sms, llm (each answers 501 until VX-062) |
 | Keycloak | http://localhost:8080 | Realm `vertex`; local admin credentials are in `infra/docker-compose.yml` |
@@ -51,12 +53,13 @@ On a cold start, Keycloak needs about 2–3 minutes (a one-off build step), and 
 | `pnpm lint` | ESLint, flat config from `packages/eslint-config` |
 | `pnpm typecheck` | `tsc --noEmit` in every package |
 | `pnpm test` | Vitest unit tests in every package |
-| `pnpm build` | Production builds of api and web |
+| `pnpm build` | Production builds of every package |
+| `pnpm build:strata` / `pnpm build:fm` / `pnpm build:platform` | Builds one deployable and only the workspace packages it depends on |
 | `pnpm db:migrate` | Applies `apps/api/migrations/*.sql` as the `migrator` role (forward-only, advisory-locked) |
 | `pnpm db:seed` | Idempotent identity seed: 2 tenants, 11 users, memberships and roles from `seed/identity.json` |
 | `pnpm test:db` | Database acceptance tests as `app_user`: RLS, ledger triggers, grants, the API core over HTTP (idempotency, pagination, locking) and authentication (JWT validation, memberships, roles, /me). Needs compose up and migrations applied; tokens come from a local test issuer, not Keycloak |
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests and build, and the database tests against a fresh Postgres and Redis. It also runs gitleaks over the full git history and validates the compose file.
+CI: `ci.yml` runs the repo-wide gates on every PR (lint, generated files, gitleaks, compose config). `platform.yml`, `strata-app.yml` and `fm-app.yml` build, test, package and (once D-16 sets a target) deploy the shared platform and each product app. Each runs only when its own paths or a shared contract change.
 
 ## API conventions (VX-003)
 
@@ -74,9 +77,9 @@ The core lives in `apps/api/src/core`:
 See [docs/15-build/REPOSITORY_STRUCTURE.md](docs/15-build/REPOSITORY_STRUCTURE.md).
 
 - `apps/api` is NestJS on Fastify, with the API and worker entrypoints.
-- `apps/web` is React and Vite.
+- `apps/vertex-strata` and `apps/vertex-fm` are the two product web apps (React and Vite), each deployed on its own domain; see [docs/05-architecture/PRODUCT_DEPLOYMENT.md](docs/05-architecture/PRODUCT_DEPLOYMENT.md).
 - `apps/mocks` holds the mock external providers.
-- `packages/{ui,contracts,domain-kit,eslint-config}` are shared packages.
+- `packages/{shared-ui,web-platform,contracts,domain-kit,eslint-config}` are shared packages.
 - `infra/` holds compose, Postgres init and the Keycloak realm.
 - `seed/` and `e2e/` are placeholders for later work items.
 

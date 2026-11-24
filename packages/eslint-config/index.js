@@ -21,7 +21,7 @@ export default [
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}', 'packages/ui/**/*.{ts,tsx}'],
+    files: ['apps/vertex-strata/**/*.{js,ts,tsx}', 'apps/vertex-fm/**/*.{js,ts,tsx}', 'packages/shared-ui/**/*.{ts,tsx}', 'packages/web-platform/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },
     languageOptions: { globals: { ...globals.browser } },
     rules: { ...reactHooks.configs.recommended.rules },

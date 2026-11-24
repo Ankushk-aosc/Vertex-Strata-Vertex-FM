@@ -20,7 +20,8 @@ const LOCAL_DEFAULTS = {
   S3_BUCKET_DOCS: 'vertex-docs',
   OIDC_ISSUER: 'http://localhost:8080/realms/vertex',
   OIDC_AUDIENCE: 'vertex-api',
-  PUBLIC_BASE_URL: 'http://localhost:5173',
+  STRATA_APP_URL: 'http://localhost:5173',
+  FM_APP_URL: 'http://localhost:5174',
   SMTP_URL: 'smtp://localhost:1025',
   CLAMAV_HOST: 'localhost:3310',
   CURSOR_SECRET: 'dev-only-cursor-secret-not-for-production',
@@ -33,6 +34,20 @@ const LOCAL_DEFAULTS = {
 } as const;
 
 const url = z.string().url();
+
+/** A bare web origin (scheme://host[:port], no path), normalised without a trailing slash. "*" is not an origin. */
+const origin = z
+  .string()
+  .transform((v) => v.replace(/\/+$/, ''))
+  .refine((v) => {
+    if (v.includes('*')) return false; // no wildcard origins, including wildcard subdomains
+    try {
+      const u = new URL(v);
+      return (u.protocol === 'https:' || u.protocol === 'http:') && u.origin === v;
+    } catch {
+      return false;
+    }
+  }, 'must be an origin such as https://strata.example.com (scheme and host, no path, not "*")');
 
 export const configSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -57,7 +72,19 @@ export const configSchema = z.object({
   /** Service-account client used only to switch a user's active tenant (Keycloak admin API). */
   KEYCLOAK_ADMIN_CLIENT_ID: z.string().min(1).default('vertex-api-admin'),
   KEYCLOAK_ADMIN_CLIENT_SECRET: z.string().optional(),
-  PUBLIC_BASE_URL: url,
+  /**
+   * Public origins of the two product apps (each on its own domain, e.g. https://strata.<domain>,
+   * https://fm.<domain>). They are the only browser origins the API accepts (CORS), and the base for links the
+   * API generates for that product (owner portal, emails).
+   */
+  STRATA_APP_URL: origin,
+  FM_APP_URL: origin,
+  /** Further allowed browser origins, comma-separated (e.g. a preview deployment). Never "*". */
+  CORS_EXTRA_ORIGINS: z
+    .string()
+    .default('')
+    .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean))
+    .pipe(z.array(origin)),
   SMTP_URL: url,
   CLAMAV_HOST: z.string().min(1),
   /** HMAC key for pagination cursors (docs/07-api/PAGINATION.md). */
@@ -78,6 +105,9 @@ export const configSchema = z.object({
 
 export type AppConfig = z.infer<typeof configSchema>;
 
+/** Browser origins allowed to call the API (CORS): the two product apps plus any configured extras. */
+export const allowedOrigins = (c: Pick<AppConfig, 'STRATA_APP_URL' | 'FM_APP_URL' | 'CORS_EXTRA_ORIGINS'>): string[] => [...new Set([c.STRATA_APP_URL, c.FM_APP_URL, ...c.CORS_EXTRA_ORIGINS])];
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const isProduction = env.NODE_ENV === 'production';
   const input = isProduction ? { ...env } : { ...LOCAL_DEFAULTS, ...stripEmpty(env) };
@@ -87,6 +117,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error(`Invalid configuration; refusing to start:\n${issues}`);
   }
   if (isProduction) {
+    // Authenticated API: browser origins are an explicit HTTPS allow-list in production.
+    for (const [key, value] of [['STRATA_APP_URL', result.data.STRATA_APP_URL], ['FM_APP_URL', result.data.FM_APP_URL], ...result.data.CORS_EXTRA_ORIGINS.map((o) => ['CORS_EXTRA_ORIGINS', o])] as const) {
+      if (!value.startsWith('https://')) throw new Error(`Invalid configuration; refusing to start:\n  - ${key}: must use https in production`);
+    }
     for (const key of ['CURSOR_SECRET', 'KEYCLOAK_ADMIN_CLIENT_SECRET', 'LOCAL_MASTER_KEY', 'S3_SECRET_ACCESS_KEY', 'PAYMENTS_WEBHOOK_SECRET', 'COLLECTIONS_WEBHOOK_SECRET'] as const) {
       if (result.data[key]?.startsWith('dev-only-')) {
         throw new Error(`Invalid configuration; refusing to start:\n  - ${key}: the local dev value is not allowed in production`);
