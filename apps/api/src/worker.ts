@@ -18,6 +18,7 @@ import { FmModule } from './fm/fm.module';
 import { FinanceModule, LEVY_RUN_JOB, LevyRunJob } from './strata/finance/finance.controller';
 import { NotificationsConsumer } from './platform/notifications/notifications.consumer';
 import { NotificationsModule } from './platform/notifications/notifications.controller';
+import { ResidentAppWebhookConsumer } from './fm/work/resident-webhook.consumer';
 import { SLA_MONITOR_JOB, SlaMonitorJob } from './fm/work/sla-monitor.job';
 
 /**
@@ -45,7 +46,7 @@ async function main(): Promise<void> {
   const config = app.get<AppConfig>(APP_CONFIG);
   const relay = app.get(OutboxRelay);
   // Consumers that need injected services (VX-008 onwards).
-  CONSUMERS.push(app.get(DocumentScanConsumer), app.get(NotificationsConsumer));
+  CONSUMERS.push(app.get(DocumentScanConsumer), app.get(NotificationsConsumer), app.get(ResidentAppWebhookConsumer));
   const sla = app.get(SlaMonitorJob);
   JOB_HANDLERS.set(sla.name, (at) => sla.run(at));
   const expiry = app.get(ApprovalExpiryJob);
