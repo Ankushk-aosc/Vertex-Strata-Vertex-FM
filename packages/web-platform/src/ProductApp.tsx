@@ -26,8 +26,12 @@ export function ProductApp({ definition, config, auth, history, fetch: fetchImpl
       auth,
       baseUrl: config.apiBaseUrl,
       fetch: fetchImpl,
-      // Expired or revoked session: back to sign-in, then to the page the user was on.
-      onUnauthenticated: () => void r.navigate({ to: '/login', search: { returnTo: r.state.location.href } }),
+      // Expired or revoked session: back to sign-in, then to the page the user was on. Parallel requests can all get
+      // 401; only the first redirects, otherwise a later one (fired from /login) would replace the deep link.
+      onUnauthenticated: () => {
+        if (r.state.location.pathname === '/login' || r.state.location.pathname === '/auth/callback') return;
+        void r.navigate({ to: '/login', search: { returnTo: r.state.location.href } });
+      },
     });
     r = buildProductRouter(definition, config.appUrls, { auth, api, queryClient }, history);
     return { router: r, queryClient };

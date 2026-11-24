@@ -113,6 +113,10 @@ export const workOrderDto = (r: Row, currency = 'AUD') => ({
   serviceRequestId: r.service_request_id,
   status: r.status,
   holdReason: r.hold_reason,
+  // Documented contract fields (OPENAPI WorkOrder); `sla` adds the detail.
+  responseDueAt: iso(r.response_due_at),
+  completeDueAt: iso(r.complete_due_at),
+  slaState: r.sla_state,
   sla: { responseDueAt: iso(r.response_due_at), completeDueAt: iso(r.complete_due_at), respondedAt: iso(r.responded_at), completedAt: iso(r.completed_at), state: r.sla_state, pausedMinutes: r.sla_paused_minutes },
   nte: r.nte_cents == null ? null : { amountCents: Number(r.nte_cents), currency },
   cost: { amountCents: Number(r.cost_cents ?? 0), currency },
@@ -428,7 +432,8 @@ export class WorkOrdersService implements OnModuleInit {
       .selectFrom('fm.assignments as a')
       .leftJoin('fm.technicians as t', 't.id', 'a.technician_id')
       .leftJoin('common.suppliers as s', 's.id', 'a.supplier_id')
-      .select(['a.id', 'a.assignee_type', 'a.technician_id', 'a.supplier_id', 'a.scheduled_start', 'a.scheduled_end', 'a.status', 't.user_id as technician_user_id', 's.name as supplier_name'])
+      .leftJoin('platform.users as u', 'u.id', 't.user_id')
+      .select(['a.id', 'a.assignee_type', 'a.technician_id', 'a.supplier_id', 'a.scheduled_start', 'a.scheduled_end', 'a.status', 't.user_id as technician_user_id', 's.name as supplier_name', 'u.name as technician_name'])
       .where('a.work_order_id', '=', workOrderId)
       .where('a.status', 'in', ['offered', 'accepted', 'done'])
       .orderBy('a.created_at', 'desc')
@@ -444,7 +449,7 @@ export class WorkOrdersService implements OnModuleInit {
     return {
       ...(row as Row),
       assignment: a
-        ? { id: a.id, assigneeType: a.assignee_type, technicianId: a.technician_id, supplierId: a.supplier_id, supplierName: a.supplier_name, scheduledStart: iso(a.scheduled_start), scheduledEnd: iso(a.scheduled_end), status: a.status, technicianUserId: a.technician_user_id }
+        ? { id: a.id, assigneeType: a.assignee_type, assigneeName: (a.assignee_type === 'technician' ? a.technician_name : a.supplier_name) ?? null, technicianId: a.technician_id, supplierId: a.supplier_id, supplierName: a.supplier_name, scheduledStart: iso(a.scheduled_start), scheduledEnd: iso(a.scheduled_end), status: a.status, technicianUserId: a.technician_user_id }
         : null,
     } as Row;
   }

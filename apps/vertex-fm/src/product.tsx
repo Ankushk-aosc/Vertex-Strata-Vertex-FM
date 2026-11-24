@@ -3,8 +3,10 @@
  * (FM_APP_URL, e.g. https://fm.<domain>). Everything shared — sign-in, tenant context, the shell, shared
  * suppliers/approvals/settings — comes from @vertex/web-platform; nothing Strata-specific lives in this app.
  * FM screens and the technician PWA (VX-064) are added here under /app/fm/*, /field and /fm-portal.
+ * Built so far: /app/fm/work-orders on the real API (VX-043). The other menu areas are placeholders.
  */
-import { type ProductDefinition, placeholderArea } from '@vertex/web-platform';
+import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
+import { WorkOrdersPage } from './work-orders';
 
 export const fmProduct: ProductDefinition = {
   product: 'fm',
@@ -28,6 +30,7 @@ export const fmProduct: ProductDefinition = {
     },
   ],
   routes: (parents) => ({
+    app: [appPage(parents, '/fm/work-orders', WorkOrdersPage)],
     root: [
       // Technician PWA (offline job execution) and the FM customer portal.
       placeholderArea(parents, '/field', 'Field app'),
