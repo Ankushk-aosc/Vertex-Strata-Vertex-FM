@@ -1,7 +1,7 @@
 {
   "name": "vertex",
   "private": true,
-  "description": "Vertex Strata + Vertex FM — independent POC monorepo",
+  "description": "Vertex Strata + Vertex FM: independent POC monorepo",
   "packageManager": "pnpm@10.33.0",
   "engines": {
     "node": ">=22"
@@ -12,6 +12,8 @@
     "lint": "eslint .",
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
+    "test:db": "pnpm --filter @vertex/api run test:db",
+    "db:migrate": "pnpm --filter @vertex/api run migrate",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
     "infra:ps": "docker compose ps"
