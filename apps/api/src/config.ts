@@ -25,6 +25,11 @@ const LOCAL_DEFAULTS = {
   CLAMAV_HOST: 'localhost:3310',
   CURSOR_SECRET: 'dev-only-cursor-secret-not-for-production',
   KEYCLOAK_ADMIN_CLIENT_SECRET: 'dev-only-vertex-api-admin-secret',
+  LOCAL_MASTER_KEY: 'dev-only-local-master-key-not-for-production',
+  S3_ACCESS_KEY_ID: 'vertex-dev',
+  S3_SECRET_ACCESS_KEY: 'dev-only-s3-secret',
+  PAYMENTS_WEBHOOK_SECRET: 'dev-only-mock-payments-secret',
+  COLLECTIONS_WEBHOOK_SECRET: 'dev-only-mock-collections-secret',
 } as const;
 
 const url = z.string().url();
@@ -40,6 +45,9 @@ export const configSchema = z.object({
   S3_REGION: z.string().min(1),
   S3_BUCKET_QUARANTINE: z.string().min(1),
   S3_BUCKET_DOCS: z.string().min(1),
+  /** Static keys for the local S3-compatible store; a deployed environment uses an IAM role (SECRETS.md) and leaves these unset. */
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
   OIDC_ISSUER: url,
   OIDC_AUDIENCE: z.string().min(1),
   /** JWKS endpoint; defaults to Keycloak's `<issuer>/protocol/openid-connect/certs`. */
@@ -54,6 +62,11 @@ export const configSchema = z.object({
   CLAMAV_HOST: z.string().min(1),
   /** HMAC key for pagination cursors (docs/07-api/PAGINATION.md). */
   CURSOR_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  /** Master key for field envelope encryption (bank account numbers). KMS replaces it when deployed. */
+  LOCAL_MASTER_KEY: z.string().min(32, 'must be at least 32 characters'),
+  /** Per-provider HMAC secrets for inbound webhooks (AUTHENTICATION.md). One provider (the mock) per kind in the POC. */
+  PAYMENTS_WEBHOOK_SECRET: z.string().min(16),
+  COLLECTIONS_WEBHOOK_SECRET: z.string().min(16),
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_MODEL_MAIN: z.string().default('claude-sonnet-5-5'),
   AI_MODEL_FAST: z.string().default('claude-haiku-5-5'),
@@ -74,7 +87,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error(`Invalid configuration; refusing to start:\n${issues}`);
   }
   if (isProduction) {
-    for (const key of ['CURSOR_SECRET', 'KEYCLOAK_ADMIN_CLIENT_SECRET'] as const) {
+    for (const key of ['CURSOR_SECRET', 'KEYCLOAK_ADMIN_CLIENT_SECRET', 'LOCAL_MASTER_KEY', 'S3_SECRET_ACCESS_KEY', 'PAYMENTS_WEBHOOK_SECRET', 'COLLECTIONS_WEBHOOK_SECRET'] as const) {
       if (result.data[key]?.startsWith('dev-only-')) {
         throw new Error(`Invalid configuration; refusing to start:\n  - ${key}: the local dev value is not allowed in production`);
       }

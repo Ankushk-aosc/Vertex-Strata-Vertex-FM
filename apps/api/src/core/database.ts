@@ -9,6 +9,12 @@ import { type Db, type Tx, currentContext, requestContext } from './request-cont
 export const DB = Symbol('DB');
 
 /**
+ * Postgres `date` columns are calendar dates (due dates, ownership periods) and stay 'YYYY-MM-DD' strings. The pg
+ * default turns them into a Date at local midnight, which shifts by a day when serialised in a non-UTC zone (AEST).
+ */
+pg.types.setTypeParser(pg.types.builtins.DATE, (value: string) => value);
+
+/**
  * Kysely over a pg pool, connected as app_user (no BYPASSRLS). The pool connects lazily,
  * so building the app (unit tests) does not need a database.
  */

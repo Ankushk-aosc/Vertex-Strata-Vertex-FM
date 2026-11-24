@@ -1,16 +1,22 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module';
+import { SuppliersModule } from './common/suppliers/suppliers.controller';
 import { ConfigModule } from './core/config.module';
 import { CoreModule } from './core/core.module';
 import { HealthController } from './core/health.controller';
 import { EventsModule } from './events/events.module';
+import { FmModule } from './fm/fm.module';
+import { WebhooksModule } from './integrations/webhooks.controller';
+import { ContactsModule } from './platform/contacts/contacts.controller';
+import { DocumentsModule } from './platform/documents/documents.controller';
+import { StrataModule } from './strata/strata.module';
 
 /**
  * Root module. Domain modules (platform, common, strata, fm, ai, integrations) are added by their own work items;
  * strata and fm never import each other's internals (docs/15-build/REPOSITORY_STRUCTURE.md).
  */
 @Module({
-  imports: [ConfigModule, CoreModule, EventsModule, AuthModule],
+  imports: [ConfigModule, CoreModule, EventsModule, AuthModule, ContactsModule, DocumentsModule, SuppliersModule, StrataModule, FmModule, WebhooksModule],
   controllers: [HealthController],
 })
 export class AppModule {}
