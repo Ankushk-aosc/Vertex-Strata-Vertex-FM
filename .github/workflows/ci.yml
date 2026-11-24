@@ -37,7 +37,8 @@ jobs:
   database:
     name: migrations · RLS · ledger triggers · API core
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # ClamAV downloads its signature database on first start (a few minutes).
+    timeout-minutes: 25
     services:
       db:
         image: pgvector/pgvector:0.8.0-pg16
@@ -61,14 +62,26 @@ jobs:
     env:
       DATABASE_URL: postgres://app_user:dev-only-app-password@localhost:5432/vertex
       DATABASE_MIGRATOR_URL: postgres://migrator:dev-only-migrator-password@localhost:5432/vertex
+      # IPv4 explicitly: Node resolves "localhost" to ::1 first.
+      S3_ENDPOINT: http://127.0.0.1:9000
+      CLAMAV_HOST: 127.0.0.1:3310
     steps:
       - uses: actions/checkout@v4
+      # Object store (with its buckets) and ClamAV for the documents tests (VX-008), from the same compose file as
+      # local dev: they need the repo's s3.json mounted, which service containers cannot do. Started first so the
+      # ClamAV signature download overlaps the install.
+      - name: Start object store and ClamAV
+        run: docker compose up -d objectstore clamav
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Wait for object store and ClamAV, create buckets
+        run: |
+          docker compose up -d --wait --wait-timeout 900 objectstore clamav
+          docker compose run --rm objectstore-init
       # Same roles and extensions as local compose (infra/postgres/init); service containers cannot mount repo files.
       - name: Create roles and extensions
         run: psql "postgres://postgres:dev-only-postgres-password@localhost:5432/vertex" -v ON_ERROR_STOP=1 -f infra/postgres/init/01-extensions-and-roles.sql
