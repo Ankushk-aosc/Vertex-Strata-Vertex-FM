@@ -38,7 +38,9 @@ services:
   # Apps only use the S3 API (ADR-012 ports & adapters), so this is swappable. Host port 9000 matches S3_ENDPOINT.
   objectstore:
     image: chrislusf/seaweedfs:3.80
-    command: ["server", "-dir=/data", "-ip.bind=0.0.0.0", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
+    # Volumes are preallocated at the size limit (default 1 GB each, ~14 GB for our buckets), which filled the CI
+    # runner's disk. 64 MB is well above the 25 MB upload cap; SeaweedFS adds volumes as they fill.
+    command: ["server", "-dir=/data", "-ip.bind=0.0.0.0", "-master.volumeSizeLimitMB=64", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
     ports:
       - "9000:8333"
     volumes:
