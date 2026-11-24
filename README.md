@@ -21,7 +21,7 @@ Copy `.env.example` to `.env` only to override something.
 | Service | URL | Notes |
 |---|---|---|
 | Web app | http://localhost:5173 | Proxies `/api` to the API |
-| API | http://localhost:3000/api/v1/health | Bare `/health` is used for liveness probes |
+| API | http://localhost:3000/api/v1/health | Probes: `/healthz` (liveness), `/readyz` (Postgres and Redis) |
 | Mocks | http://localhost:4010/health | bank, payments, collections, resident-app, sms, llm (each answers 501 until VX-062) |
 | Keycloak | http://localhost:8080 | Realm `vertex`; local admin credentials are in `infra/docker-compose.yml` |
 | Mailpit | http://localhost:8025 | Captures all outgoing email |
@@ -39,9 +39,20 @@ On a cold start, Keycloak needs about 2–3 minutes (a one-off build step), and 
 | `pnpm test` | Vitest unit tests in every package |
 | `pnpm build` | Production builds of api and web |
 | `pnpm db:migrate` | Applies `apps/api/migrations/*.sql` as the `migrator` role (forward-only, advisory-locked) |
-| `pnpm test:db` | Database acceptance tests (RLS, ledger triggers, grants) as `app_user`; needs compose up and migrations applied |
+| `pnpm test:db` | Database acceptance tests as `app_user`: RLS, ledger triggers, grants, and the API core over HTTP (idempotency, pagination, locking). Needs compose up and migrations applied |
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests and build. It also runs gitleaks over the full git history and validates the compose file.
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests and build, and the database tests against a fresh Postgres and Redis. It also runs gitleaks over the full git history and validates the compose file.
+
+## API conventions (VX-003)
+
+The core lives in `apps/api/src/core`:
+
+- `TenantTransaction.run()` opens a transaction with `SET LOCAL app.tenant_id`, which RLS reads. Repositories extend `ScopedRepository`, so they cannot query without a tenant.
+- Errors are RFC 9457 Problem Details (`application/problem+json`) with `code` and `traceId`, and never include internals.
+- Lists use signed keyset cursors (`?limit=&cursor=`), and undeclared filters return 400 `UNKNOWN_FILTER`.
+- `@Idempotent()` routes require `Idempotency-Key`. A replay returns the stored response with `Idempotent-Replayed: true`.
+- Versioned updates require `If-Match: "<version>"`; a stale version returns 409 `VERSION_CONFLICT`.
+- Logs are JSON (pino), one line per request, with credentials, tokens and bank fields scrubbed at any depth.
 
 ## Layout
 
