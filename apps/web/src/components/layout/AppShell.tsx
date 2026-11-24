@@ -12,12 +12,12 @@ export const AppShell: React.FC = () => {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#f0f4f9] text-slate-800 font-sans antialiased">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#F4F8FC] text-[#334B68] font-sans antialiased">
       {/* Collapsible Sidebar */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       {/* Main Body */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f0f4f9]">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#F4F8FC]">
         <TopBar
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
           onOpenSearch={() => setSearchOpen(true)}
@@ -25,7 +25,7 @@ export const AppShell: React.FC = () => {
         />
 
         {/* Content Outlet */}
-        <main className="flex-1 overflow-y-auto bg-[#f0f4f9] p-4 sm:p-5 lg:p-6 scrollbar-thin scrollbar-thumb-slate-300">
+        <main className="flex-1 overflow-y-auto bg-[#F4F8FC] p-4 sm:p-5 lg:p-6 scrollbar-thin scrollbar-thumb-slate-300">
           <Outlet />
         </main>
       </div>

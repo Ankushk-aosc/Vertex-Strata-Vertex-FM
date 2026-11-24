@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, X, SlidersHorizontal, Bookmark } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 export interface FilterChip {
@@ -47,16 +47,16 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       <div className="flex flex-wrap items-center gap-2">
         {/* Saved Views Tabs */}
         {savedViews && savedViews.length > 0 && (
-          <div className="flex items-center rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 mr-2">
+          <div className="flex items-center rounded-lg bg-[#EAF3F8] p-0.5 mr-2 border border-[#E2E8F0]">
             {savedViews.map((view) => (
               <button
                 key={view.id}
                 onClick={() => onSelectView && onSelectView(view.id)}
                 className={cn(
-                  'px-2.5 py-1 text-xs font-medium rounded-md transition-all',
+                  'px-2.5 py-1 text-xs font-semibold rounded-md transition-all',
                   activeViewId === view.id
-                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-white text-[#102747] shadow-soft-sm'
+                    : 'text-[#71849A] hover:text-[#102747]'
                 )}
               >
                 {view.name}
@@ -73,25 +73,25 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             className={cn(
               'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors',
               chip.active
-                ? 'bg-sky-50 dark:bg-sky-950/60 border-sky-300 dark:border-sky-800 text-sky-700 dark:text-sky-300'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                ? 'bg-[#DDF5F4] border-[#00B5A4] text-[#008F87] font-semibold'
+                : 'bg-white border-[#E2E8F0] text-[#334B68] hover:border-[#00B5A4]/50'
             )}
           >
             <span>{chip.label}</span>
-            {chip.active && <X className="w-3 h-3 text-sky-600" />}
+            {chip.active && <X className="w-3 h-3 text-[#008F87]" />}
           </button>
         ))}
       </div>
 
       {/* Search Input */}
       <div className="relative min-w-[240px]">
-        <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+        <Search className="w-4 h-4 text-[#71849A] absolute left-2.5 top-2.5" />
         <input
           type="text"
           value={internalSearch}
           onChange={handleSearch}
           placeholder={searchPlaceholder}
-          className="w-full text-xs pl-8 pr-3 py-2 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-1 focus:ring-sky-500"
+          className="w-full text-xs pl-8 pr-3 py-2 rounded-lg border border-[#E2E8F0] bg-white focus:outline-none focus:ring-1 focus:ring-[#00B5A4] focus:border-[#00B5A4] text-[#102747] placeholder-[#71849A]"
         />
       </div>
     </div>

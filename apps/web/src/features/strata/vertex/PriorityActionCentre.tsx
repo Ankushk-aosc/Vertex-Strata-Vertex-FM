@@ -10,50 +10,47 @@ export const PriorityActionCentre: React.FC = () => {
       id: 1,
       title: '2 Overdue Levies',
       subtitle: 'Action required for 2 owners',
-      badge: 'Red Alert',
-      badgeClass: 'bg-rose-50 text-rose-600 border border-rose-200/80',
+      badgeClass: 'bg-[#fdeff7] text-[#E665B1] border border-[#f8c2e1]',
       icon: AlertTriangle,
-      iconColor: 'text-rose-500',
+      iconColor: 'text-[#E665B1]',
       actionRoute: '/app/strata/arrears',
     },
     {
       id: 2,
       title: '5 High Priority Work Orders',
       subtitle: 'Require immediate attention',
-      badge: 'Amber Priority',
-      badgeClass: 'bg-amber-50 text-amber-600 border border-amber-200/80',
+      badgeClass: 'bg-[#fdf4e7] text-[#E59A28] border border-[#f8d8a7]',
       icon: Wrench,
-      iconColor: 'text-amber-500',
+      iconColor: 'text-[#E59A28]',
       actionRoute: '/app/fm/work-orders',
     },
     {
       id: 3,
       title: '1 Expiring Compliance Document',
       subtitle: 'Due in 7 days',
-      badge: 'Blue Info',
-      badgeClass: 'bg-blue-50 text-blue-600 border border-blue-200/80',
+      badgeClass: 'bg-[#EAF3F8] text-[#1493B8] border border-[#B8E9F2]',
       icon: FileText,
-      iconColor: 'text-blue-500',
+      iconColor: 'text-[#1493B8]',
       actionRoute: '/app/common/suppliers',
     },
   ];
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm flex flex-col justify-between h-full">
+    <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 shadow-soft-sm flex flex-col justify-between h-full">
       {/* Header */}
       <div className="flex items-center justify-between mb-3.5">
         <div className="flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-rose-500" />
-          <h2 className="text-sm font-bold text-slate-900 tracking-tight">
+          <AlertTriangle className="w-4 h-4 text-[#E665B1]" />
+          <h2 className="text-sm font-bold text-[#102747] tracking-tight">
             Action Centre
           </h2>
-          <span className="w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+          <span className="w-4 h-4 rounded-full bg-[#E665B1] text-white text-[10px] font-bold flex items-center justify-center">
             3
           </span>
         </div>
         <button
           onClick={() => navigate('/app/common/approvals')}
-          className="text-[11.5px] font-semibold text-teal-600 hover:text-teal-700 flex items-center gap-1 transition"
+          className="text-[11.5px] font-semibold text-[#00B5A4] hover:text-[#008F87] flex items-center gap-1 transition"
         >
           <span>View All</span>
           <ArrowRight className="w-3 h-3" />
@@ -67,17 +64,17 @@ export const PriorityActionCentre: React.FC = () => {
           return (
             <div
               key={act.id}
-              className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50/70 border border-slate-100 hover:border-slate-200 transition"
+              className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-[#F4F8FC] border border-[#E2E8F0] hover:border-[#B8E9F2] transition"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-lg bg-white flex items-center justify-center shadow-xs shrink-0 border border-slate-100">
+                <div className="w-7 h-7 rounded-md bg-white flex items-center justify-center shadow-soft-sm shrink-0 border border-[#E2E8F0]">
                   <Icon className={`w-3.5 h-3.5 ${act.iconColor}`} />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-800 truncate">
+                  <div className="text-xs font-bold text-[#102747] truncate">
                     {act.title}
                   </div>
-                  <div className="text-[10px] text-slate-500 truncate">
+                  <div className="text-[10px] text-[#71849A] truncate">
                     {act.subtitle}
                   </div>
                 </div>
@@ -85,7 +82,7 @@ export const PriorityActionCentre: React.FC = () => {
 
               <button
                 onClick={() => navigate(act.actionRoute)}
-                className="px-2.5 py-1 rounded-md text-[11px] font-semibold text-rose-600 hover:text-rose-700 bg-white hover:bg-rose-50 border border-rose-200 transition shadow-xs shrink-0"
+                className="px-2.5 py-1 rounded-md text-[11px] font-semibold text-[#E665B1] hover:text-white bg-white hover:bg-[#E665B1] border border-[#f8c2e1] transition shadow-soft-sm shrink-0"
               >
                 View
               </button>

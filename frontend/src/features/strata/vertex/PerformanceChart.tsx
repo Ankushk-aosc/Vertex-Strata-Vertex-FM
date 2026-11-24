@@ -23,17 +23,17 @@ export const PerformanceChart: React.FC = () => {
   const [timeRange, setTimeRange] = useState<'6M' | '1Y' | '2Y'>('6M');
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-sm flex flex-col justify-between h-full">
+    <div className="bg-white rounded-xl border border-[#E2E8F0] p-5 shadow-soft-sm flex flex-col justify-between h-full">
       {/* Header: Tabs + Legend + Range Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-3.5">
         {/* Tabs: Strata Performance vs FM Performance */}
         <div className="flex items-center gap-6">
           <button
             onClick={() => setActiveTab('strata')}
             className={`pb-1 text-sm sm:text-base font-bold transition-all relative ${
               activeTab === 'strata'
-                ? 'text-teal-600 border-b-2 border-teal-500'
-                : 'text-slate-500 hover:text-slate-800'
+                ? 'text-[#00B5A4] border-b-2 border-[#00B5A4]'
+                : 'text-[#71849A] hover:text-[#102747]'
             }`}
           >
             Strata Performance
@@ -42,8 +42,8 @@ export const PerformanceChart: React.FC = () => {
             onClick={() => setActiveTab('fm')}
             className={`pb-1 text-sm sm:text-base font-bold transition-all relative ${
               activeTab === 'fm'
-                ? 'text-teal-600 border-b-2 border-teal-500'
-                : 'text-slate-400 hover:text-slate-700'
+                ? 'text-[#00B5A4] border-b-2 border-[#00B5A4]'
+                : 'text-[#71849A] hover:text-[#102747]'
             }`}
           >
             FM Performance
@@ -53,25 +53,25 @@ export const PerformanceChart: React.FC = () => {
         {/* Legend */}
         <div className="flex items-center gap-5 text-xs sm:text-sm">
           <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-teal-500 shrink-0" />
-            <span className="text-slate-700 font-semibold">Levies Collected</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-[#00B5A4] shrink-0" />
+            <span className="text-[#334B68] font-semibold">Levies Collected</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-[#6366f1] shrink-0" />
-            <span className="text-slate-700 font-semibold">Work Order Completion</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-[#0D4775] shrink-0" />
+            <span className="text-[#334B68] font-semibold">Work Order Completion</span>
           </div>
         </div>
 
         {/* Time Filter Pills */}
-        <div className="flex items-center gap-1.5 bg-slate-100/90 p-1 rounded-xl text-xs font-semibold text-slate-600">
+        <div className="flex items-center gap-1.5 bg-[#EAF3F8] p-1 rounded-lg text-xs font-semibold text-[#334B68]">
           {(['6M', '1Y', '2Y'] as const).map((range) => (
             <button
               key={range}
               onClick={() => setTimeRange(range)}
-              className={`px-3 py-1 rounded-lg transition ${
+              className={`px-3 py-1 rounded-md transition ${
                 timeRange === range
-                  ? 'bg-white text-slate-900 shadow-sm font-bold'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-white text-[#102747] shadow-soft-sm font-bold'
+                  : 'text-[#71849A] hover:text-[#102747]'
               }`}
             >
               {range}
@@ -86,26 +86,26 @@ export const PerformanceChart: React.FC = () => {
           <AreaChart data={data} margin={{ top: 15, right: 45, left: -15, bottom: 5 }}>
             <defs>
               <linearGradient id="tealGradientBig" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#0d9488" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="#0d9488" stopOpacity={0.0} />
+                <stop offset="5%" stopColor="#00B5A4" stopOpacity={0.25} />
+                <stop offset="95%" stopColor="#00B5A4" stopOpacity={0.0} />
               </linearGradient>
-              <linearGradient id="blueGradientBig" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.2} />
-                <stop offset="95%" stopColor="#6366f1" stopOpacity={0.0} />
+              <linearGradient id="navyGradientBig" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#0D4775" stopOpacity={0.2} />
+                <stop offset="95%" stopColor="#0D4775" stopOpacity={0.0} />
               </linearGradient>
             </defs>
 
             <CartesianGrid
               strokeDasharray="3 3"
               vertical={false}
-              stroke="#f1f5f9"
+              stroke="#EAF3F8"
             />
 
             <XAxis
               dataKey="month"
               axisLine={false}
               tickLine={false}
-              tick={{ fill: '#64748b', fontSize: 12, fontWeight: 500 }}
+              tick={{ fill: '#71849A', fontSize: 12, fontWeight: 500 }}
               dy={10}
             />
 
@@ -114,7 +114,7 @@ export const PerformanceChart: React.FC = () => {
               ticks={[0, 25, 50, 75, 100]}
               axisLine={false}
               tickLine={false}
-              tick={{ fill: '#64748b', fontSize: 12, fontWeight: 500 }}
+              tick={{ fill: '#71849A', fontSize: 12, fontWeight: 500 }}
               tickFormatter={(v) => `${v}%`}
             />
 
@@ -122,20 +122,20 @@ export const PerformanceChart: React.FC = () => {
               content={({ active, payload, label }) => {
                 if (active && payload && payload.length) {
                   return (
-                    <div className="bg-slate-900/95 text-white p-3 rounded-xl text-xs shadow-xl backdrop-blur-md border border-slate-800 min-w-[170px]">
-                      <div className="font-bold text-slate-200 mb-2 border-b border-slate-700/60 pb-1">
+                    <div className="bg-[#08294A] text-white p-3 rounded-lg text-xs shadow-xl border border-[#0D4775] min-w-[170px]">
+                      <div className="font-bold text-[#DDF5F4] mb-2 border-b border-[#0D4775] pb-1">
                         {label} Performance
                       </div>
-                      <div className="flex items-center justify-between gap-3 text-teal-300 py-0.5">
+                      <div className="flex items-center justify-between gap-3 text-[#27C6B8] py-0.5">
                         <div className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full bg-teal-400" />
+                          <span className="w-2 h-2 rounded-full bg-[#00B5A4]" />
                           <span>Levies:</span>
                         </div>
                         <span className="font-bold">{payload[0]?.value}% ({payload[0]?.payload.leviesAmount})</span>
                       </div>
-                      <div className="flex items-center justify-between gap-3 text-indigo-300 py-0.5">
+                      <div className="flex items-center justify-between gap-3 text-[#B8E9F2] py-0.5">
                         <div className="flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full bg-indigo-400" />
+                          <span className="w-2 h-2 rounded-full bg-[#1493B8]" />
                           <span>Completion:</span>
                         </div>
                         <span className="font-bold">{payload[1]?.value}%</span>
@@ -150,33 +150,33 @@ export const PerformanceChart: React.FC = () => {
             <Area
               type="monotone"
               dataKey="levies"
-              stroke="#0d9488"
+              stroke="#00B5A4"
               strokeWidth={3}
               fillOpacity={1}
               fill="url(#tealGradientBig)"
-              dot={{ r: 4.5, fill: '#0d9488', stroke: '#fff', strokeWidth: 2 }}
-              activeDot={{ r: 6.5, fill: '#0d9488', stroke: '#fff', strokeWidth: 2.5 }}
+              dot={{ r: 4, fill: '#00B5A4', stroke: '#fff', strokeWidth: 2 }}
+              activeDot={{ r: 6, fill: '#00B5A4', stroke: '#fff', strokeWidth: 2.5 }}
             />
 
             <Area
               type="monotone"
               dataKey="completion"
-              stroke="#6366f1"
+              stroke="#0D4775"
               strokeWidth={3}
               fillOpacity={1}
-              fill="url(#blueGradientBig)"
-              dot={{ r: 4.5, fill: '#6366f1', stroke: '#fff', strokeWidth: 2 }}
-              activeDot={{ r: 6.5, fill: '#6366f1', stroke: '#fff', strokeWidth: 2.5 }}
+              fill="url(#navyGradientBig)"
+              dot={{ r: 4, fill: '#0D4775', stroke: '#fff', strokeWidth: 2 }}
+              activeDot={{ r: 6, fill: '#0D4775', stroke: '#fff', strokeWidth: 2.5 }}
             />
           </AreaChart>
         </ResponsiveContainer>
 
         {/* End Badges (Nov Data Points) */}
         <div className="absolute right-1 top-8 flex flex-col gap-1.5 pointer-events-none">
-          <span className="bg-teal-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-md shadow-sm">
+          <span className="bg-[#00B5A4] text-white text-[11px] font-bold px-2 py-0.5 rounded-md shadow-soft-sm">
             92%
           </span>
-          <span className="bg-indigo-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-md shadow-sm">
+          <span className="bg-[#0D4775] text-white text-[11px] font-bold px-2 py-0.5 rounded-md shadow-soft-sm">
             78%
           </span>
         </div>

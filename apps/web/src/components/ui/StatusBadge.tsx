@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
 
-export type StatusFamily = 'draft' | 'active' | 'warning' | 'done' | 'error';
+export type StatusFamily = 'draft' | 'active' | 'warning' | 'done' | 'error' | 'info';
 
 interface StatusBadgeProps {
   status: string;
@@ -12,34 +12,40 @@ interface StatusBadgeProps {
 
 const familyStyles: Record<StatusFamily, { bg: string; text: string; dot: string; border: string }> = {
   draft: {
-    bg: 'bg-slate-100/80 dark:bg-slate-800/80',
-    text: 'text-slate-600 dark:text-slate-300',
-    dot: 'bg-slate-400',
-    border: 'border-slate-200/80 dark:border-slate-700/60',
+    bg: 'bg-[#F4F8FC]',
+    text: 'text-[#71849A]',
+    dot: 'bg-[#71849A]',
+    border: 'border-[#E2E8F0]',
   },
   active: {
-    bg: 'bg-sky-50 dark:bg-sky-950/50',
-    text: 'text-sky-700 dark:text-sky-300',
-    dot: 'bg-sky-500',
-    border: 'border-sky-200/80 dark:border-sky-800/60',
+    bg: 'bg-[#DDF5F4]',
+    text: 'text-[#008F87]',
+    dot: 'bg-[#00B5A4]',
+    border: 'border-[#68E0D6]/60',
   },
   warning: {
-    bg: 'bg-amber-50 dark:bg-amber-950/50',
-    text: 'text-amber-800 dark:text-amber-300',
-    dot: 'bg-amber-500',
-    border: 'border-amber-200/80 dark:border-amber-800/60',
+    bg: 'bg-[#fdf4e7]',
+    text: 'text-[#E59A28]',
+    dot: 'bg-[#E59A28]',
+    border: 'border-[#f8d8a7]',
   },
   done: {
-    bg: 'bg-emerald-50 dark:bg-emerald-950/50',
-    text: 'text-emerald-700 dark:text-emerald-300',
-    dot: 'bg-emerald-500',
-    border: 'border-emerald-200/80 dark:border-emerald-800/60',
+    bg: 'bg-[#e6f7f2]',
+    text: 'text-[#00A878]',
+    dot: 'bg-[#00A878]',
+    border: 'border-[#a3e8d2]',
   },
   error: {
-    bg: 'bg-rose-50 dark:bg-rose-950/50',
-    text: 'text-rose-700 dark:text-rose-300',
-    dot: 'bg-rose-500',
-    border: 'border-rose-200/80 dark:border-rose-800/60',
+    bg: 'bg-[#fdeff7]',
+    text: 'text-[#E665B1]',
+    dot: 'bg-[#E665B1]',
+    border: 'border-[#f8c2e1]',
+  },
+  info: {
+    bg: 'bg-[#EAF3F8]',
+    text: 'text-[#1493B8]',
+    dot: 'bg-[#1493B8]',
+    border: 'border-[#B8E9F2]',
   },
 };
 
@@ -53,14 +59,16 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   const lower = status.toLowerCase();
 
   if (!family) {
-    if (lower.includes('active') || lower.includes('open') || lower.includes('in_progress') || lower.includes('dispatched')) {
-      resolvedFamily = 'active';
-    } else if (lower.includes('warn') || lower.includes('at_risk') || lower.includes('pending') || lower.includes('hold') || lower.includes('preview')) {
-      resolvedFamily = 'warning';
-    } else if (lower.includes('done') || lower.includes('complete') || lower.includes('approved') || lower.includes('verified') || lower.includes('valid') || lower.includes('matched') || lower.includes('carried')) {
+    if (lower.includes('healthy') || lower.includes('done') || lower.includes('complete') || lower.includes('approved') || lower.includes('verified') || lower.includes('valid') || lower.includes('matched') || lower.includes('carried')) {
       resolvedFamily = 'done';
-    } else if (lower.includes('error') || lower.includes('breached') || lower.includes('reject') || lower.includes('overdue') || lower.includes('fail') || lower.includes('expired')) {
+    } else if (lower.includes('active') || lower.includes('open') || lower.includes('in_progress') || lower.includes('dispatched')) {
+      resolvedFamily = 'active';
+    } else if (lower.includes('warn') || lower.includes('attention') || lower.includes('at_risk') || lower.includes('pending') || lower.includes('hold') || lower.includes('preview')) {
+      resolvedFamily = 'warning';
+    } else if (lower.includes('critical') || lower.includes('error') || lower.includes('breached') || lower.includes('reject') || lower.includes('overdue') || lower.includes('fail') || lower.includes('expired')) {
       resolvedFamily = 'error';
+    } else if (lower.includes('info') || lower.includes('notice')) {
+      resolvedFamily = 'info';
     }
   }
 
@@ -69,7 +77,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border shadow-soft-sm tracking-tight transition-colors',
+        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shadow-soft-sm tracking-tight transition-colors',
         styles.bg,
         styles.text,
         styles.border,
