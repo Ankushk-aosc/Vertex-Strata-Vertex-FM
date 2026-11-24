@@ -15,6 +15,7 @@ import { DocumentScanConsumer } from './platform/documents/document-scan.consume
 import { DocumentsModule } from './platform/documents/documents.controller';
 import { APPROVAL_EXPIRY_JOB, ApprovalExpiryJob, ApprovalsModule } from './common/approvals/approvals.controller';
 import { FmModule } from './fm/fm.module';
+import { FinanceModule, LEVY_RUN_JOB, LevyRunJob } from './strata/finance/finance.controller';
 import { NotificationsConsumer } from './platform/notifications/notifications.consumer';
 import { NotificationsModule } from './platform/notifications/notifications.controller';
 import { SLA_MONITOR_JOB, SlaMonitorJob } from './fm/work/sla-monitor.job';
@@ -29,12 +30,13 @@ import { SLA_MONITOR_JOB, SlaMonitorJob } from './fm/work/sla-monitor.job';
 export const SCHEDULED_JOBS: JobSpec[] = [
   { name: SLA_MONITOR_JOB, schedule: { everyMinutes: 5 } },
   { name: APPROVAL_EXPIRY_JOB, schedule: { everyMinutes: 60 } },
+  { name: LEVY_RUN_JOB, schedule: { dailyAt: '02:00', timeZone: 'Australia/Brisbane' } },
 ];
 /** Handlers for scheduled jobs, by job name (filled in main() from the DI container). */
 export const JOB_HANDLERS = new Map<string, (at: Date) => Promise<unknown>>();
 export const CONSUMERS: IdempotentConsumer[] = [];
 
-@Module({ imports: [ConfigModule, CoreModule, EventsModule, RelayModule, DocumentsModule, FmModule, NotificationsModule, ApprovalsModule] })
+@Module({ imports: [ConfigModule, CoreModule, EventsModule, RelayModule, DocumentsModule, FmModule, NotificationsModule, ApprovalsModule, FinanceModule] })
 class WorkerModule {}
 
 async function main(): Promise<void> {
@@ -48,6 +50,8 @@ async function main(): Promise<void> {
   JOB_HANDLERS.set(sla.name, (at) => sla.run(at));
   const expiry = app.get(ApprovalExpiryJob);
   JOB_HANDLERS.set(expiry.name, (at) => expiry.run(at));
+  const levies = app.get(LevyRunJob);
+  JOB_HANDLERS.set(levies.name, () => levies.run());
   const clock = app.get<Clock>(CLOCK);
   const connection = redisConnection(config.REDIS_URL);
   const jobs = new Queue(JOBS_QUEUE_NAME, { connection });

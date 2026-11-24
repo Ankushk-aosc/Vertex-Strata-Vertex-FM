@@ -37,6 +37,11 @@ async function seed(tenant: number, into: Record<string, string>, label: string)
   into.request = (await ok(c('POST', '/fm/service-requests', { propertyId: into.property, category: 'plumbing', description: `${label} leak` }, 'fm_coordinator'))).id;
   into.workOrder = (await ok(c('POST', '/fm/work-orders', { propertyId: into.property, priority: 'P3', category: 'plumbing', description: `${label} job`, nte: { amountCents: 10_000 } }, 'fm_coordinator'))).id;
   into.approval = (await ok(c('POST', `/fm/work-orders/${into.workOrder}/approval-requests`, { costEstimate: { amountCents: 20_000 } }, 'fm_coordinator'))).approval.id;
+  into.budget = (await ok(c('POST', `/strata/schemes/${into.scheme}/budgets`, { fiscalYear: 2027, lines: [{ fund: 'admin', accountCode: '5100', amountCents: 400_000 }] }, 'strata_manager'))).id;
+  await ok(c('POST', `/strata/budgets/${into.budget}/propose`, {}, 'strata_manager'));
+  await ok(c('POST', `/strata/budgets/${into.budget}/approve`, {}, 'strata_manager'));
+  into.levyRun = (await ok(c('POST', `/strata/schemes/${into.scheme}/levy-runs`, { periodDueDate: '2026-07-01' }, 'strata_manager'))).id;
+  into.bankAccount = (await h.call('GET', `/strata/schemes/${into.scheme}/bank-accounts`, { role: 'strata_accountant', tenant })).json().data[0].id;
   into.document = (await ok(c('POST', '/documents', { title: `${label} by-laws`, kind: 'by_law', mime: 'application/pdf', sizeBytes: 10, sha256: 'a'.repeat(64), links: [{ entityType: 'scheme', entityId: into.scheme }] }))).document.id;
 }
 
@@ -48,7 +53,7 @@ beforeAll(async () => {
 afterAll(async () => h?.close());
 
 /** The resource an :id belongs to, from the path segment before it. Unknown segments fail the coverage check. */
-const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval' };
+const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'levy-runs': 'levyRun', 'bank-accounts': 'bankAccount' };
 /** A role holding the route's permission with full access, so a 404 proves isolation rather than a missing permission. */
 function roleFor(permission?: string): string {
   const roles = Object.entries(GRANTS as Record<string, Record<string, { access: string }>>);
@@ -60,7 +65,9 @@ const EXTRA_QUERY: Record<string, (ids: Record<string, string>) => string> = {
 
 describe('TEN-01: GET by id across tenants (generated over every route)', () => {
   it('every GET /…/:id route returns 404 for another tenant’s id, and every such route is covered', async () => {
-    const routes = listRoutes(h.app).filter((r) => r.method === 'GET' && r.path.includes('/:'));
+    // /pay/:token is public and bearer-token scoped by design (the token names its tenant and lot; SEC-18 is tested in
+    // strata-finance.test.ts), so a caller's tenant does not apply to it.
+    const routes = listRoutes(h.app).filter((r) => r.method === 'GET' && r.path.includes('/:') && !r.path.startsWith('/pay/'));
     expect(routes.length).toBeGreaterThan(10);
     const unmapped: string[] = [];
     const leaks: string[] = [];

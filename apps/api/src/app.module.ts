@@ -11,6 +11,7 @@ import { WebhooksModule } from './integrations/webhooks.controller';
 import { ContactsModule } from './platform/contacts/contacts.controller';
 import { DocumentsModule } from './platform/documents/documents.controller';
 import { NotificationsModule } from './platform/notifications/notifications.controller';
+import { FinanceModule } from './strata/finance/finance.controller';
 import { StrataModule } from './strata/strata.module';
 
 /**
@@ -18,7 +19,7 @@ import { StrataModule } from './strata/strata.module';
  * strata and fm never import each other's internals (docs/15-build/REPOSITORY_STRUCTURE.md).
  */
 @Module({
-  imports: [ConfigModule, CoreModule, EventsModule, AuthModule, ContactsModule, DocumentsModule, NotificationsModule, SuppliersModule, ApprovalsModule, StrataModule, FmModule, WebhooksModule],
+  imports: [ConfigModule, CoreModule, EventsModule, AuthModule, ContactsModule, DocumentsModule, NotificationsModule, SuppliersModule, ApprovalsModule, StrataModule, FinanceModule, FmModule, WebhooksModule],
   controllers: [HealthController],
 })
 export class AppModule {}

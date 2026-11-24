@@ -39,11 +39,12 @@ describe('loadConfig', () => {
     const prod = {
       NODE_ENV: 'production', PORT: '3000', LOG_LEVEL: 'info', DATABASE_URL: 'postgres://u:p@db:5432/v', REDIS_URL: 'redis://r:6379', S3_ENDPOINT: 'https://s3.example.com',
       S3_REGION: 'ap-southeast-2', S3_BUCKET_QUARANTINE: 'q', S3_BUCKET_DOCS: 'd', OIDC_ISSUER: 'https://auth.example.com/realms/vertex', OIDC_AUDIENCE: 'vertex-api',
-      SMTP_URL: 'smtp://mail:25', CLAMAV_HOST: 'clamav:3310', CURSOR_SECRET: 'x'.repeat(40), LOCAL_MASTER_KEY: 'y'.repeat(40), PAYMENTS_WEBHOOK_SECRET: 'z'.repeat(20), COLLECTIONS_WEBHOOK_SECRET: 'w'.repeat(20),
+      SMTP_URL: 'smtp://mail:25', CLAMAV_HOST: 'clamav:3310', CURSOR_SECRET: 'x'.repeat(40), LOCAL_MASTER_KEY: 'y'.repeat(40), PAYMENTS_WEBHOOK_SECRET: 'z'.repeat(20), COLLECTIONS_WEBHOOK_SECRET: 'w'.repeat(20), PAYLINK_SIGNING_KEY: 'k'.repeat(40),
       STRATA_APP_URL: 'https://strata.example.com', FM_APP_URL: 'https://fm.example.com',
     };
     expect(loadConfig(prod).FM_APP_URL).toBe('https://fm.example.com');
     expect(() => loadConfig({ ...prod, FM_APP_URL: 'http://fm.example.com' })).toThrow(/FM_APP_URL: must use https/);
     expect(() => loadConfig({ ...prod, STRATA_APP_URL: undefined })).toThrow(/STRATA_APP_URL/);
+    expect(() => loadConfig({ ...prod, PAYLINK_SIGNING_KEY: undefined })).toThrow(/PAYLINK_SIGNING_KEY/); // no dev default in production
   });
 });
