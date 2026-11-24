@@ -1,5 +1,5 @@
 /**
- * VX-003 acceptance against a real, migrated Postgres, through HTTP, as app_user.
+ * VX-003 acceptance against a real, migrated Postgres, through HTTP, as app_user, authenticated with real JWTs (VX-004).
  * Test IDs refer to docs/12-testing/API_TESTS.md.
  */
 import { randomUUID } from 'node:crypto';
@@ -8,6 +8,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/bootstrap';
 import { LogCapture } from '../support/log-capture';
+import { type TestIssuer, createIdentity, startTestIssuer } from '../support/test-issuer';
 import { ApiCoreTestModule } from './api-core.app';
 import { connectAsApp } from './helpers';
 
@@ -18,9 +19,21 @@ const actor = 'user-a1';
 
 let app: NestFastifyApplication;
 let db: pg.Client;
+let issuer: TestIssuer;
+const tokens = new Map<string, string>();
+const userIds: string[] = [];
 
-function as(tenantId: string, actorId = actor) {
-  return { 'x-test-tenant': tenantId, 'x-test-actor': actorId };
+/** Real signed access tokens (VX-004): one identity per (tenant, actor), created in beforeAll. */
+async function login(tenantId: string, actorKey = actor): Promise<void> {
+  const id = await createIdentity(db, tenantId, ['strata_manager']);
+  userIds.push(id.userId);
+  tokens.set(`${tenantId}|${actorKey}`, await issuer.sign({ sub: id.subject, tid: tenantId }, { exp: '30m' }));
+}
+
+function as(tenantId: string, actorKey = actor) {
+  const token = tokens.get(`${tenantId}|${actorKey}`);
+  if (!token) throw new Error(`no test identity for ${tenantId}|${actorKey}`);
+  return { authorization: `Bearer ${token}` };
 }
 
 async function count(tenantId: string, where: string, params: unknown[]): Promise<number> {
@@ -39,6 +52,8 @@ async function cleanup(tenantId: string): Promise<void> {
   await db.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
   await db.query('DELETE FROM platform.idempotency_keys');
   await db.query('DELETE FROM strata.schemes');
+  await db.query('DELETE FROM platform.role_assignments');
+  await db.query('DELETE FROM platform.memberships');
   await db.query('COMMIT');
   await db.query('DELETE FROM platform.tenants WHERE id = $1', [tenantId]);
 }
@@ -46,11 +61,16 @@ async function cleanup(tenantId: string): Promise<void> {
 beforeAll(async () => {
   db = await connectAsApp();
   for (const id of [tenantA, tenantB]) {
-    await db.query("INSERT INTO platform.tenants (id, name, slug, products) VALUES ($1, 'API core test', $2, ARRAY['strata'])", [
+    await db.query("INSERT INTO platform.tenants (id, name, slug, products, status) VALUES ($1, 'API core test', $2, ARRAY['strata'], 'active')", [
       id,
       `api-core-${id}`,
     ]);
   }
+  issuer = await startTestIssuer();
+  process.env.OIDC_JWKS_URL = issuer.jwksUrl;
+  await login(tenantA);
+  await login(tenantA, 'user-a2');
+  await login(tenantB);
   app = await createApp({ module: ApiCoreTestModule, logDestination: new LogCapture() });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
@@ -59,6 +79,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   for (const id of [tenantA, tenantB]) await cleanup(id).catch(() => undefined);
+  if (userIds.length) await db.query('DELETE FROM platform.users WHERE id = ANY($1)', [userIds]).catch(() => undefined);
+  await issuer?.close();
   await db?.end();
 });
 
@@ -164,7 +186,8 @@ describe('cursor pagination (PAGINATION.md)', () => {
   const pageTenant = randomUUID();
 
   beforeAll(async () => {
-    await db.query("INSERT INTO platform.tenants (id, name, slug, products) VALUES ($1, 'Paging', $2, ARRAY['strata'])", [pageTenant, `paging-${pageTenant}`]);
+    await db.query("INSERT INTO platform.tenants (id, name, slug, products, status) VALUES ($1, 'Paging', $2, ARRAY['strata'], 'active')", [pageTenant, `paging-${pageTenant}`]);
+    await login(pageTenant);
     await db.query('BEGIN');
     await db.query("SELECT set_config('app.tenant_id', $1, true)", [pageTenant]);
     // 120 rows in groups of 10 that share a created_at, each group 1 microsecond apart:

@@ -12,8 +12,22 @@ Prerequisites: Node 22+ (see `.nvmrc`), pnpm 10 (`corepack enable`), and Docker 
 docker compose up -d     # Postgres, Redis, S3 object store, Keycloak, Mailpit, ClamAV
 pnpm install
 pnpm db:migrate          # schema baseline with RLS (run once, and after pulling new migrations)
+pnpm db:seed             # tenants and test users (seed/identity.json), matching the Keycloak realm
 pnpm dev                 # api :3000, web :5173, mocks :4010
 ```
+
+### Signing in (local)
+
+Every API route needs a Keycloak access token except the probes. Seeded users (all synthetic) are listed in [seed/identity.json](seed/identity.json); their shared password is `SEED_USER_PASSWORD` in [.env.example](.env.example).
+
+| Who | Username | Notes |
+|---|---|---|
+| Staff, Northshore (T1) | `maya.manager@northshore.example`, `sam.accounts@…`, `fiona.fm@…`, `carl.coord@…`, `tara.tech@…`, `tom.tech@…`, `admin@…`, `audit@…` | Must enrol TOTP (authenticator app) at first sign-in |
+| Staff, Riverbend (T2) | `riley.manager@riverbend.example` | Tenant-isolation checks |
+| Contractor in both tenants | `sparky@brightelectrical.example` | No roles yet (supplier scopes arrive with VX-042); use for tenant switching |
+| SSO user | `dana.sso@northshore.example` | Choose "Northshore corporate SSO" on the login page; signs in through the local `corp-idp` realm, which stands in for Microsoft Entra ID |
+
+Realm changes need a re-import: `docker compose up -d --force-recreate keycloak` (this resets local Keycloak data, including enrolled TOTP devices).
 
 No `.env` is needed for local development. The API falls back to the local compose defaults, which are the same dummy values as [.env.example](.env.example).
 Copy `.env.example` to `.env` only to override something.
@@ -39,7 +53,8 @@ On a cold start, Keycloak needs about 2–3 minutes (a one-off build step), and 
 | `pnpm test` | Vitest unit tests in every package |
 | `pnpm build` | Production builds of api and web |
 | `pnpm db:migrate` | Applies `apps/api/migrations/*.sql` as the `migrator` role (forward-only, advisory-locked) |
-| `pnpm test:db` | Database acceptance tests as `app_user`: RLS, ledger triggers, grants, and the API core over HTTP (idempotency, pagination, locking). Needs compose up and migrations applied |
+| `pnpm db:seed` | Idempotent identity seed: 2 tenants, 11 users, memberships and roles from `seed/identity.json` |
+| `pnpm test:db` | Database acceptance tests as `app_user`: RLS, ledger triggers, grants, the API core over HTTP (idempotency, pagination, locking) and authentication (JWT validation, memberships, roles, /me). Needs compose up and migrations applied; tokens come from a local test issuer, not Keycloak |
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests and build, and the database tests against a fresh Postgres and Redis. It also runs gitleaks over the full git history and validates the compose file.
 

@@ -24,6 +24,7 @@ const LOCAL_DEFAULTS = {
   SMTP_URL: 'smtp://localhost:1025',
   CLAMAV_HOST: 'localhost:3310',
   CURSOR_SECRET: 'dev-only-cursor-secret-not-for-production',
+  KEYCLOAK_ADMIN_CLIENT_SECRET: 'dev-only-vertex-api-admin-secret',
 } as const;
 
 const url = z.string().url();
@@ -41,6 +42,13 @@ export const configSchema = z.object({
   S3_BUCKET_DOCS: z.string().min(1),
   OIDC_ISSUER: url,
   OIDC_AUDIENCE: z.string().min(1),
+  /** JWKS endpoint; defaults to Keycloak's `<issuer>/protocol/openid-connect/certs`. */
+  OIDC_JWKS_URL: url.optional(),
+  /** How long resolved memberships and roles are cached (ADR-016: revocation takes effect within this window). */
+  AUTH_ROLE_CACHE_SECONDS: z.coerce.number().int().min(0).max(300).default(60),
+  /** Service-account client used only to switch a user's active tenant (Keycloak admin API). */
+  KEYCLOAK_ADMIN_CLIENT_ID: z.string().min(1).default('vertex-api-admin'),
+  KEYCLOAK_ADMIN_CLIENT_SECRET: z.string().optional(),
   PUBLIC_BASE_URL: url,
   SMTP_URL: url,
   CLAMAV_HOST: z.string().min(1),
@@ -65,8 +73,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     const issues = result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid configuration; refusing to start:\n${issues}`);
   }
-  if (isProduction && result.data.CURSOR_SECRET.startsWith('dev-only-')) {
-    throw new Error('Invalid configuration; refusing to start:\n  - CURSOR_SECRET: the local dev value is not allowed in production');
+  if (isProduction) {
+    for (const key of ['CURSOR_SECRET', 'KEYCLOAK_ADMIN_CLIENT_SECRET'] as const) {
+      if (result.data[key]?.startsWith('dev-only-')) {
+        throw new Error(`Invalid configuration; refusing to start:\n  - ${key}: the local dev value is not allowed in production`);
+      }
+    }
   }
   return result.data;
 }
