@@ -68,6 +68,6 @@ export class DocumentsController {
 @Module({
   controllers: [DocumentsController],
   providers: [DocumentsService, ObjectStorage, virusScannerProvider, DocumentScanConsumer],
-  exports: [DocumentsService, DocumentScanConsumer],
+  exports: [DocumentsService, DocumentScanConsumer, ObjectStorage],
 })
 export class DocumentsModule {}

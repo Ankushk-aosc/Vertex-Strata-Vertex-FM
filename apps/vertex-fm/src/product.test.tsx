@@ -1,6 +1,6 @@
 /** Vertex FM app: only FM (and shared) navigation and routes, shared sign-in and tenant, link to Strata. */
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
-import { fakeAuth, meApi, meFixture, renderProduct } from '@vertex/web-platform/testing';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { TEST_CONFIG, fakeAuth, jsonFetch, meApi, meFixture, ok, renderProduct } from '@vertex/web-platform/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fmProduct } from './product';
 
@@ -36,5 +36,68 @@ describe('Vertex FM app', () => {
   it('a Strata-only tenant cannot use the FM app', async () => {
     renderProduct(fmProduct, '/app', session(), meApi(meFixture(['strata'], BOTH_PRODUCTS_USER)));
     expect(await screen.findByRole('heading', { name: 'Vertex FM is not enabled' })).toBeTruthy();
+  });
+});
+
+describe('work orders screen (VX-043 API)', () => {
+  const API = TEST_CONFIG.apiBaseUrl;
+  const wo = { id: '11111111-1111-4111-8111-111111111111', number: 'WO-000042', status: 'completed', priority: 'P2', description: 'Leaking tap', propertyId: 'p1', slaState: 'met', completeDueAt: '2026-11-26T07:00:00.000Z', underWarranty: true, assignment: { assigneeName: 'Tara Technician', status: 'done' } };
+  const posted: Array<{ url: string; body: unknown }> = [];
+  const api = () =>
+    jsonFetch((req) => {
+      const url = req.url.replace(API, '');
+      if (url === '/me') return ok(meFixture(['fm'], ['fm.workorder.read', 'fm.workorder.manage', 'fm.workorder.verify']));
+      if (url === '/notifications/unread-count') return ok({ unread: 3 });
+      if (url.startsWith('/fm/work-orders?')) return ok({ data: [wo], nextCursor: null });
+      if (url === `/fm/work-orders/${wo.id}`) return ok(wo);
+      if (url === `/fm/work-orders/${wo.id}/events`) return ok({ data: [{ type: 'created', to: 'new', occurredAt: '2026-11-25T01:00:00.000Z' }] });
+      if (url === '/fm/work-orders/property-options') return ok({ data: [{ id: 'p1', name: 'Harbour View' }] });
+      if (req.method === 'POST') {
+        void req.clone().json().then((body) => posted.push({ url, body }));
+        return url.endsWith('/transitions') ? ok({ ...wo, status: 'verified' }) : new Response(JSON.stringify({ ...wo, id: '22222222-2222-4222-8222-222222222222', status: 'new' }), { status: 201, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(null, { status: 404 });
+    });
+
+  it('lists work orders from the API, shows the detail and verifies a completed one', async () => {
+    posted.length = 0;
+    renderProduct(fmProduct, '/app/fm/work-orders', session(), api());
+    const row = await screen.findByText('WO-000042');
+    expect(screen.getByText('Leaking tap')).toBeTruthy();
+    expect(await screen.findByRole('status', { name: 'Notifications: 3 unread' })).toBeTruthy();
+    fireEvent.click(row);
+    const detail = await screen.findByRole('region', { name: 'Work order WO-000042' });
+    expect(within(detail).getByText('Tara Technician')).toBeTruthy();
+    expect(within(detail).getByTestId('sla').textContent).toContain('met');
+    fireEvent.click(within(detail).getByRole('button', { name: 'Verify' }));
+    await waitFor(() => expect(posted.find((p) => p.url.endsWith('/transitions'))?.body).toMatchObject({ to: 'verified' }));
+  });
+
+  it('hides create and verify for a read-only user (the API enforces it too)', async () => {
+    const readOnly = jsonFetch((req) => {
+      const url = req.url.replace(API, '');
+      if (url === '/me') return ok(meFixture(['fm'], ['fm.workorder.read']));
+      if (url.startsWith('/fm/work-orders?')) return ok({ data: [wo], nextCursor: null });
+      if (url === `/fm/work-orders/${wo.id}`) return ok(wo);
+      if (url === `/fm/work-orders/${wo.id}/events`) return ok({ data: [] });
+      return new Response(null, { status: 404 });
+    });
+    renderProduct(fmProduct, '/app/fm/work-orders', session(), readOnly);
+    fireEvent.click(await screen.findByText('WO-000042'));
+    const detail = await screen.findByRole('region', { name: 'Work order WO-000042' });
+    expect(within(detail).queryByRole('button', { name: 'Verify' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New work order' })).toBeNull();
+  });
+
+  it('creates a work order through the form', async () => {
+    posted.length = 0;
+    renderProduct(fmProduct, '/app/fm/work-orders', session(), api());
+    fireEvent.click(await screen.findByRole('button', { name: 'New work order' }));
+    const form = await screen.findByRole('form', { name: 'New work order' });
+    await within(form).findByRole('option', { name: 'Harbour View' });
+    fireEvent.change(within(form).getByLabelText('Category'), { target: { value: 'plumbing' } });
+    fireEvent.change(within(form).getByLabelText('Description'), { target: { value: 'Burst pipe' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Create work order' }));
+    await waitFor(() => expect(posted.find((p) => p.url === '/fm/work-orders')?.body).toMatchObject({ propertyId: 'p1', priority: 'P3', category: 'plumbing', description: 'Burst pipe' }));
   });
 });

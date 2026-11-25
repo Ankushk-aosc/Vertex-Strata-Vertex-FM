@@ -3,7 +3,7 @@
  *  TEN-01  generated over every GET route with an :id — tenant A asking for tenant B's ids gets 404.
  *  TEN-02  every list route as tenant A never returns a tenant B id.
  *  RBAC-N01 an owner asking for another lot's ledger in the same scheme gets 404.
- *  Scope: scheme-scoped staff, client-scoped fm_client. RBAC-N04 (work orders) needs VX-043 — recorded as todo.
+ *  Scope: scheme-scoped staff, client-scoped fm_client. RBAC-N04 (work orders) is covered in work-orders.test.ts (VX-043).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GRANTS } from '../../src/auth/rbac/catalog.generated';
@@ -34,6 +34,15 @@ async function seed(tenant: number, into: Record<string, string>, label: string)
   into.assetType = (await ok(c('POST', '/fm/asset-types', { name: `${label} Pump`, category: 'Hydraulics', defaultUsefulLifeYears: 15 }, 'fm_manager'))).id;
   into.asset = (await ok(c('POST', '/fm/assets', { propertyId: into.property, assetTypeId: into.assetType, code: `${label}-A1`, name: 'Pump' }, 'fm_manager'))).id;
   into.supplier = (await ok(c('POST', '/suppliers', { name: `${label} Electrical`, trades: ['electrical'] }))).id;
+  into.request = (await ok(c('POST', '/fm/service-requests', { propertyId: into.property, category: 'plumbing', description: `${label} leak` }, 'fm_coordinator'))).id;
+  into.workOrder = (await ok(c('POST', '/fm/work-orders', { propertyId: into.property, priority: 'P3', category: 'plumbing', description: `${label} job`, nte: { amountCents: 10_000 } }, 'fm_coordinator'))).id;
+  into.approval = (await ok(c('POST', `/fm/work-orders/${into.workOrder}/approval-requests`, { costEstimate: { amountCents: 20_000 } }, 'fm_coordinator'))).approval.id;
+  into.budget = (await ok(c('POST', `/strata/schemes/${into.scheme}/budgets`, { fiscalYear: 2027, lines: [{ fund: 'admin', accountCode: '5100', amountCents: 400_000 }] }, 'strata_manager'))).id;
+  await ok(c('POST', `/strata/budgets/${into.budget}/propose`, {}, 'strata_manager'));
+  await ok(c('POST', `/strata/budgets/${into.budget}/approve`, {}, 'strata_manager'));
+  into.levyRun = (await ok(c('POST', `/strata/schemes/${into.scheme}/levy-runs`, { periodDueDate: '2026-07-01' }, 'strata_manager'))).id;
+  into.bankAccount = (await h.call('GET', `/strata/schemes/${into.scheme}/bank-accounts`, { role: 'strata_accountant', tenant })).json().data[0].id;
+  into.conversation = (await ok(c('POST', '/ai/conversations', { product: 'strata' }, 'strata_manager'))).id;
   into.document = (await ok(c('POST', '/documents', { title: `${label} by-laws`, kind: 'by_law', mime: 'application/pdf', sizeBytes: 10, sha256: 'a'.repeat(64), links: [{ entityType: 'scheme', entityId: into.scheme }] }))).document.id;
 }
 
@@ -45,7 +54,7 @@ beforeAll(async () => {
 afterAll(async () => h?.close());
 
 /** The resource an :id belongs to, from the path segment before it. Unknown segments fail the coverage check. */
-const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', suppliers: 'supplier', documents: 'document', ownerships: 'ownership' };
+const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'levy-runs': 'levyRun', 'bank-accounts': 'bankAccount', conversations: 'conversation' };
 /** A role holding the route's permission with full access, so a 404 proves isolation rather than a missing permission. */
 function roleFor(permission?: string): string {
   const roles = Object.entries(GRANTS as Record<string, Record<string, { access: string }>>);
@@ -57,7 +66,9 @@ const EXTRA_QUERY: Record<string, (ids: Record<string, string>) => string> = {
 
 describe('TEN-01: GET by id across tenants (generated over every route)', () => {
   it('every GET /…/:id route returns 404 for another tenant’s id, and every such route is covered', async () => {
-    const routes = listRoutes(h.app).filter((r) => r.method === 'GET' && r.path.includes('/:'));
+    // /pay/:token is public and bearer-token scoped by design (the token names its tenant and lot; SEC-18 is tested in
+    // strata-finance.test.ts), so a caller's tenant does not apply to it.
+    const routes = listRoutes(h.app).filter((r) => r.method === 'GET' && r.path.includes('/:') && !r.path.startsWith('/pay/'));
     expect(routes.length).toBeGreaterThan(10);
     const unmapped: string[] = [];
     const leaks: string[] = [];
@@ -90,7 +101,8 @@ describe('TEN-01: GET by id across tenants (generated over every route)', () => 
 
 describe('TEN-02: list endpoints never include another tenant’s rows', () => {
   it('no list route returns a tenant B id to tenant A', async () => {
-    const lists = listRoutes(h.app).filter((r) => r.method === 'GET' && !r.path.includes('/:') && r.path !== '/health');
+    // SSE streams never complete; /notifications/stream is checked for isolation in notifications.test.ts.
+    const lists = listRoutes(h.app).filter((r) => r.method === 'GET' && !r.path.includes('/:') && r.path !== '/health' && !r.path.endsWith('/stream'));
     const queries: Record<string, string> = { '/documents': `?entityType=scheme&entityId=${B.scheme}` };
     const bIds = Object.values(B);
     const problems: string[] = [];
@@ -141,5 +153,4 @@ describe('RBAC scope (RBAC.md model)', () => {
     expect(listed).not.toContain(otherAsset);
   });
 
-  it.todo('RBAC-N04: a technician requesting another technician’s WO gets 404 — work orders arrive in VX-043 (Day 3)');
 });

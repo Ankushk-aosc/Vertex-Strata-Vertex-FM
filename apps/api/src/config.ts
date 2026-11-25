@@ -31,6 +31,9 @@ const LOCAL_DEFAULTS = {
   S3_SECRET_ACCESS_KEY: 'dev-only-s3-secret',
   PAYMENTS_WEBHOOK_SECRET: 'dev-only-mock-payments-secret',
   COLLECTIONS_WEBHOOK_SECRET: 'dev-only-mock-collections-secret',
+  PAYLINK_SIGNING_KEY: 'dev-only-paylink-signing-key-not-for-production',
+  AI_FALLBACK_URL: 'http://localhost:4010/llm',
+  RESIDENT_APP_WEBHOOK_SECRET: 'dev-only-mock-resident-secret',
 } as const;
 
 const url = z.string().url();
@@ -86,6 +89,14 @@ export const configSchema = z.object({
     .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean))
     .pipe(z.array(origin)),
   SMTP_URL: url,
+  /** Sender for outgoing email (VX-009). */
+  MAIL_FROM: z.string().min(3).default('Vertex <no-reply@vertex.local>'),
+  /** Mock SMS provider endpoint (apps/mocks POST /sms); a real carrier is UNKNOWN (U-32). */
+  SMS_PROVIDER_URL: url.default('http://localhost:4010/sms'),
+  /** HMAC key for owner pay-link tokens (VX-023/024, SEC-18). */
+  PAYLINK_SIGNING_KEY: z.string().min(32, 'must be at least 32 characters'),
+  /** Payments provider API (the mock: apps/mocks /payments). No real provider is chosen (D-08). */
+  PAYMENTS_PROVIDER_URL: url.default('http://localhost:4010/payments'),
   CLAMAV_HOST: z.string().min(1),
   /** HMAC key for pagination cursors (docs/07-api/PAGINATION.md). */
   CURSOR_SECRET: z.string().min(32, 'must be at least 32 characters'),
@@ -95,6 +106,14 @@ export const configSchema = z.object({
   PAYMENTS_WEBHOOK_SECRET: z.string().min(16),
   COLLECTIONS_WEBHOOK_SECRET: z.string().min(16),
   ANTHROPIC_API_KEY: z.string().optional(),
+  /** Real provider endpoint (Messages API); used only with ANTHROPIC_API_KEY. Provider approval is decision D-15. */
+  AI_PROVIDER_URL: url.default('https://api.anthropic.com'),
+  /** Fallback provider (the scripted mock LLM locally). Unset = no fallback. */
+  AI_FALLBACK_URL: url.optional(),
+  /** Resident-app status webhooks (INT-T-14): the mock resident app's receiver and its HMAC secret. */
+  RESIDENT_APP_WEBHOOK_URL: url.default('http://localhost:4010/resident-app/webhooks'),
+  RESIDENT_APP_WEBHOOK_SECRET: z.string().min(16),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(20_000),
   AI_MODEL_MAIN: z.string().default('claude-sonnet-5-5'),
   AI_MODEL_FAST: z.string().default('claude-haiku-5-5'),
   FEATURE_FLAGS: z

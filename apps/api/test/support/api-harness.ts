@@ -15,11 +15,13 @@ type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 export interface Harness {
   app: NestFastifyApplication;
   db: pg.Client;
+  /** Captured API log lines (pino JSON), for asserting on or debugging server-side errors. */
+  logs: LogCapture;
   tenants: string[];
   /** Token for a user holding `role` (tenant scope) in tenants[tenantIndex]. */
   token(role: string, tenantIndex?: number): Promise<string>;
   /** A fresh user with the given role grants (scope defaults to tenant); returns its id and token. */
-  identity(grants: Array<{ role: string; scopeType?: string; scopeId?: string }>, tenantIndex?: number): Promise<{ userId: string; token: string }>;
+  identity(grants: Array<{ role: string; scopeType?: string; scopeId?: string; approvalLimitCents?: number }>, tenantIndex?: number): Promise<{ userId: string; token: string }>;
   call(method: Method, url: string, opts?: { role?: string; tenant?: number; token?: string; body?: unknown; headers?: Record<string, string> }): ReturnType<NestFastifyApplication['inject']>;
   close(): Promise<void>;
 }
@@ -31,7 +33,8 @@ export async function startHarness(options: { tenants?: number; module?: any } =
   const tenants: string[] = [];
   for (let i = 0; i < (options.tenants ?? 2); i++) tenants.push(await createActiveTenant(db, `Harness tenant ${i + 1}`));
   process.env.OIDC_JWKS_URL = issuer.jwksUrl;
-  const app = await createApp({ module: options.module ?? AppModule, logDestination: new LogCapture() });
+  const logs = new LogCapture();
+  const app = await createApp({ module: options.module ?? AppModule, logDestination: logs });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 
@@ -45,16 +48,17 @@ export async function startHarness(options: { tenants?: number; module?: any } =
     return cache.get(key)!;
   };
 
-  const identity = async (grants: Array<{ role: string; scopeType?: string; scopeId?: string }>, tenantIndex = 0) => {
+  const identity = async (grants: Array<{ role: string; scopeType?: string; scopeId?: string; approvalLimitCents?: number }>, tenantIndex = 0) => {
     const tenantId = tenants[tenantIndex]!;
     const id = await createIdentity(db, tenantId, []);
     for (const g of grants) {
-      await asTenant(db, tenantId, "INSERT INTO platform.role_assignments (id, tenant_id, membership_id, role, scope_type, scope_id) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5)", [
+      await asTenant(db, tenantId, "INSERT INTO platform.role_assignments (id, tenant_id, membership_id, role, scope_type, scope_id, approval_limit_cents) VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)", [
         tenantId,
         id.membershipId,
         g.role,
         g.scopeType ?? 'tenant',
         g.scopeId ?? null,
+        g.approvalLimitCents ?? null,
       ]);
     }
     return { userId: id.userId, token: await issuer.sign({ sub: id.subject, tid: tenantId }, { exp: '30m' }) };
@@ -63,6 +67,7 @@ export async function startHarness(options: { tenants?: number; module?: any } =
   return {
     app,
     db,
+    logs,
     tenants,
     token,
     identity,

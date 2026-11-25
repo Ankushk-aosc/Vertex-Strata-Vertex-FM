@@ -22,11 +22,13 @@ export interface AppShellProps {
   sections: MenuSection[];
   /** The other product's app, shown only when the active tenant licenses it. */
   otherProduct?: ProductLink;
+  /** Unread in-app notifications (VX-009); undefined while loading. */
+  unreadCount?: number;
   onSwitchTenant: (tenantId: string) => Promise<void>;
   onLogout: () => void;
 }
 
-export function AppShell({ product, me, sections, otherProduct, onSwitchTenant, onLogout }: AppShellProps) {
+export function AppShell({ product, me, sections, otherProduct, unreadCount, onSwitchTenant, onLogout }: AppShellProps) {
   const visible = visibleMenu(me, sections);
   const [switching, setSwitching] = useState(false);
   const otherTenants = (me.tenants ?? []).filter((t) => t.id !== me.tenant?.id);
@@ -85,10 +87,9 @@ export function AppShell({ product, me, sections, otherProduct, onSwitchTenant, 
               Open {otherProduct.name}
             </a>
           )}
-          {/* Notifications arrive with VX-009; placeholder only. */}
-          <button type="button" className="rounded px-2 py-1 text-sm" aria-label="Notifications (coming soon)" disabled>
-            🔔
-          </button>
+          <span className="rounded px-2 py-1 text-sm" role="status" aria-label={`Notifications: ${unreadCount ?? 0} unread`} data-testid="unread-count">
+            🔔{unreadCount ? <span className="ml-1 rounded-full bg-red-600 px-1.5 text-xs text-white">{unreadCount}</span> : null}
+          </span>
           <span className="text-sm" data-testid="user-name">
             {me.user?.name}
           </span>

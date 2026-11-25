@@ -28,6 +28,13 @@ paths:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Me'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
 
+  /notifications/unread-count:
+    get:
+      tags: [Platform]
+      summary: Unread in-app notifications of the caller (VX-009)
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {unread: {type: integer}}}}}}
+
   /me/tenant-switch:
     post:
       tags: [Platform]
@@ -395,6 +402,15 @@ paths:
         - {name: trade, in: query, schema: {type: string}}
       responses:
         '200': {description: Weekly buckets with occurrences and workload minutes}
+  /fm/properties:
+    get:
+      tags: [FM]
+      x-permission: fm.property.manage
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': {description: OK (VX-041), content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, code: {type: [string, 'null']}, clientId: {type: [string, 'null']}, flags: {type: array, items: {type: string}}}}}, nextCursor: {type: [string, 'null']}}}}}}
   /fm/service-requests:
     post:
       tags: [FM]
@@ -424,6 +440,34 @@ paths:
         - $ref: '#/components/parameters/Limit'
       responses:
         '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/WorkOrder'}}, nextCursor: {type: [string, 'null']}}}}}}
+    post:
+      tags: [FM]
+      x-permission: fm.workorder.manage
+      requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/WorkOrderCreate'}}}}
+      responses:
+        '201': {description: Created with SLA due times (VX-043), content: {application/json: {schema: {$ref: '#/components/schemas/WorkOrder'}}}}
+  /fm/work-orders/property-options:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.manage
+      summary: Properties the caller may raise work orders on (create form picker)
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, code: {type: [string, 'null']}}}}}}}}}
+  /fm/work-orders/{id}:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.read
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/WorkOrder'}}}}
+        '404': {description: Not found or out of reach (BR-FM-11)}
+  /fm/work-orders/{id}/events:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.read
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Status and execution timeline, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/WorkOrderEvent'}}}}}}}
   /fm/work-orders/{id}/assign:
     post:
       tags: [FM]
@@ -653,3 +697,35 @@ components:
         nte: {$ref: '#/components/schemas/Money'}
         assignment: {type: [object, 'null'], properties: {assigneeType: {type: string}, assigneeName: {type: string}, scheduledStart: {type: string, format: date-time}}}
         version: {type: integer}
+        category: {type: string}
+        trade: {type: [string, 'null']}
+        locationId: {type: [string, 'null']}
+        serviceRequestId: {type: [string, 'null']}
+        holdReason: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+        cost: {$ref: '#/components/schemas/Money'}
+        checklist: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, label: {type: string}, required: {type: boolean}, done: {type: boolean}}}}
+        sla: {type: object, description: 'VX-043 detail: respondedAt, completedAt, pausedMinutes', properties: {responseDueAt: {type: [string, 'null'], format: date-time}, completeDueAt: {type: [string, 'null'], format: date-time}, respondedAt: {type: [string, 'null'], format: date-time}, completedAt: {type: [string, 'null'], format: date-time}, state: {type: string}, pausedMinutes: {type: integer}}}
+    WorkOrderCreate:
+      type: object
+      required: [propertyId, priority, category, description]
+      properties:
+        propertyId: {type: string, format: uuid}
+        locationId: {type: string, format: uuid}
+        assetId: {type: string, format: uuid}
+        priority: {$ref: '#/components/schemas/Priority'}
+        category: {type: string}
+        trade: {type: string}
+        description: {type: string, maxLength: 4000}
+        type: {type: string, enum: [reactive, planned, inspection, project]}
+        nte: {$ref: '#/components/schemas/Money'}
+        checklist: {type: array, items: {type: object, required: [label], properties: {label: {type: string}, required: {type: boolean}}}}
+    WorkOrderEvent:
+      type: object
+      properties:
+        type: {type: string}
+        from: {type: [string, 'null']}
+        to: {type: [string, 'null']}
+        actorId: {type: [string, 'null']}
+        note: {type: [string, 'null']}
+        occurredAt: {type: string, format: date-time}

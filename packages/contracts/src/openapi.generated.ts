@@ -38,6 +38,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unread in-app notifications of the caller (VX-009) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            unread?: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tenant-switch": {
         parameters: {
             query?: never;
@@ -1542,6 +1580,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fm/properties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: components["parameters"]["Cursor"];
+                    limit?: components["parameters"]["Limit"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK (VX-041) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: {
+                                /** Format: uuid */
+                                id?: string;
+                                name?: string;
+                                code?: string | null;
+                                clientId?: string | null;
+                                flags?: string[];
+                            }[];
+                            nextCursor?: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fm/service-requests": {
         parameters: {
             query?: never;
@@ -1663,6 +1749,155 @@ export interface paths {
                         "application/json": {
                             data?: components["schemas"]["WorkOrder"][];
                             nextCursor?: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["WorkOrderCreate"];
+                };
+            };
+            responses: {
+                /** @description Created with SLA due times (VX-043) */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkOrder"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/work-orders/property-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Properties the caller may raise work orders on (create form picker) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: {
+                                /** Format: uuid */
+                                id?: string;
+                                name?: string;
+                                code?: string | null;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/work-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkOrder"];
+                    };
+                };
+                /** @description Not found or out of reach (BR-FM-11) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/work-orders/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Status and execution timeline */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["WorkOrderEvent"][];
                         };
                     };
                 };
@@ -2474,6 +2709,62 @@ export interface components {
                 scheduledStart?: string;
             } | null;
             version?: number;
+            category?: string;
+            trade?: string | null;
+            locationId?: string | null;
+            serviceRequestId?: string | null;
+            holdReason?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+            cost?: components["schemas"]["Money"];
+            checklist?: {
+                /** Format: uuid */
+                id?: string;
+                label?: string;
+                required?: boolean;
+                done?: boolean;
+            }[];
+            /** @description VX-043 detail: respondedAt, completedAt, pausedMinutes */
+            sla?: {
+                /** Format: date-time */
+                responseDueAt?: string | null;
+                /** Format: date-time */
+                completeDueAt?: string | null;
+                /** Format: date-time */
+                respondedAt?: string | null;
+                /** Format: date-time */
+                completedAt?: string | null;
+                state?: string;
+                pausedMinutes?: number;
+            };
+        };
+        WorkOrderCreate: {
+            /** Format: uuid */
+            propertyId: string;
+            /** Format: uuid */
+            locationId?: string;
+            /** Format: uuid */
+            assetId?: string;
+            priority: components["schemas"]["Priority"];
+            category: string;
+            trade?: string;
+            description: string;
+            /** @enum {string} */
+            type?: "reactive" | "planned" | "inspection" | "project";
+            nte?: components["schemas"]["Money"];
+            checklist?: {
+                label: string;
+                required?: boolean;
+            }[];
+        };
+        WorkOrderEvent: {
+            type?: string;
+            from?: string | null;
+            to?: string | null;
+            actorId?: string | null;
+            note?: string | null;
+            /** Format: date-time */
+            occurredAt?: string;
         };
     };
     responses: {

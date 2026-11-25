@@ -6,7 +6,7 @@
  * Protected areas redirect to /login?returnTo=<deep link>; after sign-in the user returns to that link.
  */
 import type { Me } from '@vertex/contracts';
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type AnyRoute,
   type RouterHistory,
@@ -116,6 +116,12 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
       const { auth, api } = appRoute.useRouteContext();
       const qc = useQueryClient();
       const router = useRouter();
+      // In-app notifications bell (VX-009): the unread count refreshes every 2 s (NOT-10).
+      const unread = useQuery({
+        queryKey: ['notifications', 'unread'],
+        queryFn: async () => (await api.GET('/notifications/unread-count')).data?.unread ?? 0,
+        refetchInterval: 2_000,
+      });
       const me = useQuery({
         queryKey: ['me'],
         queryFn: async () => {
@@ -134,11 +140,16 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
           me={me.data}
           sections={sections}
           otherProduct={other}
+          unreadCount={unread.data}
           onLogout={() => void auth.logout()}
           onSwitchTenant={async (tenantId) => {
             const { error } = await api.POST('/me/tenant-switch', { body: { tenantId } });
             if (error) return;
             await auth.refresh(router.state.location.href);
+            // Leave the page: its local state (tables, open details) belongs to the previous tenant. Then drop every
+            // cached query so nothing from that tenant is shown again.
+            await router.navigate({ to: '/app' });
+            qc.clear();
             await qc.invalidateQueries();
           }}
         />
@@ -181,4 +192,14 @@ export function placeholderArea(parents: ProductRouteParents, path: string, titl
   });
 }
 
-export { QueryClient, QueryClientProvider };
+/** A product page inside the /app staff shell (e.g. /app/fm/work-orders). */
+export function appPage(parents: ProductRouteParents, path: string, component: () => JSX.Element | null) {
+  return createRoute({ getParentRoute: () => parents.app, path, component });
+}
+
+/** The typed API client of the running app (router context). */
+export function useApi(): Api {
+  return (useRouter().options.context as RouterContext).api;
+}
+
+export { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient };
