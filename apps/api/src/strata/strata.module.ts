@@ -1,4 +1,9 @@
 import { Module } from '@nestjs/common';
+import { ApprovalsModule } from '../common/approvals/approvals.controller';
+import { ArrearsController } from './arrears/arrears.controller';
+import { ArrearsEscalationJob, ArrearsService } from './arrears/arrears.service';
+import { InvoicesController } from './invoices/invoices.controller';
+import { InvoicesService } from './invoices/invoices.service';
 import { LedgerController } from './ledger/ledger.controller';
 import { LedgerService } from './ledger/ledger.service';
 import { RegisterController } from './register/register.controller';
@@ -6,8 +11,9 @@ import { RegisterService } from './register/register.service';
 
 /** Strata domain (docs/15-build/REPOSITORY_STRUCTURE.md). Never imports fm/* internals. */
 @Module({
-  controllers: [RegisterController, LedgerController],
-  providers: [RegisterService, LedgerService],
-  exports: [RegisterService, LedgerService],
+  imports: [ApprovalsModule],
+  controllers: [RegisterController, LedgerController, ArrearsController, InvoicesController],
+  providers: [RegisterService, LedgerService, ArrearsService, ArrearsEscalationJob, InvoicesService],
+  exports: [RegisterService, LedgerService, ArrearsService, ArrearsEscalationJob, InvoicesService],
 })
 export class StrataModule {}

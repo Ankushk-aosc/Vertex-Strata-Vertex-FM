@@ -1,0 +1,193 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { TenantTransaction } from '../../core/database';
+import { AppError, Errors } from '../../core/errors';
+import { type Tx } from '../../core/request-context';
+import { ChangeRecorder } from '../../events/outbox.service';
+import { type Condition, type LifecycleAsset, PLAN_HORIZON_YEARS, planLines } from '../domain/lifecycle';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+
+export interface CreateAssetPlanInput {
+  name: string;
+  startYear: number;
+  propertyId?: string;
+  escalationPct?: number;
+}
+
+const clampCondition = (v: unknown): Condition => {
+  const n = Number(v);
+  if (n <= 1) return 1;
+  if (n >= 5) return 5;
+  return Math.round(n) as Condition;
+};
+
+const clampCriticality = (v: unknown): 1 | 2 | 3 | 4 | 5 => {
+  const n = Number(v);
+  if (n <= 1) return 1;
+  if (n >= 5) return 5;
+  return Math.round(n) as 1 | 2 | 3 | 4 | 5;
+};
+
+export const assetPlanDto = (r: Row) => ({
+  id: r.id,
+  name: r.name,
+  scope: r.scope,
+  startYear: Number(r.start_year),
+  horizonYears: Number(r.horizon_years),
+  escalationPct: Number(r.escalation_pct),
+  status: r.status,
+});
+
+@Injectable()
+export class LifecycleService {
+  constructor(
+    private readonly tenantTx: TenantTransaction,
+    private readonly changes: ChangeRecorder,
+  ) {}
+
+  private get tx(): Tx {
+    return this.tenantTx.current();
+  }
+
+  private get tenantId(): string {
+    return this.tenantTx.currentTenantId();
+  }
+
+  async listPlans() {
+    const rows = await this.tx.selectFrom('fm.asset_plans').selectAll().orderBy('start_year', 'desc').execute();
+    return { items: rows.map(assetPlanDto) };
+  }
+
+  async createPlan(input: CreateAssetPlanInput) {
+    const escalationPct = input.escalationPct ?? 3.0;
+    const escalationBps = Math.round(escalationPct * 100);
+    let q = this.tx
+      .selectFrom('fm.assets as a')
+      .leftJoin('fm.asset_types as t', 't.id', 'a.asset_type_id')
+      .select([
+        'a.id',
+        'a.install_date',
+        'a.useful_life_years',
+        'a.condition',
+        'a.criticality',
+        'a.replacement_cost_cents',
+        't.default_useful_life_years',
+        't.default_replacement_cost_cents',
+      ])
+      .where('a.deleted_at', 'is', null);
+    if (input.propertyId) q = q.where('a.property_id', '=', input.propertyId);
+
+    const assetRows = await q.execute();
+    const assets: LifecycleAsset[] = assetRows.map((r) => {
+      const installDate = r.install_date ? new Date(r.install_date) : new Date(Date.UTC(input.startYear - 5, 0, 1));
+      return {
+        assetId: r.id,
+        installYear: installDate.getUTCFullYear(),
+        usefulLifeYears: Number(r.useful_life_years ?? r.default_useful_life_years ?? 15),
+        condition: clampCondition(r.condition ?? 3),
+        criticality: clampCriticality(r.criticality ?? 3),
+        replacementCostCents: Number(r.replacement_cost_cents ?? r.default_replacement_cost_cents ?? 100_000),
+      };
+    });
+
+    const lines = planLines(assets, input.startYear, escalationBps);
+    const id = randomUUID();
+    const scope = input.propertyId ? { propertyId: input.propertyId } : { tenant: true };
+    const plan = await this.tx
+      .insertInto('fm.asset_plans')
+      .values({
+        id,
+        tenant_id: this.tenantId,
+        name: input.name,
+        scope: JSON.stringify(scope),
+        start_year: input.startYear,
+        horizon_years: PLAN_HORIZON_YEARS,
+        escalation_pct: escalationPct,
+        status: 'draft',
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    if (lines.length) {
+      await this.tx
+        .insertInto('fm.asset_plan_lines')
+        .values(
+          lines.map((l) => ({
+            id: randomUUID(),
+            tenant_id: this.tenantId,
+            plan_id: id,
+            asset_id: l.assetId,
+            year: l.year,
+            action: l.action,
+            cost_cents: l.costCents,
+            priority: l.priority,
+          })),
+        )
+        .execute();
+    }
+
+    await this.changes.record(
+      this.tx,
+      { action: 'fm.asset_plan.create', entityType: 'asset_plan', entityId: id, after: { ...assetPlanDto(plan), lineCount: lines.length } },
+      { type: 'fm.asset_plan.created', subject: { type: 'asset_plan', id }, data: { planId: id, lineCount: lines.length } },
+    );
+
+    return this.getPlan(id);
+  }
+
+  async getPlan(id: string) {
+    const plan = await this.tx.selectFrom('fm.asset_plans').selectAll().where('id', '=', id).executeTakeFirst();
+    if (!plan) throw Errors.notFound('Asset plan not found');
+
+    const lines = await this.tx
+      .selectFrom('fm.asset_plan_lines as l')
+      .leftJoin('fm.assets as a', 'a.id', 'l.asset_id')
+      .select(['l.id', 'l.asset_id', 'l.year', 'l.action', 'l.cost_cents', 'l.priority', 'a.name as asset_name', 'a.code as asset_code'])
+      .where('l.plan_id', '=', id)
+      .orderBy('l.year')
+      .orderBy('l.priority', 'desc')
+      .execute();
+
+    const yearlyTotals = new Map<number, number>();
+    for (let y = Number(plan.start_year); y < Number(plan.start_year) + Number(plan.horizon_years); y++) yearlyTotals.set(y, 0);
+    for (const l of lines) yearlyTotals.set(Number(l.year), (yearlyTotals.get(Number(l.year)) ?? 0) + Number(l.cost_cents));
+
+    return {
+      ...assetPlanDto(plan),
+      yearlyCapex: [...yearlyTotals.entries()].map(([year, totalCents]) => ({ year, totalCents })),
+      lines: lines.map((l) => ({
+        id: l.id,
+        assetId: l.asset_id,
+        assetName: l.asset_name ?? null,
+        assetCode: l.asset_code ?? null,
+        year: Number(l.year),
+        action: l.action,
+        costCents: Number(l.cost_cents),
+        priority: Number(l.priority),
+      })),
+    };
+  }
+
+  async publishPlan(id: string) {
+    const plan = await this.tx.selectFrom('fm.asset_plans').selectAll().where('id', '=', id).executeTakeFirst();
+    if (!plan) throw Errors.notFound('Asset plan not found');
+    if (plan.status !== 'draft') throw new AppError(409, 'INVALID_STATE', { detail: `plan is ${plan.status}` });
+
+    await this.tx.updateTable('fm.asset_plans').set({ status: 'published' }).where('id', '=', id).execute();
+    await this.changes.record(
+      this.tx,
+      { action: 'fm.asset_plan.publish', entityType: 'asset_plan', entityId: id, before: { status: 'draft' }, after: { status: 'published' } },
+      { type: 'fm.asset_plan.published', subject: { type: 'asset_plan', id }, data: { planId: id } },
+    );
+    return this.getPlan(id);
+  }
+
+  async exportCsv(id: string): Promise<string> {
+    const plan = await this.getPlan(id);
+    const header = 'year,asset_id,asset_code,asset_name,action,cost_cents,priority';
+    const rows = plan.lines.map((l) => [l.year, l.assetId, l.assetCode ?? '', `"${(l.assetName ?? '').replace(/"/g, '""')}"`, l.action, l.costCents, l.priority].join(','));
+    return [header, ...rows].join('\n');
+  }
+}

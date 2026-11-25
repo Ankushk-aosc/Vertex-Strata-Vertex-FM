@@ -15,7 +15,10 @@ import { DocumentScanConsumer } from './platform/documents/document-scan.consume
 import { DocumentsModule } from './platform/documents/documents.controller';
 import { APPROVAL_EXPIRY_JOB, ApprovalExpiryJob, ApprovalsModule } from './common/approvals/approvals.controller';
 import { FmModule } from './fm/fm.module';
+import { PPM_GENERATOR_JOB, PpmGeneratorJob } from './fm/ppm/ppm.service';
+import { ARREARS_JOB, ArrearsEscalationJob } from './strata/arrears/arrears.service';
 import { FinanceModule, LEVY_RUN_JOB, LevyRunJob } from './strata/finance/finance.controller';
+import { StrataModule } from './strata/strata.module';
 import { NotificationsConsumer } from './platform/notifications/notifications.consumer';
 import { NotificationsModule } from './platform/notifications/notifications.controller';
 import { ResidentAppWebhookConsumer } from './fm/work/resident-webhook.consumer';
@@ -32,12 +35,14 @@ export const SCHEDULED_JOBS: JobSpec[] = [
   { name: SLA_MONITOR_JOB, schedule: { everyMinutes: 5 } },
   { name: APPROVAL_EXPIRY_JOB, schedule: { everyMinutes: 60 } },
   { name: LEVY_RUN_JOB, schedule: { dailyAt: '02:00', timeZone: 'Australia/Brisbane' } },
+  { name: ARREARS_JOB, schedule: { dailyAt: '02:30', timeZone: 'Australia/Brisbane' } },
+  { name: PPM_GENERATOR_JOB, schedule: { dailyAt: '03:00', timeZone: 'Australia/Brisbane' } },
 ];
 /** Handlers for scheduled jobs, by job name (filled in main() from the DI container). */
 export const JOB_HANDLERS = new Map<string, (at: Date) => Promise<unknown>>();
 export const CONSUMERS: IdempotentConsumer[] = [];
 
-@Module({ imports: [ConfigModule, CoreModule, EventsModule, RelayModule, DocumentsModule, FmModule, NotificationsModule, ApprovalsModule, FinanceModule] })
+@Module({ imports: [ConfigModule, CoreModule, EventsModule, RelayModule, DocumentsModule, FmModule, NotificationsModule, ApprovalsModule, StrataModule, FinanceModule] })
 class WorkerModule {}
 
 async function main(): Promise<void> {
@@ -53,6 +58,10 @@ async function main(): Promise<void> {
   JOB_HANDLERS.set(expiry.name, (at) => expiry.run(at));
   const levies = app.get(LevyRunJob);
   JOB_HANDLERS.set(levies.name, () => levies.run());
+  const arrears = app.get(ArrearsEscalationJob);
+  JOB_HANDLERS.set(arrears.name, () => arrears.run());
+  const ppm = app.get(PpmGeneratorJob);
+  JOB_HANDLERS.set(ppm.name, () => ppm.run());
   const clock = app.get<Clock>(CLOCK);
   const connection = redisConnection(config.REDIS_URL);
   const jobs = new Queue(JOBS_QUEUE_NAME, { connection });

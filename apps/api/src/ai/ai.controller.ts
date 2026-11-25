@@ -12,6 +12,8 @@ import { AiGateway } from './ai.gateway';
 
 const createSchema = z.object({ product: z.enum(['strata', 'fm']).optional(), context: z.record(z.unknown()).optional() }).strict();
 const messageSchema = z.object({ content: z.string().trim().min(1).max(4000) }).strict();
+const toolSchema = z.object({ tool: z.enum(['strata_scheme_summary', 'fm_work_order_summary']), args: z.record(z.unknown()).optional() }).strict();
+const proposalSchema = z.object({ action: z.enum(['create_task', 'create_service_request']), args: z.record(z.unknown()) }).strict();
 
 @Controller('ai')
 export class AiController {
@@ -44,6 +46,42 @@ export class AiController {
       if (err.code === 'AI_UNAVAILABLE') await this.tenantTx.run(() => this.ai.saveUserTurn(id, body.content, err.extensions?.attempts));
       throw e;
     }
+  }
+
+  @Post('conversations/:id/tools')
+  @Permission('ai.assistant.use')
+  runTool(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(toolSchema)) body: z.infer<typeof toolSchema>) {
+    return this.tenantTx.run(() => this.ai.runReadTool(id, body.tool, body.args ?? {}));
+  }
+
+  @Post('conversations/:id/proposals')
+  @Permission('ai.assistant.use')
+  propose(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(proposalSchema)) body: z.infer<typeof proposalSchema>) {
+    return this.tenantTx.run(() => this.ai.proposeAction(id, body.action, body.args));
+  }
+
+  @Get('proposals')
+  @Permission('ai.assistant.use')
+  listProposals() {
+    return this.tenantTx.run(() => this.ai.listProposals());
+  }
+
+  @Post('proposals/:id/confirm')
+  @Permission('ai.assistant.use')
+  confirm(@Param('id', ParseUUIDPipe) id: string) {
+    return this.tenantTx.run(() => this.ai.confirmProposal(id));
+  }
+
+  @Post('proposals/:id/discard')
+  @Permission('ai.assistant.use')
+  discard(@Param('id', ParseUUIDPipe) id: string) {
+    return this.tenantTx.run(() => this.ai.discardProposal(id));
+  }
+
+  @Get('usage')
+  @Permission('ai.settings.manage')
+  usage() {
+    return this.tenantTx.run(() => this.ai.usageSummary());
   }
 }
 

@@ -1,0 +1,266 @@
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { localDate, parseRRule, plannedOccurrences } from '@vertex/domain-kit';
+import { sql } from 'kysely';
+import { CLOCK, type Clock } from '../../core/clock';
+import { DB, TenantTransaction } from '../../core/database';
+import { AppError, Errors } from '../../core/errors';
+import { type Db, type Tx } from '../../core/request-context';
+import { ChangeRecorder } from '../../events/outbox.service';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+
+export const PPM_GENERATOR_JOB = 'fm-ppm-generator';
+
+export interface CreatePlanInput {
+  name: string;
+  targetType: 'asset' | 'asset_type_at_property' | 'location';
+  targetId: string;
+  propertyId: string;
+  rrule: string;
+  leadDays?: number;
+  durationMinutes?: number;
+  checklist?: string[];
+  priority?: 'P1' | 'P2' | 'P3' | 'P4';
+  trade?: string;
+  isStatutory?: boolean;
+  skipIfOpen?: boolean;
+}
+
+export const planDto = (r: Row) => ({
+  id: r.id,
+  name: r.name,
+  targetType: r.target_type,
+  targetId: r.target_id,
+  propertyId: r.property_id,
+  rrule: r.rrule,
+  leadDays: Number(r.lead_days),
+  durationMinutes: Number(r.duration_minutes),
+  checklist: r.checklist ?? [],
+  priority: r.priority,
+  trade: r.trade ?? null,
+  isStatutory: Boolean(r.is_statutory),
+  skipIfOpen: Boolean(r.skip_if_open),
+  active: Boolean(r.active),
+});
+
+@Injectable()
+export class PpmService {
+  constructor(
+    private readonly tenantTx: TenantTransaction,
+    private readonly changes: ChangeRecorder,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  private get tx(): Tx {
+    return this.tenantTx.current();
+  }
+
+  private get tenantId(): string {
+    return this.tenantTx.currentTenantId();
+  }
+
+  async listPlans(propertyId?: string) {
+    let q = this.tx.selectFrom('fm.maintenance_plans').selectAll();
+    if (propertyId) q = q.where('property_id', '=', propertyId);
+    const rows = await q.orderBy('name').execute();
+    return { items: rows.map(planDto) };
+  }
+
+  async createPlan(input: CreatePlanInput) {
+    const today = localDate(this.clock.now(), 'UTC');
+    try {
+      parseRRule(input.rrule, today);
+    } catch (e) {
+      throw new AppError(422, 'VALIDATION_ERROR', { detail: e instanceof Error ? e.message : 'invalid RRULE' });
+    }
+    const prop = await this.tx.selectFrom('fm.properties').select('id').where('id', '=', input.propertyId).where('deleted_at', 'is', null).executeTakeFirst();
+    if (!prop) throw Errors.notFound('Property not found');
+
+    const id = randomUUID();
+    const row = await this.tx
+      .insertInto('fm.maintenance_plans')
+      .values({
+        id,
+        tenant_id: this.tenantId,
+        name: input.name,
+        target_type: input.targetType,
+        target_id: input.targetId,
+        property_id: input.propertyId,
+        rrule: input.rrule,
+        lead_days: input.leadDays ?? 7,
+        duration_minutes: input.durationMinutes ?? 60,
+        checklist: JSON.stringify(input.checklist ?? []),
+        priority: input.priority ?? 'P3',
+        trade: input.trade ?? null,
+        is_statutory: input.isStatutory ?? false,
+        skip_if_open: input.skipIfOpen ?? true,
+        active: true,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    await this.changes.record(
+      this.tx,
+      { action: 'fm.maintenance_plan.create', entityType: 'maintenance_plan', entityId: id, after: planDto(row) },
+      { type: 'fm.maintenance_plan.created', subject: { type: 'maintenance_plan', id }, data: { planId: id } },
+    );
+    return planDto(row);
+  }
+
+  /**
+   * Generates 52-week schedule occurrences for a maintenance plan and creates planned work orders
+   * for any occurrence whose `generateOn <= today` (BR-FM-04 / BR-FM-05).
+   */
+  async generateForPlan(planId: string) {
+    const plan = await this.tx.selectFrom('fm.maintenance_plans').selectAll().where('id', '=', planId).executeTakeFirst();
+    if (!plan) throw Errors.notFound('Maintenance plan not found');
+
+    const tenant = await this.tx.selectFrom('platform.tenants').select('timezone').where('id', '=', this.tenantId).executeTakeFirst();
+    const tz = tenant?.timezone ?? 'Australia/Brisbane';
+    const today = localDate(this.clock.now(), tz);
+
+    const occs = plannedOccurrences(plan.rrule, today, today, Number(plan.lead_days));
+    let schedulesCreated = 0;
+    let workOrdersCreated = 0;
+    let skipped = 0;
+
+    for (const occ of occs) {
+      const existing = await this.tx
+        .selectFrom('fm.maintenance_schedules')
+        .selectAll()
+        .where('plan_id', '=', plan.id)
+        .where('due_date', '=', occ.dueDate)
+        .executeTakeFirst();
+
+      let schedId = existing?.id as string | undefined;
+      const schedStatus = (existing?.status as string | undefined) ?? 'planned';
+      if (!existing) {
+        schedId = randomUUID();
+        await this.tx
+          .insertInto('fm.maintenance_schedules')
+          .values({ id: schedId, tenant_id: this.tenantId, plan_id: plan.id, due_date: occ.dueDate, status: 'planned' })
+          .execute();
+        schedulesCreated++;
+      }
+
+      if (schedStatus === 'planned' && occ.generateOn <= today && plan.active) {
+        if (plan.skip_if_open) {
+          const openWo = await this.tx
+            .selectFrom('fm.work_orders')
+            .select('id')
+            .where('property_id', '=', plan.property_id)
+            .where('type', '=', 'planned')
+            .where('status', 'not in', ['completed', 'verified', 'closed', 'cancelled'])
+            .where('description', 'like', `%${plan.name}%`)
+            .executeTakeFirst();
+          if (openWo) {
+            await this.tx.updateTable('fm.maintenance_schedules').set({ status: 'skipped' }).where('id', '=', schedId!).execute();
+            skipped++;
+            continue;
+          }
+        }
+
+        const woId = randomUUID();
+        const woNumber = `PPM-${today.replace(/-/g, '')}-${woId.slice(0, 6).toUpperCase()}`;
+        await this.tx
+          .insertInto('fm.work_orders')
+          .values({
+            id: woId,
+            tenant_id: this.tenantId,
+            number: woNumber,
+            type: 'planned',
+            property_id: plan.property_id,
+            asset_id: plan.target_type === 'asset' ? plan.target_id : null,
+            location_id: plan.target_type === 'location' ? plan.target_id : null,
+            priority: plan.priority,
+            category: plan.is_statutory ? 'statutory' : 'preventive',
+            trade: plan.trade,
+            description: `[PPM] ${plan.name} (due ${occ.dueDate})`,
+            maintenance_schedule_id: schedId,
+            status: 'new',
+            checklist: JSON.stringify(plan.checklist ?? []),
+          })
+          .execute();
+        await this.tx.updateTable('fm.maintenance_schedules').set({ status: 'generated', work_order_id: woId }).where('id', '=', schedId!).execute();
+        workOrdersCreated++;
+      }
+    }
+
+    await this.changes.record(
+      this.tx,
+      { action: 'fm.maintenance_plan.generate', entityType: 'maintenance_plan', entityId: planId, after: { schedulesCreated, workOrdersCreated, skipped } },
+      { type: 'fm.maintenance_plan.generated', subject: { type: 'maintenance_plan', id: planId }, data: { planId, schedulesCreated, workOrdersCreated, skipped } },
+    );
+    return { planId, schedulesCreated, workOrdersCreated, skipped };
+  }
+
+  /** Returns the 52-week planner occurrences across active plans, optionally filtered by propertyId. */
+  async planner52Week(propertyId?: string) {
+    const today = localDate(this.clock.now(), 'UTC');
+    const endRes = await sql<{ d: string }>`SELECT (${today}::date + interval '364 days')::date::text AS d`.execute(this.tx);
+    const endDate = endRes.rows[0]?.d ?? today;
+
+    let q = this.tx
+      .selectFrom('fm.maintenance_schedules as s')
+      .innerJoin('fm.maintenance_plans as p', 'p.id', 's.plan_id')
+      .select(['s.id', 's.plan_id', 's.due_date', 's.status', 's.work_order_id', 'p.name as plan_name', 'p.property_id', 'p.priority', 'p.trade', 'p.is_statutory'])
+      .where('s.due_date', '>=', today)
+      .where('s.due_date', '<=', endDate);
+    if (propertyId) q = q.where('p.property_id', '=', propertyId);
+
+    const rows = await q.orderBy('s.due_date').execute();
+    return {
+      from: today,
+      to: endDate,
+      items: rows.map((r) => ({
+        scheduleId: r.id,
+        planId: r.plan_id,
+        planName: r.plan_name,
+        propertyId: r.property_id,
+        dueDate: r.due_date instanceof Date ? r.due_date.toISOString().slice(0, 10) : String(r.due_date),
+        status: r.status,
+        workOrderId: r.work_order_id ?? null,
+        priority: r.priority,
+        trade: r.trade ?? null,
+        isStatutory: Boolean(r.is_statutory),
+      })),
+    };
+  }
+}
+
+@Injectable()
+export class PpmGeneratorJob {
+  readonly name = PPM_GENERATOR_JOB;
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly tenantTx: TenantTransaction,
+    private readonly ppm: PpmService,
+  ) {}
+
+  async run() {
+    const tenants = await this.db
+      .selectFrom('platform.tenants')
+      .select('id')
+      .where('status', '=', 'active')
+      .where(sql<boolean>`'fm' = ANY(products)`)
+      .execute();
+    let plansProcessed = 0;
+    let workOrdersCreated = 0;
+    for (const t of tenants) {
+      await this.tenantTx.run(
+        async (trx) => {
+          const plans = await trx.selectFrom('fm.maintenance_plans').select('id').where('active', '=', true).execute();
+          for (const p of plans) {
+            const res = await this.ppm.generateForPlan(p.id);
+            plansProcessed++;
+            workOrdersCreated += res.workOrdersCreated;
+          }
+        },
+        { tenantId: t.id as string },
+      );
+    }
+    return { tenants: tenants.length, plansProcessed, workOrdersCreated };
+  }
+}
