@@ -2,7 +2,9 @@
  * Inbound provider webhooks (docs/10-integrations/WEBHOOKS.md; API_CATALOG.md rows 173/175):
  * verify signature → persist the raw event in platform.integration_events (unique provider event id) → 204.
  * Payments (VX-024): a newly stored payment.succeeded event is processed in the same transaction — a receipt for the
- * lot named in the metadata, idempotent on the provider payment id — and marked processed. Other events stay `received`.
+ * lot named in the metadata, idempotent on the provider payment id — and marked processed.
+ * Collections (VX-025, FT-ST-14): a newly stored referral.status_changed event moves the matching debt referral to the
+ * reported status. Other events stay `received`.
  *
  * Signature: HMAC-SHA256 over `timestamp.body`, ±5 min, constant time, per-provider secret (AUTHENTICATION.md);
  * headers X-Signature-Timestamp / X-Signature (`v1=<hex>`). A bad signature is 401 and nothing is stored; only a
@@ -19,8 +21,10 @@ import type { AppConfig } from '../config';
 import { APP_CONFIG } from '../core/config.module';
 import { TenantTransaction } from '../core/database';
 import { AppError } from '../core/errors';
+import { ArrearsService } from '../strata/arrears/arrears.service';
 import { FinanceModule } from '../strata/finance/finance.controller';
 import { FinanceService } from '../strata/finance/finance.service';
+import { StrataModule } from '../strata/strata.module';
 
 export const SIGNATURE_TOLERANCE_SECONDS = 300;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,6 +45,7 @@ export class WebhooksController {
     private readonly tenantTx: TenantTransaction,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly finance: FinanceService,
+    private readonly arrears: ArrearsService,
   ) {}
 
   @Public()
@@ -66,14 +71,23 @@ export class WebhooksController {
             VALUES (${randomUUID()}, ${tenantId}, ${`${kind}:${provider}`}, ${event.id}, ${event.type}, ${raw.toString('utf8')}::jsonb)
             ON CONFLICT (provider, provider_event_id) DO NOTHING RETURNING id`.execute(tx);
         const id = stored.rows[0]?.id;
-        if (!id || kind !== 'payments' || event.type !== 'payment.succeeded') return;
-        const r = await this.finance.providerPayment(event as never, provider, (event as { created?: string }).created ?? new Date().toISOString());
-        await sql`UPDATE platform.integration_events SET status = ${r ? 'processed' : 'ignored'}, processed_at = now() WHERE id = ${id}`.execute(tx);
+        if (!id) return;
+        let handled: boolean;
+        if (kind === 'payments' && event.type === 'payment.succeeded') {
+          handled = Boolean(await this.finance.providerPayment(event as never, provider, (event as { created?: string }).created ?? new Date().toISOString()));
+        } else if (kind === 'collections' && event.type === 'referral.status_changed') {
+          const d = (event as { data?: { referralId?: string; to?: string } }).data ?? {};
+          if (!d.referralId || !d.to) throw new AppError(422, 'VALIDATION_FAILED', { detail: 'referralId and to are required' });
+          handled = await this.arrears.applyReferralStatus(provider, d.referralId, d.to);
+        } else {
+          return;
+        }
+        await sql`UPDATE platform.integration_events SET status = ${handled ? 'processed' : 'ignored'}, processed_at = now() WHERE id = ${id}`.execute(tx);
       },
       { tenantId },
     );
   }
 }
 
-@Module({ imports: [FinanceModule], controllers: [WebhooksController] })
+@Module({ imports: [FinanceModule, StrataModule], controllers: [WebhooksController] })
 export class WebhooksModule {}

@@ -170,9 +170,10 @@ export function buildServer(opts: MockOptions = {}): FastifyInstance & { state: 
   const STEPS = ['sent', 'acknowledged', 'in_progress', 'settled'] as const;
   const step = opts.collectionsStepSeconds ?? Number(process.env.MOCK_COLLECTIONS_STEP_SECONDS ?? 120);
   app.post('/collections/referrals', async (req, reply) => {
-    const b = (req.body ?? {}) as { reference?: string; amountCents?: number };
+    const b = (req.body ?? {}) as { reference?: string; amountCents?: number; metadata?: Record<string, unknown> };
     if (!b.reference || !Number.isSafeInteger(b.amountCents)) return reply.code(422).send({ error: 'reference and amountCents are required' });
-    const r = { id: `ref_${randomUUID().slice(0, 8)}`, reference: b.reference, amountCents: b.amountCents!, createdAt: now().getTime(), status: 'sent' as string };
+    // metadata is echoed on every status webhook (as for payments), so Vertex can find the tenant.
+    const r = { id: `ref_${randomUUID().slice(0, 8)}`, reference: b.reference, amountCents: b.amountCents!, metadata: b.metadata ?? {}, createdAt: now().getTime(), status: 'sent' as string };
     state.referrals.set(r.id, r);
     return reply.code(201).send({ id: r.id, status: r.status });
   });
@@ -185,7 +186,7 @@ export function buildServer(opts: MockOptions = {}): FastifyInstance & { state: 
         const from = r.status;
         r.status = target;
         changed++;
-        await deliver('collections', collectionsSecret, { id: `evt_${randomUUID().slice(0, 12)}`, type: 'referral.status_changed', created: now().toISOString(), data: { referralId: r.id, reference: r.reference, from, to: target } });
+        await deliver('collections', collectionsSecret, { id: `evt_${randomUUID().slice(0, 12)}`, type: 'referral.status_changed', created: now().toISOString(), data: { referralId: r.id, reference: r.reference, from, to: target, metadata: r.metadata } });
       }
     }
     return { changed };
@@ -275,7 +276,7 @@ function createState() {
     webhooks: [] as Array<{ kind: string; event: Record<string, unknown>; at: string }>,
     payIns: [] as PayIn[],
     bankPayments: new Map<string, { id: string; status: string; amountCents: number }>(),
-    referrals: new Map<string, { id: string; reference: string; amountCents: number; createdAt: number; status: string }>(),
+    referrals: new Map<string, { id: string; reference: string; amountCents: number; metadata: Record<string, unknown>; createdAt: number; status: string }>(),
     timeline: [] as Array<{ at: string; externalId: string; event: string; status: string }>,
     sms: [] as Array<{ id: string; to: string; body: string; status: string; at: string }>,
   };

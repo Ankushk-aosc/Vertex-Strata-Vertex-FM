@@ -45,6 +45,10 @@ export const DEFAULT_TEMPLATES: Record<string, { subject: string; body: string }
   'approval.decided': { subject: '{{title}} was {{decision}}', body: 'Your request "{{title}}" was {{decision}}{{commentSuffix}}.' },
   'approval.expired': { subject: 'Approval expired: {{title}}', body: '{{title}} was not decided within 7 days and needs follow-up.' },
   'strata.levy.notice': { subject: 'Levy notice – {{scheme}} lot {{lotNumber}}', body: 'Your levy of {{total}} is due on {{dueDate}}. Pay online: {{payUrl}} (reference {{crn}}).' },
+  // Arrears notices (VX-025, ARREARS_AND_DEBT_RECOVERY.md levels: reminder, final notice, referral eligible). Wording PROPOSED.
+  'arrears.l1': { subject: 'Reminder: levies overdue – {{scheme}} lot {{lotNumber}}', body: 'Lot {{lotNumber}} at {{scheme}} has {{balance}} overdue ({{days}} days). Please pay now or contact us to arrange a payment plan.' },
+  'arrears.l2': { subject: 'Final notice: levies overdue – {{scheme}} lot {{lotNumber}}', body: 'Lot {{lotNumber}} at {{scheme}} still has {{balance}} overdue ({{days}} days). Please pay or contact us within 14 days; your strata manager will call you.' },
+  'arrears.l3': { subject: 'Overdue levies may be referred for recovery – {{scheme}} lot {{lotNumber}}', body: 'Lot {{lotNumber}} at {{scheme}} has {{balance}} overdue ({{days}} days). The debt is now eligible for referral to a collections agency.' },
   'statutory.notice': { subject: '{{title}}', body: '{{body}}' },
   generic: { subject: '{{title}}', body: '{{body}}' },
 };

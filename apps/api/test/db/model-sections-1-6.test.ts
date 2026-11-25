@@ -137,7 +137,8 @@ describe('VX-011 Global Search', () => {
 });
 
 describe('VX-025 Strata Arrears Engine', () => {
-  it('evaluates overdue charges to L2 with fee, supports hold/release & payment plans, and enforces RBAC', async () => {
+  // Full acceptance criteria (levels, notices, penalty, hold, referral) are in strata-arrears.test.ts.
+  it('evaluates an overdue charge to L1 (30 days, BR-ST-08: L1 from 14), supports hold/release & payment plans, and enforces RBAC', async () => {
     const t0 = h.tenants[0]!;
     // Insert an overdue charge (30 days past due) directly for lotId
     await asTenant(
@@ -156,7 +157,7 @@ describe('VX-025 Strata Arrears Engine', () => {
     expect(listRes.statusCode).toBe(200);
     const c = listRes.json().items.find((x: { lotId: string }) => x.lotId === lotId);
     expect(c).toBeDefined();
-    expect(c.level).toBe(2);
+    expect(c.level).toBe(1);
     expect(c.status).toBe('open');
 
     // Hold -> cannot refer (409) -> release
