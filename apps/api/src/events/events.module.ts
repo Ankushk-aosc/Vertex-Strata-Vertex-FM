@@ -13,7 +13,14 @@ export const JOBS_QUEUE_NAME = 'vertex-jobs';
 /** Parses redis://[user:pass@]host:port into BullMQ connection options. */
 export function redisConnection(url: string) {
   const u = new URL(url);
-  return { host: u.hostname, port: Number(u.port || 6379), username: u.username || undefined, password: u.password ? decodeURIComponent(u.password) : undefined, maxRetriesPerRequest: null };
+  return {
+    host: u.hostname,
+    port: Number(u.port || 6379),
+    username: u.username || undefined,
+    password: u.password ? decodeURIComponent(u.password) : undefined,
+    tls: u.protocol === 'rediss:' ? { servername: u.hostname } : undefined,
+    maxRetriesPerRequest: null,
+  };
 }
 
 /** Audit + outbox for request handlers and jobs (VX-006). Available everywhere; needs no Redis. */

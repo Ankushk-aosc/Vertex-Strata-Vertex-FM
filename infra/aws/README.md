@@ -37,6 +37,29 @@ Tests plan against a mocked AWS provider. A live plan still needs read access to
 
 - ECS services start scaled to zero. The `bootstrap` image tag is reserved for the Terraform-created task definitions and does not need an image in ECR. CD must register task definitions with immutable digests before scaling services up. Terraform leaves the running task definition and desired count under CD control.
 - Prepare PostgreSQL from inside the VPC. Install `vector`, `pg_trgm`, `ltree`, `citext`, and `pgcrypto`; provision the `migrator` and `app_user` roles with independent passwords. Preserve the grants in the existing local init SQL and keep `app_user` unable to bypass RLS. Use trusted RDS TLS certificates. The RDS master credential is managed by AWS and is for bootstrap administration only.
-- Write secret values directly to Secrets Manager outside Terraform. The app secret is a JSON object with the keys in `local.app_secrets` in the ECS configuration. The separate migration secret holds the PostgreSQL URL for the migrator as a plain secret string. Use synthetic POC credentials and data. Validate the Keycloak client redirects, SMTP and ClamAV access before enabling the corresponding app flows.
-- The deployed Redis URL uses TLS. The app's readiness probe and BullMQ connection must support `rediss://` before the API or worker is scaled up. The migration command and image dependencies also need to be verified against the built image before first rollout.
-- Record the ECS outputs, runtime secret ARNs and ECR repository URLs for CD. Enable the initial migration and smoke tests before promoting to staging or demo.
+- Write secret values directly to Secrets Manager outside Terraform. The app secret is a JSON object with the keys in `local.app_secrets` in the ECS configuration. The separate migration secret holds the PostgreSQL URL for the migrator as a plain secret string. Use the RDS endpoint and `sslmode=verify-full` in both PostgreSQL URLs. The API image includes the RDS CA bundle. Use synthetic POC credentials and data. Validate the Keycloak client redirects, SMTP and ClamAV access before enabling the corresponding app flows.
+- The deployed Redis URL uses TLS. Readiness and BullMQ use TLS for `rediss://`.
+
+## Enable automatic dev deployment
+
+The `ci` workflow runs on every PR and push to `main`. The AWS job runs on a push to `main` only after `Required CI` succeeds. It publishes images tagged with the tested commit, deploys by digest, runs migrations first and verifies the API and Strata health endpoints. A failed rollout restores the previous task definitions and counts. Schema changes must remain compatible with the previous app version.
+
+After the AWS dev infrastructure, DNS and runtime secrets are ready, configure these GitHub repository variables.
+
+| Variable | Value |
+|---|---|
+| `AWS_ACCOUNT_ID` | AWS account ID |
+| `AWS_REGION` | Region of the Terraform deployment |
+| `AWS_ECR_PUBLISH_ROLE_ARN` | `github_publish_role_arn` from the shared Terraform root |
+| `AWS_STRATA_DEV_DEPLOY_ENABLED` | `true` once ready to enable deploys |
+
+Configure the GitHub environment `dev` to allow only `main` and set the following environment variables.
+
+| Variable | Value |
+|---|---|
+| `AWS_DEV_DEPLOY_ROLE_ARN` | `deploy_role_arn` from the dev root |
+| `AWS_ECS_CONFIG` | JSON from `terraform -chdir=infra/aws/environment output -json ecs` |
+| `STRATA_DEV_URL` | HTTPS Strata origin |
+| `STRATA_DEV_API_URL` | HTTPS API origin without `/api/v1` |
+
+Refresh `AWS_ECS_CONFIG` whenever Terraform changes the ECS task templates. Reserve the existing `DEPLOY_ENABLED` variable for the independent legacy workflows.

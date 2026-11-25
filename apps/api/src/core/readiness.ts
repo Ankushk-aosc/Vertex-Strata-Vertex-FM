@@ -1,4 +1,5 @@
 import { connect } from 'node:net';
+import { connect as connectTls } from 'node:tls';
 import { sql } from 'kysely';
 import type { Db } from './request-context';
 
@@ -24,7 +25,9 @@ export async function checkPostgres(db: Db): Promise<CheckResult> {
 export function checkRedis(redisUrl: string): Promise<CheckResult> {
   const url = new URL(redisUrl);
   return new Promise((resolve) => {
-    const socket = connect({ host: url.hostname, port: Number(url.port || 6379) });
+    const address = { host: url.hostname, port: Number(url.port || 6379) };
+    const tls = url.protocol === 'rediss:';
+    const socket = tls ? connectTls({ ...address, servername: url.hostname }) : connect(address);
     let done = false;
     const finish = (result: CheckResult) => {
       if (done) return;
@@ -34,7 +37,7 @@ export function checkRedis(redisUrl: string): Promise<CheckResult> {
     };
     socket.setTimeout(TIMEOUT_MS, () => finish('error'));
     socket.on('error', () => finish('error'));
-    socket.on('connect', () => {
+    socket.on(tls ? 'secureConnect' : 'connect', () => {
       const password = decodeURIComponent(url.password);
       if (password) {
         const user = decodeURIComponent(url.username) || 'default';

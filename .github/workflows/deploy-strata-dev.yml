@@ -1,0 +1,61 @@
+name: deploy-strata-dev
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish Strata and platform images
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      api_image: ${{ steps.images.outputs.api_image }}
+      web_image: ${{ steps.images.outputs.web_image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm the commit is still on top of main
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: ${{ vars.AWS_ECR_PUBLISH_ROLE_ARN }}
+      - id: images
+        env:
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+        run: bash infra/aws/publish-strata-images.sh
+
+  deploy:
+    name: Deploy Strata to AWS dev
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    environment:
+      name: dev
+      url: ${{ vars.STRATA_DEV_URL }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject a superseded deployment
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: ${{ vars.AWS_DEV_DEPLOY_ROLE_ARN }}
+      - name: Migrate, deploy and verify
+        env:
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+          ECS_CONFIG: ${{ vars.AWS_ECS_CONFIG }}
+          STRATA_URL: ${{ vars.STRATA_DEV_URL }}
+          API_URL: ${{ vars.STRATA_DEV_API_URL }}
+          API_IMAGE: ${{ needs.publish.outputs.api_image }}
+          WEB_IMAGE: ${{ needs.publish.outputs.web_image }}
+        run: bash infra/aws/deploy-strata-dev.sh

@@ -50,6 +50,9 @@ importers:
       kysely:
         specifier: ^0.27.6
         version: 0.27.6
+      node-pg-migrate:
+        specifier: ^7.9.1
+        version: 7.9.1(@types/pg@8.23.1)(pg@8.23.1)
       pg:
         specifier: ^8.13.1
         version: 8.23.1
@@ -87,9 +90,6 @@ importers:
       fast-check:
         specifier: 3.23.2
         version: 3.23.2
-      node-pg-migrate:
-        specifier: ^7.9.1
-        version: 7.9.1(@types/pg@8.23.1)(pg@8.23.1)
       typescript:
         specifier: ~5.9.0
         version: 5.9.3
