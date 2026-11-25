@@ -51,7 +51,18 @@ try {
       await client.query('COMMIT');
     }
   }
-  console.info(`seeded ${seed.tenants.length} tenants, ${seed.users.length} users`);
+  // API clients (client-credentials integrations, e.g. the mock resident app). Their Keycloak clients are in vertex-realm.json.
+  for (const c of seed.apiClients ?? []) {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.tenant_id', $1, true)", [c.tenant]);
+    await client.query(
+      `INSERT INTO platform.api_clients (id, tenant_id, name, kc_client_id, scopes, scope_property_ids, status) VALUES ($1, $2, $3, $4, $5, NULL, 'active')
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, scopes = EXCLUDED.scopes, status = 'active'`,
+      [c.id, c.tenant, c.name, c.kcClientId, c.scopes],
+    );
+    await client.query('COMMIT');
+  }
+  console.info(`seeded ${seed.tenants.length} tenants, ${seed.users.length} users, ${(seed.apiClients ?? []).length} API clients`);
 } catch (err) {
   await client.query('ROLLBACK').catch(() => undefined);
   console.error(err.message);

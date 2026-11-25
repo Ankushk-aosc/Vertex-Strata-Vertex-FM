@@ -21,6 +21,10 @@ export interface Principal {
   roles?: RoleGrant[];
   /** Products the tenant licenses (platform.tenants.products), loaded server-side with the membership. */
   products?: string[];
+  /** Service principals (API clients): OAuth scopes granted in platform.api_clients.scopes (never from the token). */
+  clientScopes?: string[];
+  /** Service principals: the properties the client is limited to (platform.api_clients.scope_property_ids); null = all. */
+  clientPropertyIds?: string[] | null;
 }
 
 export interface RoleGrant {

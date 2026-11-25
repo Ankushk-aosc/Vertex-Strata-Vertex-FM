@@ -124,7 +124,7 @@ describe('mock-resident-app (INT-05)', () => {
     expect(res.statusCode).toBe(201);
     expect(calls.map((c) => c.url)).toEqual(['http://kc.test/token', 'http://vertex.test/api/v1/integrations/resident-apps/mock/requests']);
     expect(calls[1]!.headers).toMatchObject({ authorization: 'Bearer resident-token', 'idempotency-key': 'resident-CNP-1001' });
-    expect(JSON.parse(calls[1]!.body)).toMatchObject({ externalId: 'CNP-1001', accessConsent: { granted: true } });
+    expect(JSON.parse(calls[1]!.body)).toMatchObject({ externalId: 'CNP-1001', propertyRef: '00000000-0000-4000-8000-000000000001', accessConsent: { granted: true } });
   });
 
   it('shows Vertex status webhooks on its timeline, and rejects unsigned ones', async () => {

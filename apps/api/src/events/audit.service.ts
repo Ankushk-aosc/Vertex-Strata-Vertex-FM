@@ -97,7 +97,7 @@ export class AuditService {
       id: randomUUID(),
       tenant_id: tenantId,
       occurred_at: this.clock.now(),
-      actor_type: input.actorType ?? (ctx?.principal ? 'user' : 'system'),
+      actor_type: input.actorType ?? (ctx?.principal ? (ctx.principal.actorType === 'service' ? 'api_client' : 'user') : 'system'),
       actor_id: input.actorId ?? ctx?.principal?.actorId ?? null,
       on_behalf_of: input.onBehalfOf ?? null,
       action: input.action,

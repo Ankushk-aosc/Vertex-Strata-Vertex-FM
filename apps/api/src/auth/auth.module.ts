@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
+import { ApiClientService } from './api-client.service';
 import { AuthGuard } from './auth.guard';
 import { IdentityService } from './identity.service';
 import { JwtVerifier } from './jwt-verifier';
@@ -18,6 +19,7 @@ import { PermissionGuard } from './rbac/rbac';
   providers: [
     JwtVerifier,
     IdentityService,
+    ApiClientService,
     KeycloakAdmin,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: ProductGuard },

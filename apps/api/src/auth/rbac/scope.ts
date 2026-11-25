@@ -13,6 +13,7 @@
 import { type Expression, type ExpressionBuilder, type SqlBool, sql } from 'kysely';
 import type { Principal } from '../../core/request-context';
 import { GRANTS, type PermissionKey } from './catalog.generated';
+import { clientGrants } from './rbac';
 
 export interface Scope {
   all: boolean;
@@ -31,6 +32,12 @@ const NONE: Scope = { all: false, schemeIds: [], lotIds: [], regionIds: [], prop
 export function scopeOf(principal: Principal | undefined, permission: PermissionKey): Scope {
   if (!principal) return { ...NONE, all: true };
   const s: Scope = { ...NONE, schemeIds: [], lotIds: [], regionIds: [], propertyIds: [], clientIds: [], supplierIds: [] };
+  if (principal.actorType === 'service') {
+    // API clients: their client scopes decide, limited to their property list when they have one (RBAC.md, ADR-016).
+    if (!clientGrants(principal, permission)) return s;
+    if (!principal.clientPropertyIds) return { ...s, all: true };
+    return { ...s, propertyIds: [...principal.clientPropertyIds] };
+  }
   for (const a of principal.roles ?? []) {
     const g = (GRANTS as Record<string, Partial<Record<string, { access: string }>>>)[a.role]?.[permission];
     if (!g) continue;

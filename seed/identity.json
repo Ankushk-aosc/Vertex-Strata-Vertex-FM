@@ -4,6 +4,9 @@
     { "id": "11111111-1111-4111-8111-111111111111", "name": "Northshore Strata & Facilities", "slug": "northshore", "products": ["strata", "fm"], "jurisdiction": "AU-QLD" },
     { "id": "22222222-2222-4222-8222-222222222222", "name": "Riverbend Property Services", "slug": "riverbend", "products": ["strata", "fm"], "jurisdiction": "AU-NSW" }
   ],
+  "apiClients": [
+    { "id": "c1000000-0000-4000-8000-000000000001", "tenant": "11111111-1111-4111-8111-111111111111", "name": "Mock resident app (INT-05)", "kcClientId": "mock-resident-app", "scopes": ["fm.requests:write"] }
+  ],
   "users": [
     { "id": "a1000000-0000-4000-8000-000000000001", "email": "admin@northshore.example", "name": "Alex Admin", "staff": true, "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": ["tenant_admin"] }] },
     { "id": "a1000000-0000-4000-8000-000000000002", "email": "maya.manager@northshore.example", "name": "Maya Manager", "staff": true, "memberships": [{ "tenant": "11111111-1111-4111-8111-111111111111", "roles": ["strata_manager"] }] },
