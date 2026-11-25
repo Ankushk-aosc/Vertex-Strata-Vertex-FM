@@ -1,6 +1,5 @@
-# Repo-wide gates on every PR and on main (docs/13-devops/CI_CD.md: required checks). Building, testing and
-# deploying each deployable lives in its own path-filtered workflow, so a change only builds and deploys what it
-# touches:
+# Workspace checks on every PR and on main. Product-specific checks, container builds and deployments
+# also run in the existing path-filtered workflows:
 #   platform.yml    — shared platform: API + worker, DB, mocks, domain-kit, contracts
 #   strata-app.yml  — Vertex Strata web app (strata.<domain>)
 #   fm-app.yml      — Vertex FM web app (fm.<domain>)
@@ -21,9 +20,9 @@ concurrency:
 
 jobs:
   gates:
-    name: lint · generated files
+    name: lint · typecheck · unit · build · generated files
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -35,6 +34,9 @@ jobs:
       - run: pnpm lint
       # Generated files (OpenAPI types, RBAC catalogue) must match their source documents.
       - run: pnpm generated:check
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
 
   secrets:
     name: gitleaks
@@ -60,3 +62,17 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
       - run: docker compose -f infra/docker-compose.apps.yml config --quiet
+
+  required:
+    name: Required CI
+    if: ${{ always() }}
+    needs: [gates, secrets, compose]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all CI jobs to succeed
+        env:
+          GATES: ${{ needs.gates.result }}
+          SECRETS_SCAN: ${{ needs.secrets.result }}
+          COMPOSE: ${{ needs.compose.result }}
+        run: test "$GATES" = success && test "$SECRETS_SCAN" = success && test "$COMPOSE" = success

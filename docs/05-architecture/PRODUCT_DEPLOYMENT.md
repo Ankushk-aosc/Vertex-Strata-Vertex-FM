@@ -119,7 +119,7 @@ Each pipeline is path-filtered:
 - A change to a shared web package (`web-platform`, `shared-ui`) or to a shared contract (`OPENAPI.yaml`, `contracts`, the lockfile) runs every pipeline that depends on it.
 - An API-only change deploys only the platform. The apps keep working as long as the API contract is unchanged.
 
-`ci.yml` stays the repo-wide gate on every PR (lint, generated files, gitleaks, compose config).
+`ci.yml` runs workspace lint, generated-file checks, type checks, unit tests, builds, Gitleaks and Compose validation on every PR. Container builds and deployment jobs stay in the path-filtered pipelines above.
 
 Deploy jobs build and push each image to GHCR and are switched off until the deploy target is decided (D-16,
 repository variable `DEPLOY_ENABLED`). Locally, `infra/docker-compose.apps.yml` runs both images on their own
