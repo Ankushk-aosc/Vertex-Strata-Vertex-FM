@@ -10,6 +10,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { sql } from 'kysely';
+import { can } from '../auth/rbac/rbac';
 import type { AppConfig } from '../config';
 import { APP_CONFIG } from '../core/config.module';
 import { TenantTransaction } from '../core/database';
@@ -145,6 +147,16 @@ export class AiGateway {
         attempts.push({ provider: provider.name, outcome: 'ok' });
         const id = randomUUID();
         await this.tx.insertInto('ai.messages').values({ id, tenant_id: tenantId, conversation_id: conversationId, role: 'assistant', content: reply.text, model: reply.model, input_tokens: reply.inputTokens, output_tokens: reply.outputTokens }).execute();
+        const month = new Date().toISOString().slice(0, 7) + '-01';
+        const costMicroUsd = reply.inputTokens * 3 + reply.outputTokens * 15;
+        await sql`
+          INSERT INTO ai.usage (tenant_id, month, input_tokens, output_tokens, cost_micro_usd)
+          VALUES (${tenantId}::uuid, ${month}::date, ${reply.inputTokens}, ${reply.outputTokens}, ${costMicroUsd})
+          ON CONFLICT (tenant_id, month) DO UPDATE SET
+            input_tokens = ai.usage.input_tokens + EXCLUDED.input_tokens,
+            output_tokens = ai.usage.output_tokens + EXCLUDED.output_tokens,
+            cost_micro_usd = ai.usage.cost_micro_usd + EXCLUDED.cost_micro_usd
+        `.execute(this.tx);
         const fallbackUsed = attempts.length > 1;
         await this.changes.record(this.tx, { action: 'ai.reply', entityType: 'ai_conversation', entityId: conversationId, after: { provider: provider.name, model: reply.model, fallbackUsed } }, { type: 'ai.reply', subject: { type: 'ai_conversation', id: conversationId }, data: { conversationId, provider: provider.name, attempts } });
         return { message: { id, role: 'assistant' as const, content: reply.text }, provider: provider.name, model: reply.model, fallbackUsed, attempts };
@@ -155,5 +167,119 @@ export class AiGateway {
       }
     }
     throw new AppError(503, 'AI_UNAVAILABLE', { detail: 'The assistant is unavailable right now. Your message was saved; try again shortly.', extensions: { attempts } });
+  }
+
+  /** Executes an RBAC- and product-checked read tool over the tenant's data and logs it to ai.tool_calls (VX-066). */
+  async runReadTool(conversationId: string, tool: 'strata_scheme_summary' | 'fm_work_order_summary', args: Record<string, unknown> = {}) {
+    await this.conversation(conversationId);
+    const p = this.me();
+    const tenantId = this.tenantTx.currentTenantId();
+    const started = Date.now();
+    const msgId = randomUUID();
+    await this.tx.insertInto('ai.messages').values({ id: msgId, tenant_id: tenantId, conversation_id: conversationId, role: 'tool', content: `tool:${tool}` }).execute();
+
+    let status: 'ok' | 'forbidden' | 'error' = 'ok';
+    let summary: Record<string, unknown> = {};
+
+    if (tool === 'strata_scheme_summary') {
+      if (!(p.products ?? []).includes('strata') || !can(p, 'strata.scheme.read').allowed) {
+        status = 'forbidden';
+        summary = { error: 'Missing strata license or strata.scheme.read permission' };
+      } else {
+        const schemes = await this.tx.selectFrom('strata.schemes').select(['id', 'name', 'registration_no']).where('deleted_at', 'is', null).execute();
+        const arrears = await this.tx.selectFrom('strata.arrears_cases').select(['id', 'balance_cents', 'status']).where('status', 'in', ['open', 'referred']).execute();
+        summary = {
+          schemeCount: schemes.length,
+          schemes: schemes.slice(0, 10).map((s) => ({ id: s.id, name: s.name, registrationNo: s.registration_no })),
+          openArrearsCount: arrears.length,
+          openArrearsCents: arrears.reduce((sum, a) => sum + Number(a.balance_cents), 0),
+        };
+      }
+    } else if (tool === 'fm_work_order_summary') {
+      if (!(p.products ?? []).includes('fm') || !can(p, 'fm.workorder.read').allowed) {
+        status = 'forbidden';
+        summary = { error: 'Missing fm license or fm.workorder.read permission' };
+      } else {
+        const wos = await this.tx.selectFrom('fm.work_orders').select(['id', 'status', 'sla_state', 'priority']).execute();
+        summary = {
+          total: wos.length,
+          open: wos.filter((w) => !['completed', 'verified', 'closed', 'cancelled'].includes(w.status)).length,
+          atRisk: wos.filter((w) => w.sla_state === 'at_risk').length,
+          breached: wos.filter((w) => w.sla_state === 'breached').length,
+        };
+      }
+    }
+
+    const durationMs = Date.now() - started;
+    await this.tx.insertInto('ai.tool_calls').values({ id: randomUUID(), tenant_id: tenantId, message_id: msgId, tool, args: JSON.stringify(args), result_summary: JSON.stringify(summary), status, duration_ms: durationMs }).execute();
+    if (status === 'forbidden') throw Errors.forbidden(String(summary.error));
+    return { tool, status, durationMs, summary };
+  }
+
+  /** Creates an action proposal requiring explicit human confirmation (ADR-011). */
+  async proposeAction(conversationId: string, action: 'create_task' | 'create_service_request', args: Record<string, unknown>) {
+    await this.conversation(conversationId);
+    const id = randomUUID();
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await this.tx
+      .insertInto('ai.action_proposals')
+      .values({ id, tenant_id: this.tenantTx.currentTenantId(), conversation_id: conversationId, user_id: this.me().actorId, action, args: JSON.stringify(args), status: 'proposed', expires_at: expiresAt })
+      .execute();
+    await this.changes.record(this.tx, { action: 'ai.proposal.create', entityType: 'ai_action_proposal', entityId: id, after: { action, args } }, { type: 'ai.proposal.created', subject: { type: 'ai_action_proposal', id }, data: { action } });
+    return { id, conversationId, action, args, status: 'proposed', expiresAt: expiresAt.toISOString() };
+  }
+
+  async listProposals() {
+    const rows = await this.tx.selectFrom('ai.action_proposals').selectAll().where('user_id', '=', this.me().actorId).orderBy('expires_at', 'desc').execute();
+    return { items: rows.map((r) => ({ id: r.id, conversationId: r.conversation_id, action: r.action, args: r.args, status: r.status, expiresAt: r.expires_at, result: r.result ?? null })) };
+  }
+
+  async confirmProposal(id: string) {
+    const p = this.me();
+    const prop = await this.tx.selectFrom('ai.action_proposals').selectAll().where('id', '=', id).where('user_id', '=', p.actorId).executeTakeFirst();
+    if (!prop) throw Errors.notFound('Proposal not found');
+    if (prop.status !== 'proposed') throw new AppError(409, 'INVALID_STATE', { detail: `proposal is ${prop.status}` });
+    if (new Date(prop.expires_at) < new Date()) {
+      await this.tx.updateTable('ai.action_proposals').set({ status: 'expired' }).where('id', '=', id).execute();
+      throw new AppError(409, 'INVALID_STATE', { detail: 'proposal expired' });
+    }
+
+    const args = (prop.args ?? {}) as Record<string, unknown>;
+    let result: Record<string, unknown> = {};
+    if (prop.action === 'create_task') {
+      if (!can(p, 'task.manage', undefined, true).allowed) throw Errors.forbidden('Missing task.manage permission');
+      const taskId = randomUUID();
+      await this.tx.insertInto('platform.tasks').values({ id: taskId, tenant_id: this.tenantTx.currentTenantId(), title: String(args.title ?? 'AI Follow-up Task'), assignee_user_id: p.actorId, status: 'open' }).execute();
+      result = { taskId };
+    } else if (prop.action === 'create_service_request') {
+      if (!can(p, 'fm.request.create', undefined, true).allowed) throw Errors.forbidden('Missing fm.request.create permission');
+      const srId = randomUUID();
+      await this.tx.insertInto('common.service_requests').values({ id: srId, tenant_id: this.tenantTx.currentTenantId(), domain: 'fm', source: 'ai', property_id: args.propertyId ? String(args.propertyId) : null, title: String(args.title ?? 'AI Service Request'), description: String(args.description ?? ''), status: 'new' }).execute();
+      result = { serviceRequestId: srId };
+    }
+
+    await this.tx.updateTable('ai.action_proposals').set({ status: 'executed', result: JSON.stringify(result) }).where('id', '=', id).execute();
+    await this.changes.record(this.tx, { action: 'ai.proposal.confirm', entityType: 'ai_action_proposal', entityId: id, after: { status: 'executed', result } }, { type: 'ai.proposal.executed', subject: { type: 'ai_action_proposal', id }, data: { action: prop.action, result } });
+    return { id, status: 'executed', result };
+  }
+
+  async discardProposal(id: string) {
+    const prop = await this.tx.selectFrom('ai.action_proposals').selectAll().where('id', '=', id).where('user_id', '=', this.me().actorId).executeTakeFirst();
+    if (!prop) throw Errors.notFound('Proposal not found');
+    if (prop.status !== 'proposed') throw new AppError(409, 'INVALID_STATE', { detail: `proposal is ${prop.status}` });
+    await this.tx.updateTable('ai.action_proposals').set({ status: 'discarded' }).where('id', '=', id).execute();
+    return { id, status: 'discarded' };
+  }
+
+  async usageSummary() {
+    const rows = await this.tx.selectFrom('ai.usage').selectAll().orderBy('month', 'desc').limit(12).execute();
+    return {
+      items: rows.map((r) => ({
+        month: r.month instanceof Date ? r.month.toISOString().slice(0, 10) : String(r.month),
+        inputTokens: Number(r.input_tokens),
+        outputTokens: Number(r.output_tokens),
+        costMicroUsd: Number(r.cost_micro_usd),
+      })),
+    };
   }
 }

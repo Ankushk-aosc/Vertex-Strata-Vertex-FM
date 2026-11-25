@@ -97,6 +97,9 @@ export const configSchema = z.object({
   PAYLINK_SIGNING_KEY: z.string().min(32, 'must be at least 32 characters'),
   /** Payments provider API (the mock: apps/mocks /payments). No real provider is chosen (D-08). */
   PAYMENTS_PROVIDER_URL: url.default('http://localhost:4010/payments'),
+  /** Mock collections & bank provider endpoints (apps/mocks; D-07/D-09). */
+  COLLECTIONS_PROVIDER_URL: url.default('http://localhost:4010/collections'),
+  BANK_PROVIDER_URL: url.default('http://localhost:4010/bank'),
   CLAMAV_HOST: z.string().min(1),
   /** HMAC key for pagination cursors (docs/07-api/PAGINATION.md). */
   CURSOR_SECRET: z.string().min(32, 'must be at least 32 characters'),
