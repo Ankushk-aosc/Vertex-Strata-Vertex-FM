@@ -6,6 +6,7 @@
  */
 import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
 import { AgedDebtorsPage, StrataDashboardPage } from './dashboard';
+import { ArrearsPage, BankingPage, InvoicesPage, LeviesPage, ReceiptsPage, SchemesPage } from './strata-screens';
 
 export const strataProduct: ProductDefinition = {
   product: 'strata',
@@ -33,6 +34,12 @@ export const strataProduct: ProductDefinition = {
   routes: (parents) => ({
     app: [
       appPage(parents, '/strata/dashboard', StrataDashboardPage),
+      appPage(parents, '/strata/schemes', SchemesPage),
+      appPage(parents, '/strata/levies', LeviesPage),
+      appPage(parents, '/strata/receipts', ReceiptsPage),
+      appPage(parents, '/strata/banking', BankingPage),
+      appPage(parents, '/strata/arrears', ArrearsPage),
+      appPage(parents, '/strata/invoices', InvoicesPage),
       appPage(parents, '/strata/reports', AgedDebtorsPage),
     ],
     root: [
