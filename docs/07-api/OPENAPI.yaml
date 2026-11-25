@@ -184,6 +184,46 @@ paths:
             schema: {type: object, required: [contactId, validFrom], properties: {contactId: {type: string, format: uuid}, validFrom: {type: string, format: date}, sharePct: {type: number, minimum: 0.01, maximum: 100}, ownershipType: {type: string, enum: [owner_occupier, investor, company]}, endCurrentOwnership: {type: boolean, default: true}}}
       responses:
         '201': {description: Created}
+  /strata/schemes/{id}/budgets:
+    get:
+      tags: [Strata]
+      x-permission: strata.ledger.read
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Scheme budgets}
+    post:
+      tags: [Strata]
+      x-permission: strata.budget.edit
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '201': {description: Budget created}
+  /strata/schemes/{id}/arrears-cases:
+    get:
+      tags: [Strata]
+      x-permission: strata.arrears.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Arrears cases}
+  /strata/schemes/{id}/arrears/evaluate:
+    post:
+      tags: [Strata]
+      x-permission: strata.arrears.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '201': {description: Arrears evaluated}
+  /strata/schemes/{id}/invoices:
+    get:
+      tags: [Strata]
+      x-permission: strata.invoice.code
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Supplier invoices}
+    post:
+      tags: [Strata]
+      x-permission: strata.invoice.code
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '201': {description: Supplier invoice created}
   /strata/budgets/{id}/approve:
     post:
       tags: [Strata]
@@ -247,7 +287,7 @@ paths:
       tags: [Strata]
       x-permission: strata.bank.reconcile
       parameters: [{$ref: '#/components/parameters/Id'}]
-      requestBody: {content: {application/json: {schema: {type: object, required: [documentId, format], properties: {documentId: {type: string, format: uuid}, format: {type: string, enum: [csv_generic, camt053]}}}}}}
+      requestBody: {content: {application/json: {schema: {type: object, required: [format, content], properties: {format: {type: string, enum: [csv, csv_generic]}, content: {type: string}, statementDate: {type: string, format: date}}}}}}
       responses:
         '202': {description: Import + auto-match job started}
   /strata/bank-transactions/{id}/match:
@@ -407,6 +447,38 @@ paths:
       requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/AssetCreate'}}}}
       responses:
         '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Asset'}}}}
+  /fm/planner/52-week:
+    get:
+      tags: [FM]
+      x-permission: fm.maintenanceplan.manage
+      parameters:
+        - {name: propertyId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 52-week PPM planner}
+  /fm/maintenance-plans:
+    get:
+      tags: [FM]
+      x-permission: fm.maintenanceplan.manage
+      parameters:
+        - {name: propertyId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Maintenance plans}
+    post:
+      tags: [FM]
+      x-permission: fm.maintenanceplan.manage
+      responses:
+        '201': {description: Maintenance plan created}
+  /fm/asset-plans:
+    get:
+      tags: [FM]
+      x-permission: fm.assetplan.manage
+      responses:
+        '200': {description: 10-year asset lifecycle plans}
+    post:
+      tags: [FM]
+      x-permission: fm.assetplan.manage
+      responses:
+        '201': {description: Asset plan created}
   /fm/planner:
     get:
       tags: [FM]
@@ -428,6 +500,11 @@ paths:
       responses:
         '200': {description: OK (VX-041), content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, code: {type: [string, 'null']}, clientId: {type: [string, 'null']}, flags: {type: array, items: {type: string}}}}}, nextCursor: {type: [string, 'null']}}}}}}
   /fm/service-requests:
+    get:
+      tags: [FM]
+      x-permission: fm.request.triage
+      responses:
+        '200': {description: Service requests}
     post:
       tags: [FM]
       x-permission: fm.request.create
