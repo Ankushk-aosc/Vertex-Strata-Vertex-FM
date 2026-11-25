@@ -23,6 +23,8 @@ export interface Harness {
   /** A fresh user with the given role grants (scope defaults to tenant); returns its id and token. */
   identity(grants: Array<{ role: string; scopeType?: string; scopeId?: string; approvalLimitCents?: number }>, tenantIndex?: number): Promise<{ userId: string; token: string }>;
   call(method: Method, url: string, opts?: { role?: string; tenant?: number; token?: string; body?: unknown; headers?: Record<string, string> }): ReturnType<NestFastifyApplication['inject']>;
+  /** Signs an arbitrary access token with the test issuer (e.g. a client-credentials token: azp, no tid). */
+  sign(claims: Record<string, unknown>): Promise<string>;
   close(): Promise<void>;
 }
 
@@ -80,6 +82,7 @@ export async function startHarness(options: { tenants?: number; module?: any } =
         payload: opts.body as never,
       });
     },
+    sign: (claims) => issuer.sign(claims, { exp: '30m' }),
     async close() {
       await app.close();
       await issuer.close();

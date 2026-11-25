@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module';
 import type { Principal, RoleGrant } from '../../core/request-context';
 import { GRANTS, PERMISSIONS, ROLES } from './catalog.generated';
-import { can, permissionsOf, scopeContains } from './rbac';
+import { CLIENT_SCOPE_PERMISSIONS, can, permissionsOf, scopeContains } from './rbac';
+import { scopeOf } from './scope';
 import { listRoutes, unguardedRoutes } from './route-coverage';
 
 const grant = (role: string, scopeType = 'tenant', scopeId: string | null = null): RoleGrant => ({ role, scopeType, scopeId, approvalLimitCents: null });
@@ -76,6 +77,32 @@ describe('can()', () => {
     const perms = permissionsOf([grant('fm_coordinator')]);
     expect(perms).toContain('fm.request.triage');
     expect(perms).not.toContain('fm.sla.manage');
+  });
+});
+
+describe('API clients (service principals)', () => {
+  const svc = (clientScopes: string[], clientPropertyIds: string[] | null = null, roles: RoleGrant[] = []): Principal => ({ tenantId: 't1', actorId: 'c1', actorType: 'service', roles, clientScopes, clientPropertyIds });
+
+  it('are allowed only what their client scopes map to, never by roles', () => {
+    expect(can(svc(['fm.requests:write']), 'fm.request.create', undefined, true).allowed).toBe(true);
+    expect(can(svc(['fm.requests:write']), 'fm.request.triage', undefined, true).allowed).toBe(false);
+    expect(can(svc(['fm.requests:write']), 'fm.workorder.manage', undefined, true).allowed).toBe(false);
+    expect(can(svc(['strata.read', 'unknown:scope']), 'fm.request.create').allowed).toBe(false); // unmapped scopes grant nothing
+    expect(can(svc([], null, [grant('tenant_admin')]), 'fm.request.create').allowed).toBe(false); // a role row on a client is ignored
+  });
+
+  it('are limited to their property list when they have one', () => {
+    const limited = svc(['fm.requests:write'], ['p1']);
+    expect(can(limited, 'fm.request.create', { propertyId: 'p1' }, true).allowed).toBe(true);
+    expect(can(limited, 'fm.request.create', { propertyId: 'p2' }, true).allowed).toBe(false);
+    expect(can(limited, 'fm.request.create', { schemeId: 's1' }, true).allowed).toBe(false);
+    expect(scopeOf(limited, 'fm.request.create')).toMatchObject({ all: false, propertyIds: ['p1'] });
+    expect(scopeOf(svc(['fm.requests:write']), 'fm.request.create').all).toBe(true);
+    expect(scopeOf(svc(['fm.requests:write']), 'fm.workorder.manage')).toMatchObject({ all: false, propertyIds: [] });
+  });
+
+  it('map every client scope to permissions that exist', () => {
+    for (const perms of Object.values(CLIENT_SCOPE_PERMISSIONS)) for (const p of perms) expect(PERMISSIONS).toContain(p);
   });
 });
 

@@ -214,7 +214,8 @@ export function buildServer(opts: MockOptions = {}): FastifyInstance & { state: 
     const b = (req.body ?? {}) as Record<string, string>;
     if (!b.externalId || !b.propertyId || !b.description) return reply.code(422).send({ error: 'externalId, propertyId and description are required' });
     const token = await clientToken();
-    const payload = { externalId: b.externalId, propertyId: b.propertyId, category: b.category ?? 'general', description: b.description, accessConsent: { granted: b.accessGranted === 'true' } };
+    // Field names follow docs/07-api/OPENAPI.yaml (propertyRef is the provider's property reference or a Vertex id).
+    const payload = { externalId: b.externalId, propertyRef: b.propertyId, category: b.category ?? 'general', description: b.description, accessConsent: { granted: b.accessGranted === 'true' } };
     let status = 0;
     let body: unknown = null;
     try {

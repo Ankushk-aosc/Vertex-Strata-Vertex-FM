@@ -1,4 +1,5 @@
-// Creates or updates the web app OIDC clients (vertex-strata, vertex-fm) in a running Keycloak from
+// Creates or updates the web app OIDC clients (vertex-strata, vertex-fm) and the mock resident app's
+// client-credentials client (mock-resident-app, INT-05) in a running Keycloak from
 // infra/keycloak/vertex-realm.json, without re-importing the realm (which would reset users and enrolled TOTP).
 // Local dev only: it signs in to the master realm with the compose bootstrap admin.
 //   pnpm auth:sync-clients
@@ -12,7 +13,7 @@ const user = process.env.KEYCLOAK_ADMIN_USER ?? 'admin';
 const password = process.env.KEYCLOAK_ADMIN_PASSWORD ?? 'dev-only-keycloak-admin';
 const realmFile = fileURLToPath(new URL('../../../infra/keycloak/vertex-realm.json', import.meta.url));
 const realm = JSON.parse(readFileSync(realmFile, 'utf8'));
-const WEB_CLIENTS = ['vertex-strata', 'vertex-fm'];
+const WEB_CLIENTS = ['vertex-strata', 'vertex-fm', 'mock-resident-app'];
 
 const tokenRes = await fetch(`${base}/realms/master/protocol/openid-connect/token`, {
   method: 'POST',

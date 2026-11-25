@@ -71,10 +71,31 @@ export function scopeContains(assignment: RoleGrant, resource: ResourceScope = {
 const RANK: Record<Access, number> = { full: 3, acl: 2, own: 1, read: 0 };
 
 /**
+ * API clients (service principals) hold OAuth scopes, not roles (docs/07-api/OPENAPI.yaml `clientCredentials`).
+ * This is the closed list of what each scope allows; a scope not listed here grants nothing. Only scopes with a
+ * built endpoint are listed (strata.read and strata.voting:write have none yet).
+ */
+export const CLIENT_SCOPE_PERMISSIONS: Readonly<Record<string, readonly PermissionKey[]>> = {
+  'fm.requests:write': ['fm.request.create'],
+};
+
+/** Does a service principal's granted scope set include `permission`? */
+export function clientGrants(principal: Principal, permission: PermissionKey): boolean {
+  return (principal.clientScopes ?? []).some((s) => CLIENT_SCOPE_PERMISSIONS[s]?.includes(permission) ?? false);
+}
+
+/**
  * can(principal, permission, resource?, write?): is there a role assignment that grants `permission`
  * and whose scope contains `resource`? Without a resource, any assignment in the tenant counts (route-level check).
+ * A service principal is allowed only by its client scopes, limited to its properties when it has a property list.
  */
 export function can(principal: Principal | undefined, permission: PermissionKey, resource?: ResourceScope, write = false): Decision {
+  if (principal?.actorType === 'service') {
+    if (!clientGrants(principal, permission)) return { allowed: false };
+    const props = principal.clientPropertyIds;
+    if (resource && props && !(resource.propertyId !== undefined && props.includes(resource.propertyId))) return { allowed: false };
+    return { allowed: true, access: 'full', note: null };
+  }
   let best: Decision = { allowed: false };
   for (const a of principal?.roles ?? []) {
     const g = grantFor(a.role, permission);
