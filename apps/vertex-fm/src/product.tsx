@@ -6,6 +6,7 @@
  * Built so far: /app/fm/work-orders on the real API (VX-043). The other menu areas are placeholders.
  */
 import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
+import { FmAnalyticsPage, OpsCentrePage } from './ops-analytics';
 import { WorkOrdersPage } from './work-orders';
 
 export const fmProduct: ProductDefinition = {
@@ -30,7 +31,11 @@ export const fmProduct: ProductDefinition = {
     },
   ],
   routes: (parents) => ({
-    app: [appPage(parents, '/fm/work-orders', WorkOrdersPage)],
+    app: [
+      appPage(parents, '/fm/ops', OpsCentrePage),
+      appPage(parents, '/fm/work-orders', WorkOrdersPage),
+      appPage(parents, '/fm/analytics', FmAnalyticsPage),
+    ],
     root: [
       // Technician PWA (offline job execution) and the FM customer portal.
       placeholderArea(parents, '/field', 'Field app'),

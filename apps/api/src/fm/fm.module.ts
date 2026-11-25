@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { ApprovalsModule } from '../common/approvals/approvals.controller';
 import { SuppliersModule } from '../common/suppliers/suppliers.controller';
 import { DocumentsModule } from '../platform/documents/documents.controller';
+import { FmAnalyticsController } from './analytics/fm-analytics.controller';
+import { FmAnalyticsService } from './analytics/fm-analytics.service';
 import { FmRegisterController } from './register/fm-register.controller';
 import { FmRegisterService } from './register/fm-register.service';
 import { LifecycleController } from './lifecycle/lifecycle.controller';
@@ -16,8 +18,8 @@ import { WorkOrdersService } from './work/work-orders.service';
 /** FM domain (docs/15-build/REPOSITORY_STRUCTURE.md). Never imports strata/* internals. */
 @Module({
   imports: [SuppliersModule, ApprovalsModule, DocumentsModule],
-  controllers: [FmRegisterController, WorkOrdersController, PpmController, LifecycleController],
-  providers: [FmRegisterService, WorkOrdersService, SlaMonitorJob, ResidentAppWebhookConsumer, PpmService, PpmGeneratorJob, LifecycleService],
-  exports: [FmRegisterService, WorkOrdersService, SlaMonitorJob, ResidentAppWebhookConsumer, PpmService, PpmGeneratorJob, LifecycleService],
+  controllers: [FmRegisterController, WorkOrdersController, PpmController, LifecycleController, FmAnalyticsController],
+  providers: [FmRegisterService, WorkOrdersService, SlaMonitorJob, ResidentAppWebhookConsumer, PpmService, PpmGeneratorJob, LifecycleService, FmAnalyticsService],
+  exports: [FmRegisterService, WorkOrdersService, SlaMonitorJob, ResidentAppWebhookConsumer, PpmService, PpmGeneratorJob, LifecycleService, FmAnalyticsService],
 })
 export class FmModule {}

@@ -101,3 +101,47 @@ describe('work orders screen (VX-043 API)', () => {
     await waitFor(() => expect(posted.find((p) => p.url === '/fm/work-orders')?.body).toMatchObject({ propertyId: 'p1', priority: 'P3', category: 'plumbing', description: 'Burst pipe' }));
   });
 });
+
+describe('FM Ops Centre & Analytics (VX-046)', () => {
+  const API = 'https://api.vertex.test/api/v1';
+  const api = () =>
+    jsonFetch((req) => {
+      const url = req.url.replace(API, '');
+      if (url === '/me') return ok(meFixture(['fm'], ['fm.workorder.read', 'fm.analytics.read']));
+      if (url === '/fm/work-orders/property-options') return ok({ data: [{ id: 'p1', name: 'Harbour View' }] });
+      if (url.startsWith('/fm/ops-centre')) {
+        return ok({
+          asAt: '2026-11-25',
+          openTotal: 4,
+          openByStatus: { new: 2, in_progress: 2 },
+          unassignedCount: 2,
+          awaitingApprovalCount: 1,
+          sla: { atRiskCount: 1, breachedCount: 0, alerts: [{ id: 'w1', number: 'WO-000042', priority: 'P2', status: 'new', slaState: 'at_risk', description: 'Lobby leak' }] },
+          todayPlanned: { total: 3, done: 1 },
+          complianceAlerts: { activeSuppliers: 2, nonCompliantCount: 1, suppliers: [{ id: 's1', name: 'Bob Sparky', status: 'non_compliant' }] },
+        });
+      }
+      if (url.startsWith('/fm/analytics')) {
+        return ok({
+          currency: 'AUD',
+          kpis: { totalWorkOrders: 10, completedCount: 8, slaCompletionPct: 87.5, responseSlaPct: 90, ppmCompliancePct: 100, meanTimeToCompleteHours: 4.2, totalCostCents: 150000, assetFailuresCount: 1 },
+          costByProperty: [{ propertyId: 'p1', propertyName: 'Harbour View', costCents: 150000, woCount: 10 }],
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
+
+  it('renders Ops Centre KPIs and alerts from the API', async () => {
+    renderProduct(fmProduct, '/app/fm/ops', session(), api());
+    expect(await screen.findByRole('heading', { name: 'Ops centre' })).toBeTruthy();
+    expect(await screen.findByText('WO-000042')).toBeTruthy();
+    expect(screen.getByText('Bob Sparky')).toBeTruthy();
+  });
+
+  it('renders FM Analytics KPIs and Cost by Property from the API', async () => {
+    renderProduct(fmProduct, '/app/fm/analytics', session(), api());
+    expect(await screen.findByRole('heading', { name: 'FM analytics' })).toBeTruthy();
+    expect(await screen.findByText('87.5%')).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Harbour View' })).toBeTruthy();
+  });
+});

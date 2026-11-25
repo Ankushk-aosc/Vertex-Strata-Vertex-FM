@@ -121,6 +121,15 @@ export class FinanceController {
     return this.tenantTx.run(() => this.finance.levyRun(id));
   }
 
+  @Get('levy-notices/:id/pdf')
+  @Permission('strata.levy.issue')
+  async noticePdf(@Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) reply: FastifyReply) {
+    const { filename, pdf } = await this.tenantTx.run(() => this.finance.levyNoticePdf(id));
+    reply.header('content-type', 'application/pdf');
+    reply.header('content-disposition', `attachment; filename="${filename}"`);
+    return pdf;
+  }
+
   @Post('charges')
   @Permission('strata.levy.issue')
   sundry(@Body(new ZodPipe(sundrySchema)) body: z.infer<typeof sundrySchema>) {
