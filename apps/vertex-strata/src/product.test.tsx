@@ -1,6 +1,7 @@
 /** Vertex Strata app: only Strata (and shared) navigation and routes, shared sign-in and tenant, link to FM. */
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
-import { fakeAuth, meApi, meFixture, renderProduct } from '@vertex/web-platform/testing';
+import { fakeAuth, jsonFetch, meApi, meFixture, ok, renderProduct } from '@vertex/web-platform/testing';
+const API = 'https://api.vertex.test/api/v1';
 import { afterEach, describe, expect, it } from 'vitest';
 import { strataProduct } from './product';
 
@@ -37,5 +38,53 @@ describe('Vertex Strata app', () => {
   it('an FM-only tenant cannot use the Strata app', async () => {
     renderProduct(strataProduct, '/app', session(), meApi(meFixture(['fm'], BOTH_PRODUCTS_USER)));
     expect(await screen.findByRole('heading', { name: 'Vertex Strata is not enabled' })).toBeTruthy();
+  });
+});
+
+describe('Strata dashboard & Aged Debtors (VX-070)', () => {
+  const api = () =>
+    jsonFetch((req) => {
+      const url = req.url.replace(API, '');
+      if (url === '/me') return ok(meFixture(['strata'], ['strata.scheme.read', 'strata.report.run']));
+      if (url === '/strata/schemes') return ok({ data: [{ id: 's1', name: 'Oceanview', registrationNo: 'SP-7788' }] });
+      if (url.startsWith('/strata/dashboard')) {
+        return ok({
+          asAt: '2026-11-25',
+          currency: 'AUD',
+          kpis: { arrearsTotalCents: 75000, arrearsBuckets: { days1to30: 75000, days31to60: 0, days61to90: 0, days91plus: 0 }, paidInFullPct: 50, paidLots: 1, totalLots: 2, trustCashCents: 200000, pendingInvoicesCount: 1, pendingInvoicesCents: 10000, unreconciledBankCount: 2 },
+          topSchemesByArrears: [{ schemeId: 's1', name: 'Oceanview', registrationNo: 'SP-7788', arrearsCents: 75000 }],
+        });
+      }
+      if (url.startsWith('/strata/reports/aged-debtors')) {
+        return ok({
+          schemeId: 's1',
+          schemeName: 'Oceanview',
+          registrationNo: 'SP-7788',
+          asAt: '2026-11-25',
+          currency: 'AUD',
+          excludeUnpresented: true,
+          note: 'This report is gross of GST',
+          levyRows: [{ lotId: 'l1', lotNumber: '1', unitLabel: 'Unit 1', ownerName: 'Alex Owner', chargeGroup: 'Levy', debtorLevel: 2, days1to30: 75000, days31to60: 0, days61to90: 0, days91plus: 0, totalCents: 75000 }],
+          levyTotal: { totalCents: 75000 },
+          sundryRows: [],
+          sundryTotal: { totalCents: 0 },
+          grandTotal: { days1to30: 75000, days31to60: 0, days61to90: 0, days91plus: 0, totalCents: 75000 },
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
+
+  it('renders Strata dashboard KPIs and top schemes from the API', async () => {
+    renderProduct(strataProduct, '/app/strata/dashboard', session(), api());
+    expect(await screen.findByRole('heading', { name: 'Strata dashboard' })).toBeTruthy();
+    expect(await screen.findByText('Oceanview')).toBeTruthy();
+    expect(screen.getByText('50%')).toBeTruthy();
+  });
+
+  it('renders Aged Debtors report rows and Grand Total from the API', async () => {
+    renderProduct(strataProduct, '/app/strata/reports', session(), api());
+    expect(await screen.findByRole('heading', { name: 'Aged Debtors' })).toBeTruthy();
+    expect(await screen.findByText('Alex Owner')).toBeTruthy();
+    expect(screen.getByText(/This report is gross of GST/)).toBeTruthy();
   });
 });

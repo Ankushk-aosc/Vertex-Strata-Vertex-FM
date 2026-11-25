@@ -40,7 +40,9 @@ async function seed(tenant: number, into: Record<string, string>, label: string)
   into.budget = (await ok(c('POST', `/strata/schemes/${into.scheme}/budgets`, { fiscalYear: 2027, lines: [{ fund: 'admin', accountCode: '5100', amountCents: 400_000 }] }, 'strata_manager'))).id;
   await ok(c('POST', `/strata/budgets/${into.budget}/propose`, {}, 'strata_manager'));
   await ok(c('POST', `/strata/budgets/${into.budget}/approve`, {}, 'strata_manager'));
-  into.levyRun = (await ok(c('POST', `/strata/schemes/${into.scheme}/levy-runs`, { periodDueDate: '2026-07-01' }, 'strata_manager'))).id;
+  const levyRunRes = await ok(c('POST', `/strata/schemes/${into.scheme}/levy-runs`, { periodDueDate: '2026-07-01' }, 'strata_manager'));
+  into.levyRun = levyRunRes.id;
+  into.levyNotice = levyRunRes.notices[0].id;
   into.bankAccount = (await h.call('GET', `/strata/schemes/${into.scheme}/bank-accounts`, { role: 'strata_accountant', tenant })).json().data[0].id;
   into.conversation = (await ok(c('POST', '/ai/conversations', { product: 'strata' }, 'strata_manager'))).id;
   into.assetPlan = (await ok(c('POST', '/fm/asset-plans', { name: `${label} 10yr`, startYear: 2026, propertyId: into.property }, 'fm_manager'))).id;
@@ -55,7 +57,7 @@ beforeAll(async () => {
 afterAll(async () => h?.close());
 
 /** The resource an :id belongs to, from the path segment before it. Unknown segments fail the coverage check. */
-const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'levy-runs': 'levyRun', 'bank-accounts': 'bankAccount', conversations: 'conversation' };
+const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation' };
 /** A role holding the route's permission with full access, so a 404 proves isolation rather than a missing permission. */
 function roleFor(permission?: string): string {
   const roles = Object.entries(GRANTS as Record<string, Record<string, { access: string }>>);

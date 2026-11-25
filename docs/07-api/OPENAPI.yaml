@@ -314,6 +314,22 @@ paths:
       responses:
         '202': {description: Sending}
         '409': {description: TEST_SEND_REQUIRED}
+  /strata/dashboard:
+    get:
+      tags: [Strata]
+      x-permission: strata.report.run
+      parameters:
+        - {name: schemeId, in: query, schema: {type: string, format: uuid}}
+        - {name: asAt, in: query, schema: {type: string, format: date}}
+      responses:
+        '200': {description: Strata portfolio KPIs}
+  /strata/levy-notices/{id}/pdf:
+    get:
+      tags: [Strata]
+      x-permission: strata.levy.issue
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Levy notice PDF}
   /strata/reports/{key}:
     get:
       tags: [Strata]
@@ -498,8 +514,21 @@ paths:
     get:
       tags: [FM]
       x-permission: fm.workorder.read
+      parameters:
+        - {name: propertyId, in: query, schema: {type: string, format: uuid}}
+        - {name: priority, in: query, schema: {type: string, enum: [P1, P2, P3, P4]}}
       responses:
         '200': {description: Aggregates for widgets}
+  /fm/analytics:
+    get:
+      tags: [FM]
+      x-permission: fm.analytics.read
+      parameters:
+        - {name: propertyId, in: query, schema: {type: string, format: uuid}}
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200': {description: FM analytics KPIs and cost by property}
 
   /ai/conversations/{id}/messages:
     post:

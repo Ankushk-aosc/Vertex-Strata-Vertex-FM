@@ -28,6 +28,7 @@ import { NotificationsService } from '../../platform/notifications/notifications
 import { type LevyFrequency, apportionLevy } from '../domain/levy';
 import { type AllocatableCharge, allocatePayment } from '../domain/receivables';
 import { LedgerService } from '../ledger/ledger.service';
+import { renderTextPdf } from '../../core/pdf';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
@@ -347,7 +348,7 @@ export class FinanceService {
 
   async levyRunDto(run: Row) {
     const currency = (await this.tenant()).currency;
-    const notices = await this.tx.selectFrom('strata.levy_notices as n').innerJoin('strata.lots as l', 'l.id', 'n.lot_id').select(['n.lot_id', 'l.lot_number', 'l.crn', 'n.total_cents', 'n.pay_link_url', 'n.document_id']).where('n.levy_run_id', '=', run.id).orderBy(sql`l.lot_number::int`).execute();
+    const notices = await this.tx.selectFrom('strata.levy_notices as n').innerJoin('strata.lots as l', 'l.id', 'n.lot_id').select(['n.id', 'n.lot_id', 'l.lot_number', 'l.crn', 'n.total_cents', 'n.pay_link_url', 'n.document_id']).where('n.levy_run_id', '=', run.id).orderBy(sql`l.lot_number::int`).execute();
     return {
       id: run.id,
       schemeId: run.scheme_id,
@@ -356,7 +357,7 @@ export class FinanceService {
       stats: run.stats,
       startedAt: run.started_at,
       finishedAt: run.finished_at,
-      notices: notices.map((x) => ({ lotId: x.lot_id, lotNumber: x.lot_number, crn: x.crn, total: { amountCents: n(x.total_cents), currency }, payLinkUrl: x.pay_link_url, documentId: x.document_id })),
+      notices: notices.map((x) => ({ id: x.id, lotId: x.lot_id, lotNumber: x.lot_number, crn: x.crn, total: { amountCents: n(x.total_cents), currency }, payLinkUrl: x.pay_link_url, documentId: x.document_id })),
     };
   }
 
@@ -365,6 +366,31 @@ export class FinanceService {
     if (!run) throw Errors.notFound();
     await this.scheme(run.scheme_id as string, 'strata.ledger.read');
     return this.levyRunDto(run as Row);
+  }
+
+  /** Renders a levy notice PDF for a given notice id (VX-023). */
+  async levyNoticePdf(noticeId: string): Promise<{ filename: string; pdf: Buffer }> {
+    const row = await this.tx
+      .selectFrom('strata.levy_notices as n')
+      .innerJoin('strata.levy_runs as r', 'r.id', 'n.levy_run_id')
+      .innerJoin('strata.schemes as s', 's.id', 'r.scheme_id')
+      .innerJoin('strata.lots as l', 'l.id', 'n.lot_id')
+      .select(['n.id', 'n.total_cents', 'n.pay_link_url', 'r.period_due_date', 's.name as scheme_name', 's.registration_no', 'l.lot_number', 'l.unit_label', 'l.crn'])
+      .where('n.id', '=', noticeId)
+      .executeTakeFirst();
+    if (!row) throw Errors.notFound('Levy notice not found');
+    const currency = (await this.tenant()).currency;
+    const due = isoDate(row.period_due_date);
+    const total = `${(n(row.total_cents) / 100).toFixed(2)} ${currency}`;
+    const pdf = renderTextPdf(`Levy Notice - ${row.scheme_name}`, [
+      `Scheme: ${row.scheme_name} (${row.registration_no})`,
+      `Lot: ${row.lot_number}${row.unit_label ? ` (${row.unit_label})` : ''}`,
+      `Payment Reference (CRN): ${row.crn}`,
+      `Due Date: ${due}`,
+      `Total Due: ${total}`,
+      `Pay Online: ${row.pay_link_url ?? '-'}`,
+    ]);
+    return { filename: `levy-notice-${row.lot_number}-${due}.pdf`, pdf };
   }
 
   /** Daily job body: runs every instalment whose issue date (due − lead_days) has arrived and has no run yet. */

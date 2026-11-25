@@ -4,7 +4,8 @@
  * suppliers/approvals/settings — comes from @vertex/web-platform; nothing FM-specific lives in this app.
  * Strata screens (VX-063, VX-065) are added here under /app/strata/*, /portal and /pay.
  */
-import { type ProductDefinition, placeholderArea } from '@vertex/web-platform';
+import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
+import { AgedDebtorsPage, StrataDashboardPage } from './dashboard';
 
 export const strataProduct: ProductDefinition = {
   product: 'strata',
@@ -14,6 +15,7 @@ export const strataProduct: ProductDefinition = {
       label: 'Strata',
       products: ['strata'],
       items: [
+        { label: 'Dashboard', to: '/app/strata/dashboard', anyOf: ['strata.report.run'] },
         { label: 'Schemes', to: '/app/strata/schemes', anyOf: ['strata.scheme.read'] },
         { label: 'Levies', to: '/app/strata/levies', anyOf: ['strata.levy.issue', 'strata.budget.edit'] },
         { label: 'Receipts', to: '/app/strata/receipts', anyOf: ['strata.payment.create'] },
@@ -29,6 +31,10 @@ export const strataProduct: ProductDefinition = {
     },
   ],
   routes: (parents) => ({
+    app: [
+      appPage(parents, '/strata/dashboard', StrataDashboardPage),
+      appPage(parents, '/strata/reports', AgedDebtorsPage),
+    ],
     root: [
       // Owner portal PWA (VX-065) and the public pay-link page (no session; the token authorises).
       placeholderArea(parents, '/portal', 'Owner portal'),
