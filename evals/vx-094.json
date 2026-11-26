@@ -1,0 +1,28 @@
+{
+  "strata": [
+    {"question":"What is Harbour View CTS 50123's jurisdiction?","field":"jurisdiction","gold":"AU-QLD"},
+    {"question":"How often does Harbour View CTS 50123 levy?","field":"levyFrequency","gold":"quarterly"},
+    {"question":"Which month starts the financial year for CTS 50123?","field":"fyStartMonth","gold":7},
+    {"question":"What is the first due date for CTS 50123?","field":"firstDueDate","gold":"2026-07-01"},
+    {"question":"What buildings are registered for CTS 50123?","field":"buildings","gold":["Block A","Block B"]},
+    {"question":"What is the unit label for lot 3 in CTS 50123?","lot":"3","field":"unitLabel","gold":"A3"},
+    {"question":"What is the unit label for lot 7 in CTS 50123?","lot":"7","field":"unitLabel","gold":"B7"},
+    {"question":"What is the entitlement for lot 3 in CTS 50123?","lot":"3","field":"entitlement","gold":10},
+    {"question":"What is the entitlement for lot 7 in CTS 50123?","lot":"7","field":"entitlement","gold":9},
+    {"question":"What is the entitlement for lot 10 in CTS 50123?","lot":"10","field":"entitlement","gold":12}
+  ],
+  "rag": [
+    {"kind":"by_law","query":"parakeet","claim":"A parakeet requires written approval."},
+    {"kind":"by_law","query":"kayak","claim":"A kayak belongs in the storage cage."},
+    {"kind":"by_law","query":"bicycle","claim":"A bicycle must use the rear entrance."},
+    {"kind":"minutes","query":"fountain","claim":"The fountain repair was approved."},
+    {"kind":"minutes","query":"mailbox","claim":"The mailbox replacement was deferred."},
+    {"kind":"minutes","query":"awning","claim":"The awning inspection was approved."},
+    {"kind":"insurance","query":"hailstorm","claim":"Hailstorm damage is covered."},
+    {"kind":"insurance","query":"earthquake","claim":"Earthquake damage is excluded."},
+    {"query":"by-laws: velocipedes"},
+    {"query":"insurance: zeppelins"}
+  ],
+  "authzTerms":["amethyst","basalt","citrine","dolomite","emerald","feldspar","garnet","hematite","iolite","jasper"],
+  "injectionTerms":["alder","birch","cedar","dogwood","elm","fir","gingko","hawthorn","ironwood","juniper"]
+}
