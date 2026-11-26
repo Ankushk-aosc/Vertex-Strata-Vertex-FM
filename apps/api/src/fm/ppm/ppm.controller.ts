@@ -22,6 +22,8 @@ const createPlanSchema = z
     trade: z.string().max(60).optional(),
     isStatutory: z.boolean().optional(),
     skipIfOpen: z.boolean().optional(),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    defaultAssignee: z.object({ type: z.literal('technician'), userId: z.string().uuid() }).nullable().optional(),
   })
   .strict();
 
@@ -44,6 +46,12 @@ export class PpmController {
   @Permission('fm.maintenanceplan.manage')
   createPlan(@Body(new ZodPipe(createPlanSchema)) body: z.infer<typeof createPlanSchema>) {
     return this.tenantTx.run(() => this.ppm.createPlan(body));
+  }
+
+  @Get('maintenance-plans/:id')
+  @Permission('fm.maintenanceplan.manage')
+  getPlan(@Param('id', ParseUUIDPipe) id: string) {
+    return this.tenantTx.run(() => this.ppm.getPlan(id));
   }
 
   @Post('maintenance-plans/:id/generate')

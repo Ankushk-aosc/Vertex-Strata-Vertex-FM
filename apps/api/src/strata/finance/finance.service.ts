@@ -307,15 +307,57 @@ export class FinanceService {
     await this.tx.insertInto('strata.levy_runs').values({ id: runId, tenant_id: this.tenantId, scheme_id: schemeId, period_due_date: dueDate, status: 'running', started_at: this.clock.now() }).execute();
     const issueDate = today;
     const byLot = new Map<string, Row[]>();
+    const chargeRows: Array<{
+      id: string;
+      tenant_id: string;
+      scheme_id: string;
+      lot_id: unknown;
+      type: string;
+      fund_id: unknown;
+      levy_schedule_item_id: unknown;
+      levy_run_id: string;
+      description: string;
+      amount_cents: unknown;
+      outstanding_cents: unknown;
+      due_date: string;
+    }> = [];
+    const ledgerLines: Array<{ accountCode: string; lotId?: string; fund: Fund; chargeId: string; debitCents?: number; creditCents?: number }> = [];
     for (const it of items) {
       const chargeId = randomUUID();
       const label = `${it.fund === 'admin' ? 'Admin' : 'Capital works'} levy, instalment ${it.instalment} (due ${dueDate})`;
-      await this.tx
-        .insertInto('strata.charges')
-        .values({ id: chargeId, tenant_id: this.tenantId, scheme_id: schemeId, lot_id: it.lot_id, type: 'levy', fund_id: it.fund_id, levy_schedule_item_id: it.id, levy_run_id: runId, description: label, amount_cents: it.amount_cents, outstanding_cents: it.amount_cents, due_date: dueDate })
-        .execute();
-      await this.ledger.levy({ schemeId, lotId: it.lot_id as string, fund: it.fund as Fund, amountCents: n(it.amount_cents), date: issueDate, chargeId, memo: label });
-      byLot.set(it.lot_id as string, [...(byLot.get(it.lot_id as string) ?? []), { chargeId, amountCents: n(it.amount_cents) }]);
+      const amountCents = n(it.amount_cents);
+      chargeRows.push({
+        id: chargeId,
+        tenant_id: this.tenantId,
+        scheme_id: schemeId,
+        lot_id: it.lot_id,
+        type: 'levy',
+        fund_id: it.fund_id,
+        levy_schedule_item_id: it.id,
+        levy_run_id: runId,
+        description: label,
+        amount_cents: it.amount_cents,
+        outstanding_cents: it.amount_cents,
+        due_date: dueDate,
+      });
+      ledgerLines.push(
+        { accountCode: '1200', lotId: it.lot_id as string, fund: it.fund as Fund, chargeId, debitCents: amountCents },
+        { accountCode: '4000', fund: it.fund as Fund, chargeId, creditCents: amountCents },
+      );
+      byLot.set(it.lot_id as string, [...(byLot.get(it.lot_id as string) ?? []), { chargeId, amountCents }]);
+    }
+    for (let i = 0; i < chargeRows.length; i += 500) {
+      await this.tx.insertInto('strata.charges').values(chargeRows.slice(i, i + 500)).execute();
+    }
+    if (ledgerLines.length) {
+      await this.ledger.post({
+        schemeId,
+        entryDate: issueDate,
+        sourceType: 'levy',
+        sourceId: runId,
+        memo: `Levy run ${runId} (due ${dueDate})`,
+        lines: ledgerLines,
+      });
     }
     let creditApplied = 0;
     let notices = 0;
@@ -323,22 +365,56 @@ export class FinanceService {
     const currency = (await this.tenant()).currency;
     const lots = new Map((await this.lots(schemeId)).map((l) => [l.lotId, l]));
     const ordered = [...byLot.entries()].sort(([a], [b]) => (lots.get(a)?.lotNumber ?? 0) - (lots.get(b)?.lotNumber ?? 0));
+    const allLotIds = ordered.map(([lotId]) => lotId);
+    const creditLots = new Set(
+      (
+        await this.tx
+          .selectFrom('strata.ledger_lines as l')
+          .innerJoin('strata.gl_accounts as a', 'a.id', 'l.account_id')
+          .select('l.lot_id')
+          .where('l.scheme_id', '=', schemeId)
+          .where('a.code', '=', '2100')
+          .where('l.lot_id', 'is not', null)
+          .groupBy('l.lot_id')
+          .having(sql`sum(l.credit_cents - l.debit_cents)`, '>', 0)
+          .execute()
+      ).map((r) => r.lot_id as string),
+    );
+    const ownersByLot = new Map<string, string[]>();
+    if (allLotIds.length) {
+      const ownerRows = await this.tx
+        .selectFrom('strata.ownerships')
+        .select(['lot_id', 'contact_id'])
+        .distinct()
+        .where('lot_id', 'in', allLotIds)
+        .where('valid_from', '<=', today)
+        .where((eb) => eb.or([eb('valid_to', 'is', null), eb('valid_to', '>=', today)]))
+        .execute();
+      for (const o of ownerRows) {
+        const list = ownersByLot.get(o.lot_id as string) ?? [];
+        list.push(o.contact_id as string);
+        ownersByLot.set(o.lot_id as string, list);
+      }
+    }
+    const noticeRows: Array<{ id: string; tenant_id: string; levy_run_id: string; lot_id: string; pay_link_url: string; total_cents: number }> = [];
     for (const [lotId, charges] of ordered) {
-      creditApplied += await this.applyCredit(schemeId, lotId, issueDate);
+      if (creditLots.has(lotId)) creditApplied += await this.applyCredit(schemeId, lotId, issueDate);
       const total = charges.reduce((s, c) => s + c.amountCents, 0);
       const link = this.payLink(lotId);
-      await this.tx.insertInto('strata.levy_notices').values({ id: randomUUID(), tenant_id: this.tenantId, levy_run_id: runId, lot_id: lotId, pay_link_url: link.url, total_cents: total }).execute();
+      noticeRows.push({ id: randomUUID(), tenant_id: this.tenantId, levy_run_id: runId, lot_id: lotId, pay_link_url: link.url, total_cents: total });
       notices += 1;
-      const owners = await this.tx.selectFrom('strata.ownerships').select('contact_id').distinct().where('lot_id', '=', lotId).where('valid_from', '<=', today).where((eb) => eb.or([eb('valid_to', 'is', null), eb('valid_to', '>=', today)])).execute();
-      for (const o of owners) {
+      for (const contactId of ownersByLot.get(lotId) ?? []) {
         await this.notifications.notify({
-          contactId: o.contact_id as string,
+          contactId,
           templateKey: 'strata.levy.notice',
           category: 'statutory',
           data: { scheme: scheme.name, lotNumber: lots.get(lotId)?.lotNumber, crn: lots.get(lotId)?.crn, dueDate, total: `${(total / 100).toFixed(2)} ${currency}`, payUrl: link.url },
         });
         notified += 1;
       }
+    }
+    for (let i = 0; i < noticeRows.length; i += 500) {
+      await this.tx.insertInto('strata.levy_notices').values(noticeRows.slice(i, i + 500)).execute();
     }
     const stats = { charges: items.length, lots: byLot.size, notices, ownersNotified: notified, creditAppliedCents: creditApplied, totalCents: items.reduce((s, i) => s + n(i.amount_cents), 0) };
     const run = await this.tx.updateTable('strata.levy_runs').set({ status: 'completed', stats: JSON.stringify(stats), finished_at: this.clock.now() }).where('id', '=', runId).returningAll().executeTakeFirstOrThrow();

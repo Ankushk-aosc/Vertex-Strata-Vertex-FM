@@ -109,24 +109,22 @@ export class LedgerService {
         .insertInto('strata.journal_entries')
         .values({ id, tenant_id: tenantId, scheme_id: input.schemeId, entry_date: input.entryDate, period, source_type: input.sourceType, source_id: input.sourceId ?? null, memo: input.memo ?? null, reversal_of: input.reversalOf ?? null, posted_by: actor ?? 'system' })
         .execute();
-      await tx
-        .insertInto('strata.ledger_lines')
-        .values(
-          input.lines.map((l) => ({
-            tenant_id: tenantId,
-            journal_entry_id: id,
-            scheme_id: input.schemeId,
-            account_id: accounts.get(l.accountCode)!,
-            fund_id: l.fund ? funds.get(l.fund) ?? null : null,
-            lot_id: l.lotId ?? null,
-            debtor_contact_id: l.debtorContactId ?? null,
-            supplier_id: l.supplierId ?? null,
-            charge_id: l.chargeId ?? null,
-            debit_cents: l.debitCents ?? 0,
-            credit_cents: l.creditCents ?? 0,
-          })),
-        )
-        .execute();
+      const lineRows = input.lines.map((l) => ({
+        tenant_id: tenantId,
+        journal_entry_id: id,
+        scheme_id: input.schemeId,
+        account_id: accounts.get(l.accountCode)!,
+        fund_id: l.fund ? funds.get(l.fund) ?? null : null,
+        lot_id: l.lotId ?? null,
+        debtor_contact_id: l.debtorContactId ?? null,
+        supplier_id: l.supplierId ?? null,
+        charge_id: l.chargeId ?? null,
+        debit_cents: l.debitCents ?? 0,
+        credit_cents: l.creditCents ?? 0,
+      }));
+      for (let i = 0; i < lineRows.length; i += 500) {
+        await tx.insertInto('strata.ledger_lines').values(lineRows.slice(i, i + 500)).execute();
+      }
     } catch (e) {
       const err = e as PgError;
       if (err.message?.includes('PERIOD_CLOSED')) throw new AppError(409, 'PERIOD_CLOSED', { detail: 'The period is closed' });
