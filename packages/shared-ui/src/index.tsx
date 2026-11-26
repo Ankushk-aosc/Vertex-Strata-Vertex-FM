@@ -11,6 +11,7 @@ export function PageTitle({ children }: { children: ReactNode }) {
 export * from './data-table';
 export * from './domain-widgets';
 export * from './form';
+export * from './invoice-uploader';
 export * from './money';
 export * from './states';
 export * from './status';

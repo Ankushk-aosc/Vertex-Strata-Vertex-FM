@@ -48,13 +48,20 @@ export const invoiceDto = (r: Row) => ({
   dueDate: iso(r.due_date),
   amountCents: Number(r.amount_cents),
   gstCents: Number(r.gst_cents),
+  subtotalCents: r.subtotal_cents != null ? Number(r.subtotal_cents) : null,
+  discountCents: r.discount_cents != null ? Number(r.discount_cents) : 0,
+  currency: r.currency ?? 'AUD',
   fundId: r.fund_id ?? null,
   accountId: r.account_id ?? null,
   workOrderId: r.work_order_id ?? null,
   documentId: r.document_id ?? null,
+  aiExtractionId: r.ai_extraction_id ?? null,
+  processingStatus: r.processing_status ?? 'CONFIRMED',
   status: r.status,
   approvalRoute: r.approval_route ?? null,
   journalEntryId: r.journal_entry_id ?? null,
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
 });
 
 // ------------------------------------------------------------------ routing (pure)
@@ -172,7 +179,7 @@ export class InvoicesService implements OnModuleInit {
       invoiceId: inv.id,
       memo: `Supplier invoice ${inv.invoice_no}`,
     });
-    return this.setStatus(inv, 'approved', how === 'auto' ? 'strata.invoice.auto_approve' : 'strata.invoice.approve', { journal_entry_id: entryId, ...(how === 'auto' ? { approval_route: 'auto' } : {}) });
+    return this.setStatus(inv, 'approved', how === 'auto' ? 'strata.invoice.auto_approve' : 'strata.invoice.approve', { journal_entry_id: entryId, processing_status: 'POSTED', ...(how === 'auto' ? { approval_route: 'auto' } : {}) });
   }
 
   /** The account must be a 5xxx expense account and the fund the admin or capital works fund, both of this scheme. */
@@ -222,7 +229,20 @@ export class InvoicesService implements OnModuleInit {
     return { items: rows.map(invoiceDto) };
   }
 
-  async create(schemeId: string, input: { supplierId: string; invoiceNo: string; invoiceDate: string; dueDate?: string; amountCents: number; gstCents?: number; documentId?: string }) {
+  async create(schemeId: string, input: {
+    supplierId: string;
+    invoiceNo: string;
+    invoiceDate: string;
+    dueDate?: string;
+    amountCents: number;
+    gstCents?: number;
+    subtotalCents?: number;
+    discountCents?: number;
+    currency?: string;
+    documentId?: string;
+    aiExtractionId?: string;
+    processingStatus?: string;
+  }) {
     await this.scheme(schemeId, 'strata.invoice.code');
     const supplier = await this.tx.selectFrom('common.suppliers').select('id').where('id', '=', input.supplierId).where('deleted_at', 'is', null).executeTakeFirst();
     if (!supplier) throw Errors.notFound('Supplier not found');
@@ -243,7 +263,12 @@ export class InvoicesService implements OnModuleInit {
             due_date: input.dueDate ?? null,
             amount_cents: input.amountCents,
             gst_cents: input.gstCents ?? 0,
+            subtotal_cents: input.subtotalCents ?? null,
+            discount_cents: input.discountCents ?? 0,
+            currency: input.currency ?? 'AUD',
             document_id: input.documentId ?? null,
+            ai_extraction_id: input.aiExtractionId ?? null,
+            processing_status: input.processingStatus ?? 'CONFIRMED',
             status: 'received',
           })
           .returningAll()

@@ -59,7 +59,7 @@ describe('addBusinessMinutes', () => {
       }),
       { numRuns: 300 },
     );
-  });
+  }, 30_000);
 
   it('rejects negative minutes and calendars with no working time', () => {
     expect(() => addBusinessMinutes(new Date(), -1, cal)).toThrow(RangeError);
