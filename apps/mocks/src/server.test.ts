@@ -101,7 +101,7 @@ describe('mock-collections', () => {
   afterAll(() => app.close());
 
   it('auto-progresses sent → acknowledged → in_progress → settled with signed webhooks', async () => {
-    const { id } = (await app.inject({ method: 'POST', url: '/collections/referrals', payload: { reference: 'LOT-11', amountCents: 450_000 } })).json();
+    const { id } = (await app.inject({ method: 'POST', url: '/collections/referrals', payload: { reference: 'LOT-11', amountCents: 450_000, metadata: { tenantId: 't1', caseId: 'c1' } } })).json();
     const seen: string[] = [];
     for (let i = 0; i < 4; i++) {
       t += 60_000;
@@ -110,6 +110,8 @@ describe('mock-collections', () => {
     }
     expect(seen).toEqual(['acknowledged', 'in_progress', 'settled', 'settled']);
     expect(calls.map((c) => JSON.parse(c.body).data.to)).toEqual(['acknowledged', 'in_progress', 'settled']);
+    // The referral's metadata comes back on every status webhook, so Vertex can find the tenant.
+    expect(calls.every((c) => JSON.parse(c.body).data.metadata?.tenantId === 't1')).toBe(true);
     expect(calls.every((c) => verify('col', c.headers['x-signature-timestamp'], c.body, c.headers['x-signature'], Math.floor(t / 1000)))).toBe(true);
   });
 });

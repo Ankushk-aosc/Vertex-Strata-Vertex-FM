@@ -8,8 +8,25 @@ import { TenantTransaction } from '../../core/database';
 import { ZodPipe } from '../../core/validation';
 import { ArrearsService } from './arrears.service';
 
-const levelRuleSchema = z.object({ level: z.union([z.literal(1), z.literal(2), z.literal(3)]), daysOverdue: z.number().int().min(1).max(365), feeCents: z.number().int().min(0), templateKey: z.string().min(1).max(100) }).strict();
-const policySchema = z.object({ levels: z.array(levelRuleSchema).min(1).max(3) }).strict();
+const levelRuleSchema = z
+  .object({
+    level: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    daysOverdue: z.number().int().min(1).max(365),
+    minBalanceCents: z.number().int().min(0).optional(),
+    feeCents: z.number().int().min(0),
+    templateKey: z.string().min(1).max(100),
+    action: z.enum(['notice', 'notice_and_task', 'eligible_for_referral']).optional(),
+  })
+  .strict();
+const policySchema = z
+  .object({ levels: z.array(levelRuleSchema).min(1).max(3) })
+  .strict()
+  .superRefine((p, ctx) => {
+    const levels = p.levels.map((l) => l.level);
+    if (new Set(levels).size !== levels.length) ctx.addIssue({ code: 'custom', path: ['levels'], message: 'each level may appear once' });
+    const sorted = [...p.levels].sort((a, b) => a.level - b.level);
+    for (let i = 1; i < sorted.length; i++) if (sorted[i]!.daysOverdue <= sorted[i - 1]!.daysOverdue) ctx.addIssue({ code: 'custom', path: ['levels'], message: 'a higher level needs more days overdue' });
+  });
 const holdSchema = z.object({ reason: z.string().max(500).optional() }).strict();
 const planSchema = z.object({ instalments: z.array(z.object({ dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), amountCents: z.number().int().positive() }).strict()).min(1).max(24) }).strict();
 
