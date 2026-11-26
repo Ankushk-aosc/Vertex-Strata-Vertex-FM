@@ -25,6 +25,10 @@ export interface Principal {
   clientScopes?: string[];
   /** Service principals: the properties the client is limited to (platform.api_clients.scope_property_ids); null = all. */
   clientPropertyIds?: string[] | null;
+  /** True when the current token carries fresh MFA evidence (amr/acr + recent auth_time). */
+  mfaVerified?: boolean;
+  /** True when the current token came from a federated SSO identity provider. */
+  isSso?: boolean;
 }
 
 export interface RoleGrant {

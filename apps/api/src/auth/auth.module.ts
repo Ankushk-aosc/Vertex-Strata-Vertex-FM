@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD, DiscoveryModule } from '@nestjs/core';
 import { ApiClientService } from './api-client.service';
 import { AuthGuard } from './auth.guard';
+import { IdentityFlowsController } from './identity-flows.controller';
+import { IdentityFlowsService } from './identity-flows.service';
 import { IdentityService } from './identity.service';
 import { JwtVerifier } from './jwt-verifier';
 import { KeycloakAdmin } from './keycloak-admin';
@@ -19,13 +21,14 @@ import { PermissionGuard } from './rbac/rbac';
   providers: [
     JwtVerifier,
     IdentityService,
+    IdentityFlowsService,
     ApiClientService,
     KeycloakAdmin,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: ProductGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
   ],
-  controllers: [MeController],
+  controllers: [MeController, IdentityFlowsController],
   exports: [IdentityService],
 })
 export class AuthModule {}

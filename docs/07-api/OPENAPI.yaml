@@ -49,6 +49,178 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {description: No active membership in that tenant, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
 
+  /me/logout:
+    post:
+      tags: [Platform]
+      summary: Revoke active user session and record logout in sessions_audit (GAP-02)
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {loggedOut: {type: boolean}, keycloakRevoked: {type: boolean}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+
+  /platform/tenants:
+    get:
+      tags: [Platform]
+      summary: List all tenants (platform_admin only, GAP-01)
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [provisioning, active, suspended, offboarding, deleted]}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+    post:
+      tags: [Platform]
+      summary: Provision a new tenant (platform_admin only, GAP-01)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug, products]
+              properties:
+                name: {type: string}
+                slug: {type: string}
+                products: {type: array, items: {type: string, enum: [strata, fm]}}
+                timezone: {type: string}
+                currency: {type: string}
+                locale: {type: string}
+                jurisdiction: {type: string}
+                status: {type: string, enum: [provisioning, active]}
+                settings: {type: object}
+      responses:
+        '201': {description: Created}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '409': {description: Conflict}
+
+  /platform/tenants/{id}:
+    get:
+      tags: [Platform]
+      summary: Get tenant details (platform_admin only, GAP-01)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Platform]
+      summary: Update tenant configuration; SSO changes require step-up MFA (GAP-01)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: OK}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+
+  /platform/tenants/{id}/transitions:
+    post:
+      tags: [Platform]
+      summary: Transition tenant lifecycle status (GAP-01)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to]
+              properties:
+                to: {type: string, enum: [provisioning, active, suspended, offboarding, deleted]}
+                reason: {type: string}
+      responses:
+        '200': {description: OK}
+        '409': {description: Invalid transition}
+
+  /platform/tenants/{id}/export:
+    get:
+      tags: [Platform]
+      summary: Export tenant summary for offboarding (GAP-01)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK}
+
+  /identity/invites:
+    get:
+      tags: [Platform]
+      summary: List user invites for the active tenant (GAP-02)
+      responses:
+        '200': {description: OK}
+    post:
+      tags: [Platform]
+      summary: Create a magic-link user invite (GAP-02)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '201': {description: Created}
+
+  /identity/invites/accept:
+    post:
+      tags: [Platform]
+      security: []
+      summary: Accept a one-time magic-link user invite (GAP-02)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [token], properties: {token: {type: string}}}
+      responses:
+        '200': {description: OK}
+
+  /identity/api-clients:
+    get:
+      tags: [Platform]
+      summary: List API clients for the active tenant (GAP-02)
+      responses:
+        '200': {description: OK}
+    post:
+      tags: [Platform]
+      summary: Register an OAuth2 API client for the active tenant (GAP-02)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '201': {description: Created}
+
+  /identity/api-clients/{id}/revoke:
+    post:
+      tags: [Platform]
+      summary: Revoke an API client (GAP-02)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK}
+
+  /identity/home-realm:
+    post:
+      tags: [Platform]
+      security: []
+      summary: Home-realm SSO discovery by email domain (GAP-02)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [email], properties: {email: {type: string, format: email}}}
+      responses:
+        '200': {description: OK}
+
+  /identity/sessions-audit:
+    get:
+      tags: [Platform]
+      summary: List session audit events for the active tenant (GAP-02)
+      responses:
+        '200': {description: OK}
+
   /documents:
     post:
       tags: [Platform]

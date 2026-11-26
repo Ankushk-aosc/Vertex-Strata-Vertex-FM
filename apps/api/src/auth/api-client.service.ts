@@ -69,4 +69,8 @@ export class ApiClientService {
     this.cache.set(clientId, { principal, expiresAt: Date.now() + CACHE_MS });
     return principal;
   }
+
+  forget(clientId: string): void {
+    this.cache.delete(clientId);
+  }
 }
