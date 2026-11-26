@@ -4,6 +4,7 @@ import type { AppConfig } from '../config';
 import { CLOCK, SystemClock } from '../core/clock';
 import { APP_CONFIG } from '../core/config.module';
 import { AuditService } from './audit.service';
+import { InvariantsJob } from './invariants.job';
 import { ChangeRecorder, OutboxService } from './outbox.service';
 import { EVENTS_QUEUE, OutboxRelay } from './relay';
 
@@ -19,8 +20,8 @@ export function redisConnection(url: string) {
 /** Audit + outbox for request handlers and jobs (VX-006). Available everywhere; needs no Redis. */
 @Global()
 @Module({
-  providers: [{ provide: CLOCK, useClass: SystemClock }, AuditService, OutboxService, ChangeRecorder],
-  exports: [CLOCK, AuditService, OutboxService, ChangeRecorder],
+  providers: [{ provide: CLOCK, useClass: SystemClock }, AuditService, OutboxService, ChangeRecorder, InvariantsJob],
+  exports: [CLOCK, AuditService, OutboxService, ChangeRecorder, InvariantsJob],
 })
 export class EventsModule {}
 

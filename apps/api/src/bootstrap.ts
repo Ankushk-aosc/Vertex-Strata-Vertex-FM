@@ -11,6 +11,7 @@ import { AppError } from './core/errors';
 import { healthBody } from './core/health.controller';
 import { PinoNestLogger, createLogger } from './core/logging';
 import { toProblem } from './core/problem.filter';
+import { RateLimiter } from './core/rate-limit';
 import { checkPostgres, checkRedis } from './core/readiness';
 import { type Db, resolveRequestId, resolveTraceId } from './core/request-context';
 
@@ -67,10 +68,37 @@ export async function createApp(options: CreateAppOptions = {}): Promise<NestFas
   });
 
   const fastify = app.getHttpAdapter().getInstance();
+  const limiter = new RateLimiter(config.RATE_LIMIT_MAX, config.RATE_LIMIT_WINDOW_MS);
+  const PROBE_PATHS = new Set(['/health', '/healthz', '/readyz']);
+
   fastify.decorateRequest('traceId', '');
   fastify.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
     req.traceId = resolveTraceId(req.headers.traceparent);
     reply.header('X-Request-Id', req.id);
+    const path = req.url.split('?')[0] ?? '';
+    if (!PROBE_PATHS.has(path)) {
+      const key = `ip:${req.ip ?? 'unknown'}`;
+      const decision = limiter.check(key);
+      if (!decision.allowed) {
+        const problem = toProblem(
+          new AppError(429, 'RATE_LIMITED', { detail: 'Rate limit exceeded. Retry later.', retryAfter: decision.retryAfterSeconds }),
+          req,
+        );
+        return reply
+          .status(429)
+          .header('Retry-After', String(decision.retryAfterSeconds))
+          .header('Content-Type', 'application/problem+json; charset=utf-8')
+          .send(JSON.stringify(problem));
+      }
+    }
+  });
+  // SEC-15: API security headers on every response.
+  fastify.addHook('onSend', async (_req: FastifyRequest, reply: FastifyReply) => {
+    reply.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('Referrer-Policy', 'no-referrer');
   });
   // One summary line per request (LOGGING.md). Headers and bodies are never logged.
   fastify.addHook('onResponse', async (req: FastifyRequest, reply: FastifyReply) => {
