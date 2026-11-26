@@ -7,7 +7,8 @@
 import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { KeycloakAdmin } from '../../src/auth/keycloak-admin';
 import { createApp } from '../../src/bootstrap';
 import { LogCapture } from '../support/log-capture';
 import { type TestIdentity, type TestIssuer, asTenant, createActiveTenant, createIdentity, startTestIssuer } from '../support/test-issuer';
@@ -62,10 +63,14 @@ beforeAll(async () => {
   issuer = await startTestIssuer();
   process.env.OIDC_JWKS_URL = issuer.jwksUrl;
   process.env.AUTH_ROLE_CACHE_SECONDS = '0';
-  process.env.KEYCLOAK_ADMIN_CLIENT_SECRET = '';
   app = await createApp({ logDestination: new LogCapture() });
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
+  // Logout revokes sessions through Keycloak's admin API. CI runs no Keycloak, and an empty
+  // KEYCLOAK_ADMIN_CLIENT_SECRET does not switch it off (local config drops empty values and uses the dev
+  // default), so only that external call is replaced: it reports "not revoked", as when no secret is set.
+  // The logout route, sessions_audit and tenant isolation below run for real.
+  vi.spyOn(app.get(KeycloakAdmin), 'logoutUser').mockResolvedValue(false);
 });
 
 afterAll(async () => {
