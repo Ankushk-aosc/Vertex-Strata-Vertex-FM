@@ -5,7 +5,10 @@
  * Strata screens (VX-063, VX-065) are added here under /app/strata/*, /portal and /pay.
  */
 import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
+import { ApprovalsPage } from './approvals';
 import { AgedDebtorsPage, StrataDashboardPage } from './dashboard';
+import { ArrearsPage, LeviesPage } from './levies-arrears';
+import { OwnersPage, SchemeDetailPage, SchemesPage } from './schemes';
 
 export const strataProduct: ProductDefinition = {
   product: 'strata',
@@ -17,6 +20,7 @@ export const strataProduct: ProductDefinition = {
       items: [
         { label: 'Dashboard', to: '/app/strata/dashboard', anyOf: ['strata.report.run'] },
         { label: 'Schemes', to: '/app/strata/schemes', anyOf: ['strata.scheme.read'] },
+        { label: 'Owners', to: '/app/strata/owners', anyOf: ['strata.contact.manage'] },
         { label: 'Levies', to: '/app/strata/levies', anyOf: ['strata.levy.issue', 'strata.budget.edit'] },
         { label: 'Receipts', to: '/app/strata/receipts', anyOf: ['strata.payment.create'] },
         { label: 'Banking & reconciliation', to: '/app/strata/banking', anyOf: ['strata.bank.reconcile'] },
@@ -33,7 +37,13 @@ export const strataProduct: ProductDefinition = {
   routes: (parents) => ({
     app: [
       appPage(parents, '/strata/dashboard', StrataDashboardPage),
+      appPage(parents, '/strata/schemes', SchemesPage),
+      appPage(parents, '/strata/schemes/$schemeId', SchemeDetailPage),
+      appPage(parents, '/strata/owners', OwnersPage),
+      appPage(parents, '/strata/levies', LeviesPage),
+      appPage(parents, '/strata/arrears', ArrearsPage),
       appPage(parents, '/strata/reports', AgedDebtorsPage),
+      appPage(parents, '/common/approvals', ApprovalsPage),
     ],
     root: [
       // Owner portal PWA (VX-065) and the public pay-link page (no session; the token authorises).

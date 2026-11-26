@@ -202,4 +202,4 @@ export function useApi(): Api {
   return (useRouter().options.context as RouterContext).api;
 }
 
-export { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient };
+export { QueryClient, QueryClientProvider, useMutation, useParams, useQuery, useQueryClient, useRouter };

@@ -8,6 +8,6 @@ export * from './auth';
 export * from './config';
 export * from './menu';
 export * from './ProductApp';
-export { type ProductDefinition, type ProductRouteParents, type RouterContext, appPage, placeholderArea, requireSession, useApi, useMutation, useQuery, useQueryClient } from './router';
+export { type ProductDefinition, type ProductRouteParents, type RouterContext, appPage, placeholderArea, requireSession, useApi, useMutation, useParams, useQuery, useQueryClient, useRouter } from './router';
 export * from './shell';
 export { bootProductApp } from './boot';

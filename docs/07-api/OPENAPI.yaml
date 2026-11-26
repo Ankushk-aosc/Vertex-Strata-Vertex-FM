@@ -159,6 +159,14 @@ paths:
         '201': {description: Created (funds, chart of accounts, trust account and portal provisioned), content: {application/json: {schema: {$ref: '#/components/schemas/Scheme'}}}}
         '409': {description: Duplicate registration number}
         '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/schemes/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.scheme.read
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Scheme'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
   /strata/schemes/{id}/lots:
     get:
       tags: [Strata]
@@ -174,6 +182,12 @@ paths:
       responses:
         '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Lot'}}}}
   /strata/lots/{id}/ownerships:
+    get:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, lotId: {type: string, format: uuid}, contactId: {type: string, format: uuid}, contactName: {type: string}, validFrom: {type: string, format: date}, validTo: {type: [string, 'null']}, sharePct: {type: number}, ownershipType: {type: string}}}}}}}}}
     post:
       tags: [Strata]
       x-permission: strata.contact.manage
@@ -184,6 +198,55 @@ paths:
             schema: {type: object, required: [contactId, validFrom], properties: {contactId: {type: string, format: uuid}, validFrom: {type: string, format: date}, sharePct: {type: number, minimum: 0.01, maximum: 100}, ownershipType: {type: string, enum: [owner_occupier, investor, company]}, endCurrentOwnership: {type: boolean, default: true}}}
       responses:
         '201': {description: Created}
+  /strata/ownerships/{id}/end:
+    post:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [validTo], properties: {validTo: {type: string, format: date}}}}}}
+      responses:
+        '200': {description: Ended}
+  /contacts:
+    get:
+      tags: [Common]
+      x-permission: strata.contact.manage
+      parameters: [{name: q, in: query, schema: {type: string}}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, kind: {type: string}, displayName: {type: string}, email: {type: [string, 'null']}, phone: {type: [string, 'null']}}}}}}}}}
+    post:
+      tags: [Common]
+      x-permission: strata.contact.manage
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [kind], properties: {kind: {type: string, enum: [person, company]}, firstName: {type: string}, lastName: {type: string}, companyName: {type: string}, email: {type: string}, phone: {type: string}}}}}}
+      responses:
+        '201': {description: Created}
+  /strata/schemes/{id}/budgets:
+    get:
+      tags: [Strata]
+      x-permission: strata.budget.edit
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/Budget'}}}}}}}
+    post:
+      tags: [Strata]
+      x-permission: strata.budget.edit
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [fiscalYear], properties: {fiscalYear: {type: integer}, lines: {type: array, items: {type: object, required: [fund, accountCode, amountCents], properties: {fund: {type: string, enum: [admin, capital_works]}, accountCode: {type: string}, amountCents: {type: integer}, note: {type: string}}}}}}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Budget'}}}}
+  /strata/budgets/{id}/propose:
+    post:
+      tags: [Strata]
+      x-permission: strata.budget.edit
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Proposed, content: {application/json: {schema: {$ref: '#/components/schemas/Budget'}}}}
+  /strata/schemes/{id}/levy-schedules:
+    get:
+      tags: [Strata]
+      x-permission: strata.ledger.read
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, budgetId: {type: string, format: uuid}, instalment: {type: integer}, dueDate: {type: string, format: date}, fund: {type: string}, totalCents: {type: integer}}}}}}}}}
   /strata/budgets/{id}/approve:
     post:
       tags: [Strata]
@@ -278,6 +341,42 @@ paths:
       requestBody: {content: {application/json: {schema: {type: object, required: [provider], properties: {provider: {type: string, example: mock-collections}, note: {type: string}}}}}}
       responses:
         '201': {description: Referral created}
+  /strata/schemes/{id}/arrears-cases:
+    get:
+      tags: [Strata]
+      x-permission: strata.arrears.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/ArrearsCase'}}}}}}}
+  /strata/schemes/{id}/arrears/evaluate:
+    post:
+      tags: [Strata]
+      x-permission: strata.arrears.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Evaluated}
+  /strata/arrears-cases/{id}/hold:
+    post:
+      tags: [Strata]
+      x-permission: strata.arrears.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody: {content: {application/json: {schema: {type: object, properties: {reason: {type: string}}}}}}
+      responses:
+        '200': {description: Held}
+  /strata/arrears-cases/{id}/release:
+    post:
+      tags: [Strata]
+      x-permission: strata.arrears.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Released}
+  /strata/arrears-cases/{id}/refer:
+    post:
+      tags: [Strata]
+      x-permission: strata.arrears.refer
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Referred}
         '409': {description: Case not at referral-eligible level}
   /strata/supplier-invoices:
     post:
@@ -371,6 +470,14 @@ paths:
       responses:
         '201': {description: Redirect URL to payment provider, content: {application/json: {schema: {type: object, properties: {checkoutUrl: {type: string, format: uri}, amount: {$ref: '#/components/schemas/Money'}}}}}}
 
+  /approvals:
+    get:
+      tags: [Common]
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [pending, approved, rejected, expired, cancelled]}}
+        - {name: mine, in: query, schema: {type: string, enum: ['true', 'false']}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/ApprovalRequest'}}}}}}}
   /approvals/{id}/decision:
     post:
       tags: [Common]
