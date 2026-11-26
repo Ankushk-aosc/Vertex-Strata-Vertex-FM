@@ -5,7 +5,7 @@ import { APP_CONFIG } from '../core/config.module';
 import { DB, TenantTransaction } from '../core/database';
 import { Errors } from '../core/errors';
 import type { Db, Principal, RoleGrant } from '../core/request-context';
-import type { AccessTokenClaims } from './jwt-verifier';
+import { type AccessTokenClaims, hasStepUpMfa, isSsoToken } from './jwt-verifier';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -24,9 +24,22 @@ interface UserRow {
  *  - role assignments are read from the database, never from the token.
  * Results are cached for AUTH_ROLE_CACHE_SECONDS, so a revoked role stops working within that window (RBAC-N14).
  */
+interface TenantSsoSettings {
+  localPasswordDisabled?: boolean;
+  domains?: string[];
+  idpAlias?: string;
+}
+
+function ssoRequiredForUser(sso: TenantSsoSettings | undefined, email: string | null): boolean {
+  if (!sso?.localPasswordDisabled) return false;
+  if (!sso.domains?.length) return true;
+  const domain = email?.split('@')[1]?.toLowerCase();
+  return Boolean(domain && sso.domains.some((d) => d.toLowerCase() === domain));
+}
+
 @Injectable()
 export class IdentityService {
-  private readonly cache = new Map<string, { principal: Principal; expiresAt: number }>();
+  private readonly cache = new Map<string, { principal: Principal; sso?: TenantSsoSettings; email: string | null; expiresAt: number }>();
 
   constructor(
     @Inject(DB) private readonly db: Db,
@@ -38,11 +51,21 @@ export class IdentityService {
     const tenantId = claims.tid;
     if (!tenantId || !UUID.test(tenantId)) throw Errors.unauthenticated('The token has no active tenant', true);
 
+    const isSso = isSsoToken(claims);
+    const mfaVerified = hasStepUpMfa(claims);
     const key = `${claims.sub}|${tenantId}`;
     const hit = this.cache.get(key);
-    if (hit && hit.expiresAt > Date.now()) return hit.principal;
+    if (hit && hit.expiresAt > Date.now()) {
+      if (ssoRequiredForUser(hit.sso, hit.email) && !isSso) {
+        throw Errors.unauthenticated('Local password login is disabled for this SSO domain', true);
+      }
+      return { ...hit.principal, mfaVerified, isSso };
+    }
 
-    const tenant = (await sql<{ status: string; products: string[] }>`SELECT status, products FROM platform.tenants WHERE id = ${tenantId}`.execute(this.db)).rows[0];
+    const tenant = (
+      await sql<{ status: string; products: string[]; settings: { sso?: TenantSsoSettings } | null }>`
+        SELECT status, products, settings FROM platform.tenants WHERE id = ${tenantId}`.execute(this.db)
+    ).rows[0];
     if (tenant?.status !== 'active') throw Errors.unauthenticated('The tenant is not active', true);
 
     let user = (await sql<UserRow>`SELECT id, email, name, status FROM platform.users WHERE kc_subject = ${claims.sub}`.execute(this.db)).rows[0];
@@ -52,6 +75,18 @@ export class IdentityService {
       linkByEmail = Boolean(user);
     }
     if (!user || user.status !== 'active') throw Errors.unauthenticated('The user is not registered or is disabled', true);
+
+    const sso = tenant.settings?.sso;
+    if (ssoRequiredForUser(sso, user.email) && !isSso) {
+      await this.tenantTx.run(
+        (tx) =>
+          sql`
+            INSERT INTO platform.sessions_audit (id, tenant_id, user_id, action, metadata)
+            VALUES (gen_random_uuid(), ${tenantId}, ${user!.id}, 'sso_blocked', ${JSON.stringify({ email: user!.email })}::jsonb)`.execute(tx),
+        { tenantId },
+      );
+      throw Errors.unauthenticated('Local password login is disabled for this SSO domain', true);
+    }
 
     const access = await this.tenantTx.run(
       async (tx) => {
@@ -71,7 +106,7 @@ export class IdentityService {
       await sql`UPDATE platform.users SET kc_subject = ${claims.sub} WHERE id = ${user.id} AND kc_subject IS NULL`.execute(this.db);
     }
 
-    const principal: Principal = {
+    const base: Principal = {
       tenantId,
       actorId: user.id,
       actorType: 'user',
@@ -81,9 +116,9 @@ export class IdentityService {
       products: tenant.products,
     };
     if (this.config.AUTH_ROLE_CACHE_SECONDS > 0) {
-      this.cache.set(key, { principal, expiresAt: Date.now() + this.config.AUTH_ROLE_CACHE_SECONDS * 1000 });
+      this.cache.set(key, { principal: base, sso, email: user.email, expiresAt: Date.now() + this.config.AUTH_ROLE_CACHE_SECONDS * 1000 });
     }
-    return principal;
+    return { ...base, mfaVerified, isSso };
   }
 
   /** Drops cached principals for a Keycloak subject (after a tenant switch). */

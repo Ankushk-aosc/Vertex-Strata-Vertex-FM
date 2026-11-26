@@ -69,9 +69,8 @@ const EXTRA_QUERY: Record<string, (ids: Record<string, string>) => string> = {
 
 describe('TEN-01: GET by id across tenants (generated over every route)', () => {
   it('every GET /…/:id route returns 404 for another tenant’s id, and every such route is covered', async () => {
-    // /pay/:token is public and bearer-token scoped by design (the token names its tenant and lot; SEC-18 is tested in
-    // strata-finance.test.ts), so a caller's tenant does not apply to it.
-    const routes = listRoutes(h.app).filter((r) => r.method === 'GET' && r.path.includes('/:') && !r.path.startsWith('/pay/'));
+    // /pay/:token is public and bearer-token scoped by design; /platform/tenants/:id is platform_admin cross-tenant by design (TENANCY.md).
+    const routes = listRoutes(h.app).filter((r) => r.method === 'GET' && r.path.includes('/:') && !r.path.startsWith('/pay/') && !r.path.startsWith('/platform/tenants/'));
     expect(routes.length).toBeGreaterThan(10);
     const unmapped: string[] = [];
     const leaks: string[] = [];
