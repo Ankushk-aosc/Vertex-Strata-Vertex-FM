@@ -53,7 +53,7 @@ beforeAll(async () => {
 
   const glRes = await h.call('GET', `/strata/schemes/${schemeId}/gl-accounts`, { role: 'strata_accountant' });
   expect(glRes.statusCode).toBe(200);
-  accountId = glRes.json().data[0].id;
+  accountId = glRes.json().data.find((a: { code: string }) => a.code === '5200').id; // invoices code to a 5xxx expense account
 
   const supRes = await h.call('POST', '/suppliers', {
     role: 'fm_manager',

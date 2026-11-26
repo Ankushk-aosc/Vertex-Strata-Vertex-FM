@@ -1,11 +1,13 @@
 /**
- * Strata Supplier Invoices & Payment Batches API (VX-026; FR-ST-16, FR-ST-17).
+ * Strata Supplier Invoices & Payment Batches API (VX-026; FR-ST-16, FR-ST-17). Rules are in InvoicesService.
+ * Payment batches move money, so they need an Idempotency-Key (OPENAPI).
  */
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { Permission } from '../../auth/rbac/rbac';
 import { TenantTransaction } from '../../core/database';
 import { Errors } from '../../core/errors';
+import { Idempotent } from '../../core/idempotency';
 import { currentContext } from '../../core/request-context';
 import { ZodPipe } from '../../core/validation';
 import { InvoicesService } from './invoices.service';
@@ -59,6 +61,7 @@ export class InvoicesController {
 
   @Post('payment-batches')
   @Permission('strata.payment_batch.submit')
+  @Idempotent()
   submitBatch(@Body(new ZodPipe(batchSchema)) body: z.infer<typeof batchSchema>) {
     const actorId = currentContext()?.principal?.actorId;
     if (!actorId) throw Errors.unauthenticated();
