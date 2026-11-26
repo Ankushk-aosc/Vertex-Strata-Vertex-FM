@@ -1,19 +1,50 @@
+/**
+ * Strata reports (VX-070; docs/11-reporting/REPORT_SPECIFICATION.md RPT-ST-01, KPI_CATALOG.md KPI-ST-01/02/03/05/09/10).
+ *
+ * Aged Debtors (RPT-ST-01, EV-028 layout, own styling):
+ * - Open lot charges, aged from their due date into 1–30 / 31–60 / 61–90 / 91+ days at `asAt`.
+ * - Grouped by Type: "Levy" = charges posted to 1200 Levies receivable (levies and penalty interest), "Sundry" =
+ *   charges posted to 1210 Sundry receivable (sundry charges and fees). Grouping by receivable account is INFERRED,
+ *   so each group total can be checked against the ledger (FIN-10).
+ * - Columns: Building/Floor/Lot No. · Unit · Name · Type · Debtor Level · the four buckets · Total; group totals,
+ *   grand total, "This report is gross of GST", and a footer with report name, scheme, printed date and page x of y.
+ * - "Excludes Unpresented Transactions" (default on) is printed as the spec says, but what it should filter is not
+ *   specified anywhere (UNKNOWN), so it changes no figures yet (flagged).
+ *
+ * Dashboard KPIs: arrears total and buckets (KPI-ST-01/02, from open charges), paid-in-full % (KPI-ST-03),
+ * trust cash = Σ ledger 1000, also per fund (KPI-ST-05; receipt cash lines carry no fund, so most cash is reported as
+ * unassigned — flagged), invoices awaiting approval (KPI-ST-09), unreconciled bank lines (KPI-ST-10).
+ *
+ * Both are limited to schemes the caller can reach for strata.report.run; a named scheme outside it is 404.
+ */
 import { Inject, Injectable } from '@nestjs/common';
 import { localDate } from '@vertex/domain-kit';
 import { sql } from 'kysely';
+import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
 import { CLOCK, type Clock } from '../../core/clock';
 import { TenantTransaction } from '../../core/database';
 import { Errors } from '../../core/errors';
 import { renderTextPdf } from '../../core/pdf';
-import { type Tx } from '../../core/request-context';
+import { type Tx, currentContext } from '../../core/request-context';
 import { ageCharges } from '../domain/receivables';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = Record<string, any>;
+
+export type ChargeGroup = 'Levy' | 'Sundry';
+/** Charge type → report group, following the receivable account each type posts to. */
+export const CHARGE_GROUP: Record<string, ChargeGroup> = { levy: 'Levy', penalty: 'Levy', sundry: 'Sundry', fee: 'Sundry' };
 
 export interface AgedDebtorRow {
   lotId: string;
   lotNumber: string;
   unitLabel: string | null;
+  buildingName: string | null;
+  floorLabel: string | null;
+  /** "Building/Floor/Lot No." as printed; a missing part prints as "-". */
+  location: string;
   ownerName: string;
-  chargeGroup: 'Levy' | 'Sundry';
+  chargeGroup: ChargeGroup;
   debtorLevel: number;
   days1to30: number;
   days31to60: number;
@@ -21,6 +52,11 @@ export interface AgedDebtorRow {
   days91plus: number;
   totalCents: number;
 }
+
+const iso = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d));
+const naturalLot = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+
+export const AGED_DEBTORS_COLUMNS = ['Building/Floor/Lot No.', 'Unit', 'Name', 'Type', 'Debtor Level', '1 to 30 days', '31 to 60 days', '61 to 90 days', '91+ days (From Due Date)', 'Total'] as const;
 
 @Injectable()
 export class StrataReportsService {
@@ -33,17 +69,40 @@ export class StrataReportsService {
     return this.tenantTx.current();
   }
 
+  private async tenant() {
+    const t = await this.tx.selectFrom('platform.tenants').select(['timezone', 'currency']).where('id', '=', this.tenantTx.currentTenantId()).executeTakeFirst();
+    return { timezone: (t?.timezone as string | undefined) ?? 'Australia/Brisbane', currency: ((t?.currency as string) ?? 'AUD').trim() };
+  }
+
+  /** Schemes the caller can reach for strata.report.run (all of them for the worker). */
+  private reachableSchemes() {
+    const scope = scopeOf(currentContext()?.principal, 'strata.report.run');
+    return this.tx
+      .selectFrom('strata.schemes')
+      .selectAll()
+      .where('deleted_at', 'is', null)
+      .where((eb) => scopeWhere(eb, { ...scope, lotIds: [], ownLotsOf: undefined }, { scheme: 'id' }));
+  }
+
   /** RPT-ST-01 Aged Debtors report (EV-028). */
   async agedDebtors(schemeId: string, opts: { asAt?: string; excludeUnpresented?: boolean } = {}) {
-    const scheme = await this.tx.selectFrom('strata.schemes').select(['id', 'name', 'registration_no', 'address']).where('id', '=', schemeId).where('deleted_at', 'is', null).executeTakeFirst();
+    const scheme = (await this.reachableSchemes().where('id', '=', schemeId).executeTakeFirst()) as Row | undefined;
     if (!scheme) throw Errors.notFound('Scheme not found');
 
-    const tenant = await this.tx.selectFrom('platform.tenants').select(['timezone', 'currency']).where('id', '=', this.tenantTx.currentTenantId()).executeTakeFirst();
-    const asAt = opts.asAt ?? localDate(this.clock.now(), tenant?.timezone ?? 'Australia/Brisbane');
-    const currency = ((tenant?.currency as string) ?? 'AUD').trim();
+    const tenant = await this.tenant();
+    const asAt = opts.asAt ?? localDate(this.clock.now(), tenant.timezone);
     const excludeUnpresented = opts.excludeUnpresented ?? true;
 
-    const lots = await this.tx.selectFrom('strata.lots').select(['id', 'lot_number', 'unit_label']).where('scheme_id', '=', schemeId).where('deleted_at', 'is', null).orderBy(sql`lot_number::int`).execute();
+    const lots = (
+      await this.tx
+        .selectFrom('strata.lots as l')
+        .leftJoin('strata.buildings as b', 'b.id', 'l.building_id')
+        .select(['l.id', 'l.lot_number', 'l.unit_label', 'l.floor_label', 'b.name as building_name'])
+        .where('l.scheme_id', '=', schemeId)
+        .where('l.deleted_at', 'is', null)
+        .execute()
+    ).sort((a, b) => naturalLot(String(a.lot_number), String(b.lot_number)));
+
     const charges = await this.tx
       .selectFrom('strata.charges')
       .select(['lot_id', 'type', 'outstanding_cents', 'due_date'])
@@ -53,17 +112,20 @@ export class StrataReportsService {
       .where('status', 'not in', ['paid', 'written_off', 'void'])
       .execute();
 
-    const cases = await this.tx.selectFrom('strata.arrears_cases').select(['lot_id', 'level']).execute();
+    const lotIds = lots.map((l) => l.id as string);
+    const cases = lotIds.length ? await this.tx.selectFrom('strata.arrears_cases').select(['lot_id', 'level']).where('lot_id', 'in', lotIds).execute() : [];
     const levelByLot = new Map(cases.map((c) => [c.lot_id as string, Number(c.level)]));
 
-    const ownerships = await this.tx
-      .selectFrom('strata.ownerships as o')
-      .innerJoin('platform.contacts as c', 'c.id', 'o.contact_id')
-      .select(['o.lot_id', 'o.is_primary', 'c.first_name', 'c.last_name', 'c.company_name'])
-      .where('o.valid_from', '<=', asAt)
-      .where((eb) => eb.or([eb('o.valid_to', 'is', null), eb('o.valid_to', '>=', asAt)]))
-      .execute();
-
+    const ownerships = lotIds.length
+      ? await this.tx
+          .selectFrom('strata.ownerships as o')
+          .innerJoin('platform.contacts as c', 'c.id', 'o.contact_id')
+          .select(['o.lot_id', 'o.is_primary', 'c.first_name', 'c.last_name', 'c.company_name'])
+          .where('o.lot_id', 'in', lotIds)
+          .where('o.valid_from', '<=', asAt)
+          .where((eb) => eb.or([eb('o.valid_to', 'is', null), eb('o.valid_to', '>=', asAt)]))
+          .execute()
+      : [];
     const ownerByLot = new Map<string, string>();
     for (const o of ownerships) {
       const name = (o.company_name as string | null) ?? ([o.first_name, o.last_name].filter(Boolean).join(' ') || 'Owner');
@@ -74,20 +136,19 @@ export class StrataReportsService {
     for (const lot of lots) {
       const lotCharges = charges.filter((c) => c.lot_id === lot.id);
       for (const group of ['Levy', 'Sundry'] as const) {
-        const subset = lotCharges.filter((c) => (group === 'Levy' ? c.type === 'levy' : c.type !== 'levy'));
+        const subset = lotCharges.filter((c) => (CHARGE_GROUP[c.type as string] ?? 'Sundry') === group);
         if (!subset.length) continue;
-        const aged = ageCharges(
-          subset.map((c) => ({
-            dueDate: c.due_date instanceof Date ? c.due_date.toISOString().slice(0, 10) : String(c.due_date),
-            outstandingCents: Number(c.outstanding_cents),
-          })),
-          asAt,
-        );
+        const aged = ageCharges(subset.map((c) => ({ dueDate: iso(c.due_date), outstandingCents: Number(c.outstanding_cents) })), asAt);
         if (aged.totalOverdue <= 0) continue;
+        const buildingName = (lot.building_name as string | null) ?? null;
+        const floorLabel = (lot.floor_label as string | null) ?? null;
         rows.push({
           lotId: lot.id as string,
           lotNumber: String(lot.lot_number),
           unitLabel: (lot.unit_label as string | null) ?? null,
+          buildingName,
+          floorLabel,
+          location: `${buildingName ?? '-'}/${floorLabel ?? '-'}/${lot.lot_number}`,
           ownerName: ownerByLot.get(lot.id as string) ?? 'Unknown Owner',
           chargeGroup: group,
           debtorLevel: levelByLot.get(lot.id as string) ?? 0,
@@ -110,15 +171,21 @@ export class StrataReportsService {
 
     const levyRows = rows.filter((r) => r.chargeGroup === 'Levy');
     const sundryRows = rows.filter((r) => r.chargeGroup === 'Sundry');
+    // jsonb does not keep key order, so the parts are read by name.
+    const a = (scheme.address ?? {}) as Record<string, unknown>;
+    const address = ['line1', 'line2', 'suburb', 'state', 'postcode'].map((k) => a[k]).filter((v): v is string => typeof v === 'string' && v.length > 0).join(', ');
 
     return {
-      schemeId: scheme.id,
-      schemeName: scheme.name,
-      registrationNo: scheme.registration_no,
+      schemeId: scheme.id as string,
+      schemeName: scheme.name as string,
+      registrationNo: scheme.registration_no as string,
+      address,
       asAt,
-      currency,
+      printedAt: localDate(this.clock.now(), tenant.timezone),
+      currency: tenant.currency,
       excludeUnpresented,
       note: 'This report is gross of GST',
+      columns: [...AGED_DEBTORS_COLUMNS],
       levyRows,
       levyTotal: sum(levyRows),
       sundryRows,
@@ -128,105 +195,107 @@ export class StrataReportsService {
   }
 
   agedDebtorsCsv(report: Awaited<ReturnType<StrataReportsService['agedDebtors']>>): string {
-    const header = 'group,lot_number,unit,owner,debtor_level,1_30_cents,31_60_cents,61_90_cents,91_plus_cents,total_cents';
-    const lines = [...report.levyRows, ...report.sundryRows].map((r) => [r.chargeGroup, r.lotNumber, r.unitLabel ?? '', `"${r.ownerName.replace(/"/g, '""')}"`, r.debtorLevel, r.days1to30, r.days31to60, r.days61to90, r.days91plus, r.totalCents].join(','));
+    const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
+    const header = 'group,building,floor,lot_number,unit,owner,debtor_level,1_30_cents,31_60_cents,61_90_cents,91_plus_cents,total_cents';
+    const lines = [...report.levyRows, ...report.sundryRows].map((r) => [r.chargeGroup, q(r.buildingName ?? ''), q(r.floorLabel ?? ''), r.lotNumber, r.unitLabel ?? '', q(r.ownerName), r.debtorLevel, r.days1to30, r.days31to60, r.days61to90, r.days91plus, r.totalCents].join(','));
     return [header, ...lines].join('\n');
   }
 
   agedDebtorsPdf(report: Awaited<ReturnType<StrataReportsService['agedDebtors']>>): Buffer {
     const fmt = (c: number) => `$${(c / 100).toFixed(2)}`;
+    const amounts = (t: { days1to30: number; days31to60: number; days61to90: number; days91plus: number; totalCents: number }) => [fmt(t.days1to30), fmt(t.days31to60), fmt(t.days61to90), fmt(t.days91plus), fmt(t.totalCents)].join(' | ');
+    const rule = '--------------------------------------------------------------------------------';
+    const group = (name: ChargeGroup, rows: AgedDebtorRow[], total: Parameters<typeof amounts>[0]) =>
+      rows.length ? [name, ...rows.map((r) => `${r.location} | ${r.unitLabel ?? '-'} | ${r.ownerName} | ${r.chargeGroup} | L${r.debtorLevel} | ${amounts(r)}`), `${name} Total | ${amounts(total)}`, ''] : [];
     const lines = [
-      `${report.schemeName} (${report.registrationNo})`,
-      `AGED DEBTORS as at ${report.asAt}${report.excludeUnpresented ? ' (Excludes Unpresented Transactions)' : ''}`,
+      `${report.schemeName} ${report.registrationNo}`,
+      ...(report.address ? [report.address] : []),
+      'AGED DEBTORS',
+      `as at ${report.asAt}${report.excludeUnpresented ? ' (Excludes Unpresented Transactions)' : ''}`,
+      rule,
+      report.columns.join(' | '),
+      rule,
+      ...group('Levy', report.levyRows, report.levyTotal),
+      ...group('Sundry', report.sundryRows, report.sundryTotal),
+      rule,
+      `Grand Total | ${amounts(report.grandTotal)} (${report.currency})`,
       report.note,
-      '--------------------------------------------------------------------------------',
-      'Lot | Unit | Owner | Group | Lvl | 1-30 | 31-60 | 61-90 | 91+ | Total',
-      ...[...report.levyRows, ...report.sundryRows].map((r) => `${r.lotNumber} | ${r.unitLabel ?? '-'} | ${r.ownerName} | ${r.chargeGroup} | L${r.debtorLevel} | ${fmt(r.days1to30)} | ${fmt(r.days31to60)} | ${fmt(r.days61to90)} | ${fmt(r.days91plus)} | ${fmt(r.totalCents)}`),
-      '--------------------------------------------------------------------------------',
-      `Levy Total: ${fmt(report.levyTotal.totalCents)}  |  Sundry Total: ${fmt(report.sundryTotal.totalCents)}`,
-      `Grand Total: ${fmt(report.grandTotal.totalCents)} (${report.currency})`,
     ];
-    return renderTextPdf(`Aged Debtors - ${report.schemeName}`, lines);
+    return renderTextPdf(`Aged Debtors - ${report.schemeName}`, lines, { footer: `Aged Debtors - ${report.schemeName} ${report.registrationNo} - Printed ${report.printedAt}` });
   }
 
-  /** DB-ST-01 Strata dashboard KPIs (KPI-ST-01/02/03/05/09/10). */
+  /** DB-ST-01 Strata dashboard KPIs (KPI-ST-01/02/03/05/09/10) over the reachable schemes, or one of them. */
   async dashboard(opts: { schemeId?: string; asAt?: string } = {}) {
-    if (opts.schemeId) {
-      const scheme = await this.tx.selectFrom('strata.schemes').select('id').where('id', '=', opts.schemeId).where('deleted_at', 'is', null).executeTakeFirst();
-      if (!scheme) throw Errors.notFound('Scheme not found');
-    }
+    let schemesQ = this.reachableSchemes();
+    if (opts.schemeId) schemesQ = schemesQ.where('id', '=', opts.schemeId);
+    const schemes = (await schemesQ.execute()) as Row[];
+    if (opts.schemeId && !schemes.length) throw Errors.notFound('Scheme not found');
+    const schemeIds = schemes.map((s) => s.id as string);
 
-    const tenant = await this.tx.selectFrom('platform.tenants').select(['timezone', 'currency']).where('id', '=', this.tenantTx.currentTenantId()).executeTakeFirst();
-    const asAt = opts.asAt ?? localDate(this.clock.now(), tenant?.timezone ?? 'Australia/Brisbane');
-    const currency = ((tenant?.currency as string) ?? 'AUD').trim();
+    const tenant = await this.tenant();
+    const asAt = opts.asAt ?? localDate(this.clock.now(), tenant.timezone);
+    const none = ['00000000-0000-0000-0000-000000000000'];
+    const ids = schemeIds.length ? schemeIds : none;
 
-    let chargesQ = this.tx
+    const openCharges = await this.tx
       .selectFrom('strata.charges')
       .select(['scheme_id', 'lot_id', 'outstanding_cents', 'due_date'])
+      .where('scheme_id', 'in', ids)
       .where('outstanding_cents', '>', 0)
-      .where('status', 'not in', ['paid', 'written_off', 'void']);
-    if (opts.schemeId) chargesQ = chargesQ.where('scheme_id', '=', opts.schemeId);
-    const openCharges = await chargesQ.execute();
+      .where('status', 'not in', ['paid', 'written_off', 'void'])
+      .execute();
+    const aged = ageCharges(openCharges.map((c) => ({ dueDate: iso(c.due_date), outstandingCents: Number(c.outstanding_cents) })), asAt);
+    const overdue = openCharges.filter((c) => iso(c.due_date) < asAt);
+    const overdueLotIds = new Set(overdue.filter((c) => c.lot_id).map((c) => c.lot_id as string));
 
-    const aged = ageCharges(
-      openCharges.map((c) => ({
-        dueDate: c.due_date instanceof Date ? c.due_date.toISOString().slice(0, 10) : String(c.due_date),
-        outstandingCents: Number(c.outstanding_cents),
-      })),
-      asAt,
-    );
-
-    const overdueLotIds = new Set(openCharges.filter((c) => (c.due_date instanceof Date ? c.due_date.toISOString().slice(0, 10) : String(c.due_date)) < asAt && c.lot_id).map((c) => c.lot_id as string));
-
-    let lotsQ = this.tx.selectFrom('strata.lots').select('id').where('deleted_at', 'is', null);
-    if (opts.schemeId) lotsQ = lotsQ.where('scheme_id', '=', opts.schemeId);
-    const totalLots = (await lotsQ.execute()).length;
+    const totalLots = Number((await this.tx.selectFrom('strata.lots').select(sql<string>`count(*)`.as('n')).where('scheme_id', 'in', ids).where('deleted_at', 'is', null).executeTakeFirst())?.n ?? 0);
     const paidLots = Math.max(0, totalLots - overdueLotIds.size);
     const paidInFullPct = totalLots > 0 ? Number(((paidLots / totalLots) * 100).toFixed(1)) : 100;
 
-    // KPI-ST-05: Trust cash (GL 1000 debit - credit)
-    let cashQ = this.tx
+    // KPI-ST-05: trust cash = Σ (DR − CR) on 1000, in total and per fund.
+    const cash = await this.tx
       .selectFrom('strata.ledger_lines as l')
       .innerJoin('strata.gl_accounts as a', 'a.id', 'l.account_id')
-      .select([sql<string>`COALESCE(SUM(l.debit_cents - l.credit_cents), 0)`.as('cash_cents')])
-      .where('a.code', '=', '1000');
-    if (opts.schemeId) cashQ = cashQ.where('l.scheme_id', '=', opts.schemeId);
-    const cashRow = await cashQ.executeTakeFirst();
-    const trustCashCents = Number(cashRow?.cash_cents ?? 0);
-
-    // KPI-ST-09: Invoices awaiting approval
-    let invQ = this.tx.selectFrom('strata.supplier_invoices').select(['amount_cents']).where('status', '=', 'pending_approval');
-    if (opts.schemeId) invQ = invQ.where('scheme_id', '=', opts.schemeId);
-    const pendingInvs = await invQ.execute();
-
-    // KPI-ST-10: Unreconciled bank lines
-    let bankQ = this.tx
-      .selectFrom('strata.bank_transactions as t')
-      .innerJoin('strata.bank_accounts as b', 'b.id', 't.bank_account_id')
-      .select(['t.id'])
-      .where('t.status', 'in', ['unmatched', 'suggested']);
-    if (opts.schemeId) bankQ = bankQ.where('b.scheme_id', '=', opts.schemeId);
-    const unreconciledBankCount = (await bankQ.execute()).length;
-
-    // Top 10 schemes by overdue arrears
-    const schemes = await this.tx.selectFrom('strata.schemes').select(['id', 'name', 'registration_no']).where('deleted_at', 'is', null).execute();
-    const arrearsByScheme = new Map<string, number>();
-    for (const c of openCharges) {
-      const due = c.due_date instanceof Date ? c.due_date.toISOString().slice(0, 10) : String(c.due_date);
-      if (due < asAt) {
-        const sid = c.scheme_id as string;
-        arrearsByScheme.set(sid, (arrearsByScheme.get(sid) ?? 0) + Number(c.outstanding_cents));
-      }
+      .leftJoin('strata.funds as f', 'f.id', 'l.fund_id')
+      .select(['f.type as fund', sql<string>`COALESCE(SUM(l.debit_cents - l.credit_cents), 0)`.as('cents')])
+      .where('a.code', '=', '1000')
+      .where('l.scheme_id', 'in', ids)
+      .groupBy('f.type')
+      .execute();
+    const trustCashCents = cash.reduce((s, r) => s + Number(r.cents), 0);
+    const trustCashByFund = { admin: 0, capitalWorks: 0, unassigned: 0 };
+    for (const r of cash) {
+      if (r.fund === 'admin') trustCashByFund.admin += Number(r.cents);
+      else if (r.fund === 'capital_works') trustCashByFund.capitalWorks += Number(r.cents);
+      else trustCashByFund.unassigned += Number(r.cents);
     }
+
+    // KPI-ST-09: invoices awaiting approval.
+    const pendingInvs = await this.tx.selectFrom('strata.supplier_invoices').select(['amount_cents']).where('status', '=', 'pending_approval').where('scheme_id', 'in', ids).execute();
+
+    // KPI-ST-10: unreconciled bank lines.
+    const unreconciledBankCount = Number(
+      (
+        await this.tx
+          .selectFrom('strata.bank_transactions as t')
+          .innerJoin('strata.bank_accounts as b', 'b.id', 't.bank_account_id')
+          .select(sql<string>`count(*)`.as('n'))
+          .where('t.status', 'in', ['unmatched', 'suggested'])
+          .where('b.scheme_id', 'in', ids)
+          .executeTakeFirst()
+      )?.n ?? 0,
+    );
+
+    const arrearsByScheme = new Map<string, number>();
+    for (const c of overdue) arrearsByScheme.set(c.scheme_id as string, (arrearsByScheme.get(c.scheme_id as string) ?? 0) + Number(c.outstanding_cents));
     const topSchemesByArrears = schemes
-      .filter((s) => !opts.schemeId || s.id === opts.schemeId)
-      .map((s) => ({ schemeId: s.id, name: s.name, registrationNo: s.registration_no, arrearsCents: arrearsByScheme.get(s.id as string) ?? 0 }))
+      .map((s) => ({ schemeId: s.id as string, name: s.name as string, registrationNo: s.registration_no as string, arrearsCents: arrearsByScheme.get(s.id as string) ?? 0 }))
       .sort((a, b) => b.arrearsCents - a.arrearsCents)
       .slice(0, 10);
 
     return {
       asAt,
-      currency,
+      currency: tenant.currency,
       kpis: {
         arrearsTotalCents: aged.totalOverdue,
         arrearsBuckets: { days1to30: aged.days1to30, days31to60: aged.days31to60, days61to90: aged.days61to90, days91plus: aged.days91plus },
@@ -234,6 +303,7 @@ export class StrataReportsService {
         paidLots,
         totalLots,
         trustCashCents,
+        trustCashByFund,
         pendingInvoicesCount: pendingInvs.length,
         pendingInvoicesCents: pendingInvs.reduce((s, i) => s + Number(i.amount_cents), 0),
         unreconciledBankCount,
