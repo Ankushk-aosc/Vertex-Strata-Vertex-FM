@@ -117,8 +117,16 @@ export const configSchema = z.object({
   RESIDENT_APP_WEBHOOK_URL: url.default('http://localhost:4010/resident-app/webhooks'),
   RESIDENT_APP_WEBHOOK_SECRET: z.string().min(16),
   AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(20_000),
+  AI_DEFAULT_MONTHLY_BUDGET_USD: z.coerce.number().finite().nonnegative().default(50),
+  AI_RATE_LIMIT_USER_REQUESTS: z.coerce.number().int().positive().default(10),
+  AI_RATE_LIMIT_TENANT_REQUESTS: z.coerce.number().int().positive().default(60),
+  AI_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
   AI_MODEL_MAIN: z.string().default('claude-sonnet-5-5'),
   AI_MODEL_FAST: z.string().default('claude-haiku-5-5'),
+  /** D-15 gate. Tenant configuration cannot activate a live external provider until this is explicitly enabled. */
+  AI_EXTERNAL_PROVIDERS_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  EMBEDDING_PROVIDER: z.string().default('mock'),
+  EMBEDDING_DIM: z.coerce.number().int().positive().default(1024),
   FEATURE_FLAGS: z
     .string()
     .default('')

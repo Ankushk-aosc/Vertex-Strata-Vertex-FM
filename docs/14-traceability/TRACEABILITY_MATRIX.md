@@ -1,5 +1,21 @@
 # Traceability Matrix
 
+## VX-066 backend and approved provider extension
+
+| Requirement ID | Source | Existing implementation | Implementation changes | Test evidence | Status |
+|---|---|---|---|---|---|
+| VX-066 / FR-AI-01 | [Backlog](../16-plane/BACKLOG.md), [OpenAPI](../07-api/OPENAPI.yaml) | JSON assistant and persisted conversations | Added negotiated SSE for persisted text, citations and completion. Incremental output, intent classification and the bounded tool loop remain open. | [SSE persistence test](../../apps/api/test/db/ai.test.ts) | IN PROGRESS |
+| AIT-19 / AISEC-09 | [AI security](../09-ai/AI_SECURITY.md), [configuration](../13-devops/CONFIGURATION.md) | Monthly usage recorded after replies | Added the Redis rolling message limit and pre-call monthly usage check. Model-specific pricing and accounting remain open. | [Budget and rate tests](../../apps/api/test/db/ai.test.ts) | IN PROGRESS |
+| Approved development request limits | [AI security](../09-ai/AI_SECURITY.md), [configuration](../13-devops/CONFIGURATION.md) | Redis per-user rolling message quota | Both configurable quotas are enforced atomically before a provider runs. The existing budget and reported text model token usage are tracked separately. | [User, tenant, isolation and recovery tests](../../apps/api/test/db/ai.test.ts) | VERIFIED — MOCK |
+| AIT-03/04 / BR-AI-01 | [AI test cases](../09-ai/AI_TEST_CASES.md) | Standalone summaries used direct queries | Compatibility summaries call scoped Strata and FM services. The assistant tool loop remains open. | [Scoped Strata summary test](../../apps/api/test/db/ai.test.ts) | IN PROGRESS |
+| AIT-01/12 / FR-AI-02/03 | [Tool catalog](../09-ai/AI_TOOL_CATALOG.md) | Standalone summaries and document lookup | Documented record tools, exact balance validation, and record citations remain open. | End-to-end acceptance tests pending | NOT STARTED |
+| AIT-09/11 / BR-AI-02 | [AI test cases](../09-ai/AI_TEST_CASES.md) | Standalone task proposals, 24-hour expiry and direct task writes | Added 15-minute expiry, row locks, shared task creation, and AI attribution. Model-generated proposals remain open. | [Confirmation, audit and expiry tests](../../apps/api/test/db/ai.test.ts) | IN PROGRESS |
+| Approved AI task assignment and lot links | [Tool catalog](../09-ai/AI_TOOL_CATALOG.md), [RBAC](../04-shared-platform/RBAC.md) | Manual task grants and scoped lot reads | Reuse manual assignment authorization, verify active tenant membership, and check lot visibility plus task scope at proposal and confirmation. | [Assignment, tenant isolation, and confirmation tests](../../apps/api/test/db/ai.test.ts) | VERIFIED — MOCK |
+| AIT-21 | [AI test cases](../09-ai/AI_TEST_CASES.md) | Draft tenant settings | Explicitly disabled tenants receive HTTP 403 from assistant routes. | [Disabled-tenant test](../../apps/api/test/db/provider-settings.test.ts) | VERIFIED — MOCK |
+| AIT-20/24 | [AI test cases](../09-ai/AI_TEST_CASES.md) | Fallback and audit rows | Added reply attribution. Five-failure circuit breaker and end-to-end tool-call audit remain open. | [Fallback and task audit tests](../../apps/api/test/db/ai.test.ts) | IN PROGRESS |
+| Approved extension, credential and provider runtime | User-approved centralized provider scope | Encryption, tenant RLS and draft model settings and adapters | Made plaintext resolution private, reused configured completion, added credential disable and model-aware verification, and gated environment-configured Anthropic. | [Settings integration tests](../../apps/api/test/db/provider-settings.test.ts), [REST adapter stubs](../../apps/api/src/ai/provider-registry.test.ts) | IN PROGRESS |
+| FR-AI-07 / D-15 | [Decision backlog](../16-plane/BACKLOG.md), [AI security](../09-ai/AI_SECURITY.md) | External-provider flag defaults off | Live approval and approved credentials are prerequisites for live verification. | No live execution | BLOCKED |
+
 Chain: Evidence → Evidence ID → Requirement → Feature → User Story → Workflow → Business Rule → Data Entity → API → UI → Permission → Integration → Test → Demo. "—" = not applicable; **GAP** = missing link (listed in [TRACEABILITY_GAPS.md](TRACEABILITY_GAPS.md)).
 
 | Feature | Evidence ID(s) | Requirement | User Story | Workflow | Business Rule | Data Entity | API | UI | Permission | Integration | Test | Demo |

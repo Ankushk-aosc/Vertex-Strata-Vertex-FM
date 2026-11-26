@@ -22,8 +22,12 @@
 | PAYLINK_SIGNING_KEY | (secret) | ES256 |
 | ANTHROPIC_API_KEY | (secret) | optional locally |
 | AI_MODEL_MAIN / AI_MODEL_FAST | claude-sonnet-5-5 / claude-haiku-5-5 | |
+| AI_EXTERNAL_PROVIDERS_ENABLED | false | D-15 global gate for tenant-configured external providers |
 | EMBEDDING_PROVIDER / EMBEDDING_API_KEY / EMBEDDING_DIM | voyage / … / 1024 | |
 | AI_DEFAULT_MONTHLY_BUDGET_USD | 50 | per tenant default |
+| AI_RATE_LIMIT_USER_REQUESTS | 10 | Approved development default per user within a tenant, per rolling window |
+| AI_RATE_LIMIT_TENANT_REQUESTS | 60 | Approved development default across all users in a tenant, per rolling window |
+| AI_RATE_LIMIT_WINDOW_SECONDS | 60 | Approved development default for both rolling windows |
 | OTEL_EXPORTER_OTLP_ENDPOINT | http://otel:4318 | |
 | LOG_LEVEL | info | |
 | FEATURE_FLAGS | ai.assistant,ai.drafts,fm.offline | |

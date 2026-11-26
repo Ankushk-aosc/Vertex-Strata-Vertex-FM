@@ -13,3 +13,5 @@
 | Provider data use | Contract/settings: no training, minimal retention; egress allow-list only api.anthropic.com + embedding host | AISEC-10 |
 | Logging leakage | Conversation content retention 90 d; tool args hashed in audit; redaction | AISEC-11 |
 | Model/provider outage | Circuit breaker; feature degrades with message | FAILREC-08 |
+
+The later approved development configuration uses 10 requests per user within a tenant and 60 per tenant over the same rolling 60-second window. Both limits must allow an incoming assistant message before Redis records it against either quota. HTTP 429 returns a `Retry-After` value in seconds. Internal model invocations are tracked through usage and budgeting. See [backend configuration](../13-devops/CONFIGURATION.md) for overrides.

@@ -4,7 +4,7 @@ import type { AppConfig } from '../config';
 import { APP_CONFIG } from '../core/config.module';
 import { DB, TenantTransaction } from '../core/database';
 import { Errors } from '../core/errors';
-import type { Db, Principal, RoleGrant } from '../core/request-context';
+import { currentContext, type Db, type Principal, type RoleGrant } from '../core/request-context';
 import type { AccessTokenClaims } from './jwt-verifier';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,21 +34,22 @@ export class IdentityService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
-  async resolve(claims: AccessTokenClaims): Promise<Principal> {
+  async resolve(claims: AccessTokenClaims, options: { fresh?: boolean } = {}): Promise<Principal> {
     const tenantId = claims.tid;
     if (!tenantId || !UUID.test(tenantId)) throw Errors.unauthenticated('The token has no active tenant', true);
 
     const key = `${claims.sub}|${tenantId}`;
     const hit = this.cache.get(key);
-    if (hit && hit.expiresAt > Date.now()) return hit.principal;
+    if (!options.fresh && hit && hit.expiresAt > Date.now()) return hit.principal;
 
-    const tenant = (await sql<{ status: string; products: string[] }>`SELECT status, products FROM platform.tenants WHERE id = ${tenantId}`.execute(this.db)).rows[0];
+    const lookup = options.fresh ? currentContext()?.tx ?? this.db : this.db;
+    const tenant = (await sql<{ status: string; products: string[] }>`SELECT status, products FROM platform.tenants WHERE id = ${tenantId}`.execute(lookup)).rows[0];
     if (tenant?.status !== 'active') throw Errors.unauthenticated('The tenant is not active', true);
 
-    let user = (await sql<UserRow>`SELECT id, email, name, status FROM platform.users WHERE kc_subject = ${claims.sub}`.execute(this.db)).rows[0];
+    let user = (await sql<UserRow>`SELECT id, email, name, status FROM platform.users WHERE kc_subject = ${claims.sub}`.execute(lookup)).rows[0];
     let linkByEmail = false;
     if (!user && claims.email && claims.email_verified === true) {
-      user = (await sql<UserRow>`SELECT id, email, name, status FROM platform.users WHERE email = ${claims.email} AND kc_subject IS NULL`.execute(this.db)).rows[0];
+      user = (await sql<UserRow>`SELECT id, email, name, status FROM platform.users WHERE email = ${claims.email} AND kc_subject IS NULL`.execute(lookup)).rows[0];
       linkByEmail = Boolean(user);
     }
     if (!user || user.status !== 'active') throw Errors.unauthenticated('The user is not registered or is disabled', true);
@@ -68,7 +69,7 @@ export class IdentityService {
     if (!access) throw Errors.unauthenticated('No active membership in this tenant', true);
 
     if (linkByEmail) {
-      await sql`UPDATE platform.users SET kc_subject = ${claims.sub} WHERE id = ${user.id} AND kc_subject IS NULL`.execute(this.db);
+      await sql`UPDATE platform.users SET kc_subject = ${claims.sub} WHERE id = ${user.id} AND kc_subject IS NULL`.execute(lookup);
     }
 
     const principal: Principal = {

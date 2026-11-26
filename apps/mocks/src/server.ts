@@ -254,10 +254,13 @@ export function buildServer(opts: MockOptions = {}): FastifyInstance & { state: 
 
   // ------------------------------------------------------------------ llm (scripted, CI only)
   app.post('/llm/v1/messages', async (req) => {
-    const b = (req.body ?? {}) as { model?: string; messages?: Array<{ role: string; content: unknown }> };
+    const b = (req.body ?? {}) as { model?: string; system?: string; messages?: Array<{ role: string; content: unknown }> };
     const last = JSON.stringify(b.messages?.at(-1)?.content ?? '').toLowerCase();
     const fixture = LLM_FIXTURES.find((f) => f.match.test(last)) ?? LLM_FIXTURES.at(-1)!;
-    return { id: `msg_mock_${randomUUID().slice(0, 8)}`, type: 'message', role: 'assistant', model: b.model ?? 'mock', content: [{ type: 'text', text: fixture.text }], stop_reason: 'end_turn', usage: { input_tokens: last.length, output_tokens: fixture.text.length } };
+    const text = b.system?.startsWith('You are the Vertex assistant') && b.system.includes('Answer from the provided documents only.')
+      ? documentReply(last, b.system)
+      : fixture.text;
+    return { id: `msg_mock_${randomUUID().slice(0, 8)}`, type: 'message', role: 'assistant', model: b.model ?? 'mock', content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: last.length, output_tokens: text.length } };
   });
 
   // ------------------------------------------------------------------ admin
@@ -288,3 +291,16 @@ export const LLM_FIXTURES: Array<{ match: RegExp; text: string }> = [
   { match: /arrears|overdue/, text: 'Three lots are in arrears; the largest balance is lot 11.' },
   { match: /.*/, text: 'This is a scripted mock-llm response.' },
 ];
+
+function documentReply(question: string, system: string) {
+  const sources = system.matchAll(/<source id="(doc:[\da-f-]+:p\d+)" title="[^"]*">([^<]*)<\/source>/gi);
+  for (const [, id, content] of sources) {
+    if (/\b(?:pets?|dogs?|cats?)\b/i.test(question) && /\bone pet with committee approval\b/i.test(content!)) {
+      return `One pet is allowed with committee approval. [${id}]`;
+    }
+    if (/\b(?:summari[sz]e|minutes)\b/i.test(question) && /\bthe committee approved the painting levy\b/i.test(content!)) {
+      return `The committee approved the painting levy. [${id}]`;
+    }
+  }
+  return 'I could not find the answer in the available documents.';
+}

@@ -2,6 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { allowedOrigins, loadConfig } from './config';
 
 describe('loadConfig', () => {
+  it('uses the approved AI request limits and accepts positive integer overrides', () => {
+    expect(loadConfig({ NODE_ENV: 'test' })).toMatchObject({
+      AI_RATE_LIMIT_USER_REQUESTS: 10, AI_RATE_LIMIT_TENANT_REQUESTS: 60,
+      AI_RATE_LIMIT_WINDOW_SECONDS: 60, AI_DEFAULT_MONTHLY_BUDGET_USD: 50,
+    });
+    expect(loadConfig({
+      NODE_ENV: 'test', AI_RATE_LIMIT_USER_REQUESTS: '2',
+      AI_RATE_LIMIT_TENANT_REQUESTS: '7', AI_RATE_LIMIT_WINDOW_SECONDS: '5',
+    })).toMatchObject({
+      AI_RATE_LIMIT_USER_REQUESTS: 2, AI_RATE_LIMIT_TENANT_REQUESTS: 7, AI_RATE_LIMIT_WINDOW_SECONDS: 5,
+    });
+    expect(() => loadConfig({ NODE_ENV: 'test', AI_RATE_LIMIT_WINDOW_SECONDS: '0' })).toThrow(/AI_RATE_LIMIT_WINDOW_SECONDS/);
+  });
   it('uses local compose defaults outside production', () => {
     const cfg = loadConfig({ NODE_ENV: 'development' });
     expect(cfg.PORT).toBe(3000);
@@ -13,6 +26,8 @@ describe('loadConfig', () => {
     const cfg = loadConfig({ NODE_ENV: 'test', PORT: '4321', FEATURE_FLAGS: 'ai.assistant, fm.offline' });
     expect(cfg.PORT).toBe(4321);
     expect(cfg.FEATURE_FLAGS).toEqual(['ai.assistant', 'fm.offline']);
+    expect(cfg.AI_EXTERNAL_PROVIDERS_ENABLED).toBe(false);
+    expect(loadConfig({ NODE_ENV: 'test', AI_EXTERNAL_PROVIDERS_ENABLED: 'true' }).AI_EXTERNAL_PROVIDERS_ENABLED).toBe(true);
   });
 
   it('refuses to start in production when required values are missing', () => {

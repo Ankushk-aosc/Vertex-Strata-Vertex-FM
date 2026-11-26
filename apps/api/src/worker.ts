@@ -23,6 +23,8 @@ import { NotificationsConsumer } from './platform/notifications/notifications.co
 import { NotificationsModule } from './platform/notifications/notifications.controller';
 import { ResidentAppWebhookConsumer } from './fm/work/resident-webhook.consumer';
 import { SLA_MONITOR_JOB, SlaMonitorJob } from './fm/work/sla-monitor.job';
+import { AiModule } from './ai/ai.controller';
+import { DocumentIndexer } from './ai/document-rag';
 
 /**
  * Worker entrypoint (same codebase as the API, ADR-001):
@@ -42,7 +44,7 @@ export const SCHEDULED_JOBS: JobSpec[] = [
 export const JOB_HANDLERS = new Map<string, (at: Date) => Promise<unknown>>();
 export const CONSUMERS: IdempotentConsumer[] = [];
 
-@Module({ imports: [ConfigModule, CoreModule, EventsModule, RelayModule, DocumentsModule, FmModule, NotificationsModule, ApprovalsModule, StrataModule, FinanceModule] })
+@Module({ imports: [ConfigModule, CoreModule, EventsModule, RelayModule, DocumentsModule, FmModule, NotificationsModule, ApprovalsModule, StrataModule, FinanceModule, AiModule] })
 class WorkerModule {}
 
 async function main(): Promise<void> {
@@ -51,7 +53,7 @@ async function main(): Promise<void> {
   const config = app.get<AppConfig>(APP_CONFIG);
   const relay = app.get(OutboxRelay);
   // Consumers that need injected services (VX-008 onwards).
-  CONSUMERS.push(app.get(DocumentScanConsumer), app.get(NotificationsConsumer), app.get(ResidentAppWebhookConsumer));
+  CONSUMERS.push(app.get(DocumentScanConsumer), app.get(DocumentIndexer), app.get(NotificationsConsumer), app.get(ResidentAppWebhookConsumer));
   const sla = app.get(SlaMonitorJob);
   JOB_HANDLERS.set(sla.name, (at) => sla.run(at));
   const expiry = app.get(ApprovalExpiryJob);

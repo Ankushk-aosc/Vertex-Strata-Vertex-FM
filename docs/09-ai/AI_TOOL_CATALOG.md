@@ -28,3 +28,5 @@ All tools: run as the invoking user; return `{data, sources:[{type, id, label, h
 | propose_work_order | write-proposal | propertyId, description, priority, assetId? | fm.workorder.manage | WorkOrderService | proposal id |
 
 Tool availability = tools whose permission the user holds (others are not even shown to the model). Arguments validated with JSON Schema; ids must be UUIDs that resolve within scope.
+
+Task proposals use the existing task creation fields for assignee and entity links. A missing assignee defaults to the confirming user. Explicit assignees require an active membership in the current tenant and are subject to the manual task service's full and own access rules. Lot links are validated with the Strata register and scoped task permission at proposal and confirmation.

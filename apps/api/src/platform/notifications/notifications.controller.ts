@@ -5,11 +5,11 @@
  * Minimal tasks API (API_CATALOG row 26, task.manage): create, list, update. Notes/timeline/UI are FX-22.
  */
 import { randomUUID } from 'node:crypto';
-import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Injectable, Module, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { AUTHENTICATED, Permission, can } from '../../auth/rbac/rbac';
+import { AUTHENTICATED, Permission, can, type ResourceScope } from '../../auth/rbac/rbac';
 import { TenantTransaction } from '../../core/database';
 import { Errors } from '../../core/errors';
 import { currentContext } from '../../core/request-context';
@@ -94,17 +94,56 @@ export class NotificationsController {
   }
 }
 
-const taskSchema = z.object({ title: z.string().min(1).max(200), description: z.string().max(4000).optional(), assigneeUserId: z.string().uuid().optional(), dueAt: z.string().datetime({ offset: true }).optional(), priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(), entityType: z.string().max(50).optional(), entityId: z.string().uuid().optional() }).strict();
+export const taskSchema = z.object({ title: z.string().min(1).max(200), description: z.string().max(4000).optional(), assigneeUserId: z.string().uuid().optional(), dueAt: z.string().datetime({ offset: true }).optional(), priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(), entityType: z.string().max(50).optional(), entityId: z.string().uuid().optional() }).strict();
 const taskPatch = z.object({ title: z.string().min(1).max(200).optional(), description: z.string().max(4000).optional(), assigneeUserId: z.string().uuid().nullable().optional(), dueAt: z.string().datetime({ offset: true }).nullable().optional(), priority: z.enum(['low', 'normal', 'high', 'urgent']).optional(), status: z.enum(['open', 'done', 'cancelled']).optional() }).strict();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const taskDto = (r: Record<string, any>) => ({ id: r.id, title: r.title, description: r.description, assigneeUserId: r.assignee_user_id, dueAt: r.due_at, priority: r.priority, status: r.status, entityType: r.entity_type, entityId: r.entity_id, source: r.source, createdAt: r.created_at, completedAt: r.completed_at });
 
-/** Tasks (platform.tasks). "own" holders (technicians) see and update only tasks assigned to them. */
+@Injectable()
+export class TaskService {
+  constructor(
+    private readonly tenantTx: TenantTransaction,
+    private readonly changes: ChangeRecorder,
+  ) {}
+
+  async validateCreation(b: z.infer<typeof taskSchema>, options: { viaAi?: boolean; scope?: ResourceScope } = {}) {
+    const p = me();
+    const permission = can(p, 'task.manage', options.scope, true);
+    if (!permission.allowed) throw Errors.forbidden('Missing task.manage permission');
+    const ownOnly = permission.access === 'own';
+    if (ownOnly && b.assigneeUserId && b.assigneeUserId !== p.actorId) throw Errors.forbidden('You can only create tasks for yourself');
+    const assigneeUserId = b.assigneeUserId ?? (ownOnly || options.viaAi ? p.actorId : null);
+    if (assigneeUserId) {
+      const member = await this.tenantTx.current().selectFrom('platform.memberships as m')
+        .innerJoin('platform.users as u', 'u.id', 'm.user_id').select('m.id')
+        .where('m.tenant_id', '=', this.tenantTx.currentTenantId()).where('m.user_id', '=', assigneeUserId)
+        .where('m.status', '=', 'active').where('u.status', '=', 'active').executeTakeFirst();
+      if (!member) throw Errors.notFound('Task assignee not found');
+    }
+    return assigneeUserId;
+  }
+
+  async create(b: z.infer<typeof taskSchema>, options: { viaAi?: boolean; scope?: ResourceScope } = {}) {
+    const assigneeUserId = await this.validateCreation(b, options);
+    const p = me();
+    const tx = this.tenantTx.current();
+    const row = await tx
+      .insertInto('platform.tasks')
+      .values({ id: randomUUID(), tenant_id: this.tenantTx.currentTenantId(), title: b.title, description: b.description ?? null, assignee_user_id: assigneeUserId, due_at: b.dueAt ? new Date(b.dueAt) : null, priority: b.priority ?? 'normal', entity_type: b.entityType ?? null, entity_id: b.entityId ?? null })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    await this.changes.record(tx, { ...(options.viaAi ? { actorType: 'ai' as const, onBehalfOf: p.actorId } : {}), action: 'task.created', entityType: 'task', entityId: row.id, after: taskDto(row) }, { type: 'task.created', subject: { type: 'task', id: row.id }, data: { taskId: row.id, assigneeUserId: row.assignee_user_id } });
+    return taskDto(row);
+  }
+}
+
+/** Tasks (platform.tasks). "own" holders see and update only tasks assigned to them. */
 @Controller('tasks')
 export class TasksController {
   constructor(
     private readonly tenantTx: TenantTransaction,
     private readonly changes: ChangeRecorder,
+    private readonly tasks: TaskService,
   ) {}
 
   private ownOnly() {
@@ -114,17 +153,7 @@ export class TasksController {
   @Post()
   @Permission('task.manage')
   create(@Body(new ZodPipe(taskSchema)) b: z.infer<typeof taskSchema>) {
-    const p = me();
-    if (this.ownOnly() && b.assigneeUserId && b.assigneeUserId !== p.actorId) throw Errors.forbidden('You can only create tasks for yourself');
-    return this.tenantTx.run(async (tx) => {
-      const row = await tx
-        .insertInto('platform.tasks')
-        .values({ id: randomUUID(), tenant_id: this.tenantTx.currentTenantId(), title: b.title, description: b.description ?? null, assignee_user_id: b.assigneeUserId ?? (this.ownOnly() ? p.actorId : null), due_at: b.dueAt ? new Date(b.dueAt) : null, priority: b.priority ?? 'normal', entity_type: b.entityType ?? null, entity_id: b.entityId ?? null })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-      await this.changes.record(tx, { action: 'task.created', entityType: 'task', entityId: row.id, after: taskDto(row) }, { type: 'task.created', subject: { type: 'task', id: row.id }, data: { taskId: row.id, assigneeUserId: row.assignee_user_id } });
-      return taskDto(row);
-    });
+    return this.tenantTx.run(() => this.tasks.create(b));
   }
 
   @Get()
@@ -167,5 +196,5 @@ export class TasksController {
   }
 }
 
-@Module({ controllers: [NotificationsController, TasksController], providers: [ChannelSenders, NotificationsService, NotificationsConsumer], exports: [NotificationsService, NotificationsConsumer, ChannelSenders] })
+@Module({ controllers: [NotificationsController, TasksController], providers: [ChannelSenders, NotificationsService, NotificationsConsumer, TaskService], exports: [NotificationsService, NotificationsConsumer, ChannelSenders, TaskService] })
 export class NotificationsModule {}
