@@ -3,6 +3,8 @@
 Last updated: 2026-11-26
 Current phase: MODULE WORK (02 · Identity, Tenancy & Access completed on audit/identity-tenancy-access)
 Branch audited: `audit/identity-tenancy-access` (from `main` at `11d0277`)
+Current phase: MODULE WORK (10 · Security & Compliance VX-012 + ci.yml on audit/security-hardening)
+Branch audited: `audit/security-hardening` (from `main` at `11d0277`)
 Plane project: `Vertex Strata - Vertex FM` (`f6b4afcf-8b40-45d9-9dc6-48eca14406c9`, workspace `vertex-strata---vertex-fm`)
 
 > **Verification & Limitations:**
@@ -50,6 +52,7 @@ Plane project: `Vertex Strata - Vertex FM` (`f6b4afcf-8b40-45d9-9dc6-48eca14406c
 | M08 | `08 · Reporting & Analytics` | 1 | 5 | 0 | 2 | 0 | 0 | 3 | 0 | 0 | 2026-11-26 |
 | M09 | `09 · Frontend & UX` | 1 | 8 | 1 | 3 | 0 | 0 | 4 | 0 | 0 | 2026-11-26 |
 | M10 | `10 · Security & Compliance` | 1 | 3 | 1 | 0 | 0 | 0 | 2 | 0 | 0 | 2026-11-26 |
+| M10 | `10 · Security & Compliance` | 1 | 3 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 2026-11-26 |
 | M11 | `11 · Testing, Validation & Demo` | 2 | 11 | 0 | 0 | 0 | 0 | 11 | 0 | 0 | 2026-11-26 |
 | M12 | `12 · DevOps & Deployment` | 1 | 5 | 0 | 0 | 0 | 2 | 3 | 0 | 0 | 2026-11-26 |
 | — | Unmoduled (`VX-072`, `D-13`, `D-14`, `FX-21`, `EP-24`) | 1 | 4 | 1 | 0 | 0 | 0 | 3 | 0 | 0 | 2026-11-26 |
@@ -57,6 +60,7 @@ Plane project: `Vertex Strata - Vertex FM` (`f6b4afcf-8b40-45d9-9dc6-48eca14406c
 | S2 | `Onboarding Flow (Feature)` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2026-11-26 |
 | S3 | `Workspace Setup (Area)` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2026-11-26 |
 | **Total** | **15 Modules** | **24** | **93** | **21** | **13** | **1** | **3** | **55** | **0** | **0** | |
+| **Total** | **15 Modules** | **24** | **93** | **21** | **14** | **1** | **3** | **54** | **0** | **0** | |
 
 ---
 
@@ -154,6 +158,7 @@ Plane project: `Vertex Strata - Vertex FM` (`f6b4afcf-8b40-45d9-9dc6-48eca14406c
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `#41` VX-007 | Implement RBAC scope predicates and tenant-isolation / RBAC negative test suites | Done | urgent | VX-005, VX-002 | TEN-01 generated over all GET `/:id`; TEN-02 list; RBAC-N01/N04 | RLS | `scope.ts` | Global | N/A | N/A | `scopeOf`/`scopeWhere` | `isolation.test.ts` | `isolation.test.ts`, `product-isolation.test.ts`, `rbac.test.ts` | Unverified (Docker down); `fm/maintenance-plans` not in `SEGMENT` | COMPLETE |
 | `#60` VX-012 | Apply security hardening: headers/CSP, rate limits, CI SAST & dependency scans, audit verifier and invariants job | Backlog | urgent | VX-003, VX-006, VX-022 | CSP/HSTS/XCTO; 429 Retry-After; SQLi/XSS/mass-assign; INV-01..05 | `audit_events` | None in `bootstrap.ts` | None | N/A | Nginx CSP only | N/A | N/A | None | Not started | NOT STARTED |
+| `#60` VX-012 | Apply security hardening: headers/CSP, rate limits, CI SAST & dependency scans, audit verifier and invariants job | In Progress | urgent | VX-003, VX-006, VX-022 | CSP/HSTS/XCTO; 429 Retry-After; SQLi/XSS/mass-assign; INV-01..05 | `audit_events` | `rate-limit.ts`, `invariants.job.ts`, `audit.service.ts` | `bootstrap.ts` (`SEC-15`, `API-RL-01`) | N/A | Nginx CSP | N/A | N/A | `security-hardening.test.ts` (3), `invariants.test.ts` (2), `events.test.ts` (8) | `ci.yml` now runs typecheck/lint/test; SAST/OSV/Trivy CI scans pending | PARTIAL |
 | `#72` VX-091 | Day 5: Security validation run | Backlog | urgent | VX-007, VX-012, VX-068 | 0 cross-tenant leaks; 0 AI authz leaks | N/A | None | N/A | N/A | N/A | N/A | N/A | None | Not started | NOT STARTED |
 
 ### 11 · Testing, Validation & Demo (`#28` In Progress; `#30` Backlog)

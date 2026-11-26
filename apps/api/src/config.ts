@@ -119,6 +119,8 @@ export const configSchema = z.object({
   AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(20_000),
   AI_MODEL_MAIN: z.string().default('claude-sonnet-5-5'),
   AI_MODEL_FAST: z.string().default('claude-haiku-5-5'),
+  RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100_000).default(200),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(100).max(3_600_000).default(10_000),
   FEATURE_FLAGS: z
     .string()
     .default('')
