@@ -4,8 +4,12 @@
  */
 const escapePdfText = (s: string) => s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)').replace(/[^\x20-\x7e]/g, '?');
 
-export function renderTextPdf(title: string, lines: readonly string[]): Buffer {
-  const pageLines = 48;
+/**
+ * `footer`, when given, is printed at the bottom of every page followed by "Page x of y"; otherwise the page number
+ * follows the title at the top (levy notices).
+ */
+export function renderTextPdf(title: string, lines: readonly string[], opts: { footer?: string } = {}): Buffer {
+  const pageLines = opts.footer ? 46 : 48;
   const pages: string[][] = [];
   for (let i = 0; i < Math.max(1, lines.length); i += pageLines) {
     pages.push(lines.slice(i, i + pageLines));
@@ -26,11 +30,12 @@ export function renderTextPdf(title: string, lines: readonly string[]): Buffer {
       'BT',
       '/F1 11 Tf',
       '40 760 Td',
-      `(${escapePdfText(title)} - Page ${p + 1} of ${pages.length}) Tj`,
+      opts.footer ? `(${escapePdfText(title)}) Tj` : `(${escapePdfText(title)} - Page ${p + 1} of ${pages.length}) Tj`,
       '/F1 9 Tf',
       '0 -20 Td',
       ...chunk.flatMap((line) => [`(${escapePdfText(line)}) Tj`, '0 -14 Td']),
       'ET',
+      ...(opts.footer ? ['BT', '/F1 8 Tf', '40 30 Td', `(${escapePdfText(`${opts.footer} - Page ${p + 1} of ${pages.length}`)}) Tj`, 'ET'] : []),
     ];
     const stream = streamLines.join('\n');
     objects.push(`${contentId} 0 obj\n<< /Length ${Buffer.byteLength(stream, 'utf8')} >>\nstream\n${stream}\nendstream\nendobj\n`);

@@ -14,7 +14,8 @@ const agedQuery = z
   .object({
     schemeId: z.string().uuid(),
     asAt: date.optional(),
-    excludeUnpresented: z.coerce.boolean().optional(),
+    // Query strings are text: only "true"/"false" (z.coerce.boolean would read "false" as true).
+    excludeUnpresented: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
     format: z.enum(['json', 'csv', 'pdf']).optional(),
   })
   .strict();
