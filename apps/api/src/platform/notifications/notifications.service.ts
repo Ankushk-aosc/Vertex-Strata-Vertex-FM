@@ -31,6 +31,10 @@ export interface NotifyInput {
   contactId?: string;
   data: Record<string, unknown>;
   category?: Category;
+  /** Only these channels (e.g. a campaign's chosen channels); default: all. Email stays the fallback only if allowed. */
+  channels?: Channel[];
+  /** Text already rendered by the caller (e.g. a campaign's merge fields); used instead of the template, line breaks kept. */
+  rendered?: { subject: string; body: string };
 }
 
 export const MAX_ATTEMPTS = 3;
@@ -133,22 +137,26 @@ export class NotificationsService {
     const category = input.category ?? 'operational';
     const statutory = category === 'statutory';
     const out: Array<{ id: string; channel: Channel; status: string; attempts: number }> = [];
+    const allowed = (c: Channel) => !input.channels || input.channels.includes(c);
+    const text = async (channel: Channel) => {
+      if (input.rendered) return input.rendered;
+      const t = await this.template(input.templateKey, channel);
+      return { subject: render(t.subject ?? '', input.data), body: render(t.body, input.data) };
+    };
 
-    if (to.userId) {
-      const t = await this.template(input.templateKey, 'in_app');
-      const payload = { subject: render(t.subject ?? '', input.data), body: render(t.body, input.data), data: input.data, category };
+    if (to.userId && allowed('in_app')) {
+      const { subject, body } = await text('in_app');
+      const payload = { subject, body, data: input.data, category };
       out.push({ id: await this.insert({ userId: to.userId, contactId: to.contactId, channel: 'in_app', key: input.templateKey, payload, status: 'delivered', attempts: 1 }), channel: 'in_app', status: 'delivered', attempts: 1 });
     }
 
     if (!statutory && to.optOuts.includes(category)) return out;
     const order = to.channelOrder.filter((c): c is 'email' | 'sms' => c === 'email' || c === 'sms');
     if (!order.includes('email')) order.push('email'); // email is always the last-resort fallback
-    for (const channel of order) {
+    for (const channel of order.filter(allowed)) {
       const address = channel === 'email' ? to.email : to.phone;
       if (!address) continue;
-      const t = await this.template(input.templateKey, channel);
-      const subject = render(t.subject ?? '', input.data);
-      const body = render(t.body, input.data);
+      const { subject, body } = await text(channel);
       let attempts = 0;
       let providerId: string | undefined;
       let error: string | undefined;

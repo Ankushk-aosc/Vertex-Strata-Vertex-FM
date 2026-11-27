@@ -4954,6 +4954,471 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strata/wall-posts/{id}/moderate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hide or show, pin or unpin a post (strata manager: the grant noted "moderate"); members 403, others 404 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        hidden?: boolean;
+                        pinned?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WallPost"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Members do not moderate */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/wall-posts/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a post (members, once each, not their own); the third distinct report hides it pending review (U-29 PROPOSED) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            postId: string;
+                            reports: number;
+                            hidden: boolean;
+                            alreadyReported: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Not a member of the scheme */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/wall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A scheme wall: members (current owners, occupiers, committee) see visible posts; the committee wall is committee-only; moderators (strata manager) see all, with hidden and reportCount. Non-members 404. */
+        get: {
+            parameters: {
+                query?: {
+                    wall?: "community" | "committee";
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["WallPost"][];
+                            moderator: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        /** Post on a wall as the caller’s contact (422 NO_CONTACT when the login has none) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default community
+                         * @enum {string}
+                         */
+                        wall?: "community" | "committee";
+                        body: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Posted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WallPost"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/campaigns/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test send to the caller only ([TEST] subject, rendered for the first recipient, the campaign’s channels). Required before sending (BR-ST-21); 422 EMPTY_AUDIENCE. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            testedAt: string;
+                            deliveries: {
+                                /** @enum {string} */
+                                channel: "email" | "sms" | "in_app";
+                                status: string;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/campaigns/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recipient count and sample, resolved now, and the message rendered for the first recipient */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            count: number;
+                            sample: {
+                                /** Format: uuid */
+                                contactId: string;
+                                name: string;
+                                lotLabel: string | null;
+                                schemeName: string;
+                            }[];
+                            rendered: {
+                                subject: string;
+                                body: string;
+                            } | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/campaigns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A campaign with its delivery log */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CampaignDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a draft campaign; any edit clears the test send (BR-ST-21) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        subject?: string;
+                        body?: string;
+                        /**
+                         * @default operational
+                         * @enum {string}
+                         */
+                        category?: "operational" | "statutory";
+                        /** @default [
+                         *       "email",
+                         *       "in_app"
+                         *     ] */
+                        channels?: ("email" | "sms" | "in_app")[];
+                        audience?: components["schemas"]["CampaignAudience"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Campaign"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/strata/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Campaigns whose schemes are all in the caller’s reach, newest first (at most 200) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Campaign"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        /** Create a campaign (draft). Unknown merge fields are 422 UNKNOWN_MERGE_FIELD; every audience scheme must be in reach. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        subject: string;
+                        body: string;
+                        /**
+                         * @default operational
+                         * @enum {string}
+                         */
+                        category?: "operational" | "statutory";
+                        /** @default [
+                         *       "email",
+                         *       "in_app"
+                         *     ] */
+                        channels?: ("email" | "sms" | "in_app")[];
+                        audience: components["schemas"]["CampaignAudience"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Campaign"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/strata/meetings/{id}/ballot": {
         parameters: {
             query?: never;
@@ -5463,6 +5928,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Send to the audience resolved now: one message per contact through the notifications service (channel preferences, fallback; opt-outs respected unless statutory). 409 TEST_SEND_REQUIRED / ALREADY_SENT, 422 EMPTY_AUDIENCE. */
         post: {
             parameters: {
                 query?: never;
@@ -5474,20 +5940,25 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Sending */
-                202: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CampaignDetail"];
+                    };
                 };
-                /** @description TEST_SEND_REQUIRED */
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                /** @description TEST_SEND_REQUIRED or ALREADY_SENT */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -11982,6 +12453,72 @@ export interface components {
                     choice: ("for" | "against" | "abstain") | null;
                 }[];
             }[];
+        };
+        /** @description Resolved from live data at preview, test and send (BR-ST-21): current owners, occupiers and committee members of the schemes, de-duplicated by contact */
+        CampaignAudience: {
+            schemeIds: string[];
+            buildingIds?: string[];
+            roles: ("owner" | "occupier" | "committee")[];
+            ownershipTypes?: ("owner_occupier" | "investor" | "company")[];
+        };
+        /** @description Comms campaign (WF-12). Merge fields: {{owner.first_name}}, {{lot.label}}, {{scheme.name}}, {{balance.total}}. status draft → sent; a send needs a test send after the last edit. */
+        Campaign: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            subject: string;
+            body: string;
+            /**
+             * @description statutory is sent despite opt-outs (BR-SH-04)
+             * @enum {string}
+             */
+            category: "operational" | "statutory";
+            channels: ("email" | "sms" | "in_app")[];
+            audience: components["schemas"]["CampaignAudience"];
+            /** @enum {string} */
+            status: "draft" | "sent";
+            /** Format: date-time */
+            testedAt: string | null;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CampaignDetail: components["schemas"]["Campaign"] & {
+            /** @description Delivery log, one row per contact (first 500) */
+            delivery: {
+                sent: number;
+                failed: number;
+                optedOut: number;
+                recipients: {
+                    /** Format: uuid */
+                    contactId: string;
+                    name: string;
+                    /** @enum {string} */
+                    status: "sent" | "failed" | "opted_out";
+                    channels: ("email" | "sms" | "in_app")[];
+                }[];
+            };
+        };
+        /** @description A community or committee wall post. hidden and reportCount are shown to moderators only. */
+        WallPost: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            /** @enum {string} */
+            wall: "community" | "committee";
+            /** Format: uuid */
+            authorContactId: string;
+            authorName: string;
+            body: string;
+            pinned: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            hidden?: boolean;
+            reportCount?: number;
         };
     };
     responses: {
