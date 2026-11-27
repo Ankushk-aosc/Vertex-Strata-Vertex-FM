@@ -19,8 +19,8 @@ Status values: TODO / IN PROGRESS / DONE / BLOCKED / FAILED (with reason)
 | Step | Name | Scope + Plane IDs | Done when | Status | Branch/PR | Evidence | Notes |
 |---|---|---|---|---|---|---|---|
 | S0 | Integrate PRs | #21, #22, #23, #24, then review #20 and #16 | Fresh DB: migrations 0001-0010 apply with no collision; typecheck, lint, generated:check, test, test:db incl. invariants all pass; PERF-03 re-run | DONE | integration/main-candidate @ f53f895 (pushed); CI via draft PR #25 (DO NOT MERGE); PERF-03 test PR #26 (merged) | See "S0 evidence" below | #16 NOT included: conflicts with #23/#24 in finance.service.ts (levy logic), product.tsx, OPENAPI; needs owner decision. openapi.generated.ts regenerated after merges: no diff |
-| S1 | Strata screens (rest) | VX-063: receipts, banking, invoices, ledger, works, meetings, comms | No placeholderArea in Strata menu; component + axe tests | TODO | | | Done in #24: dashboard, reports, schemes, lots/owners, levies, arrears, approvals |
-| S2 | FM staff screens | VX-064, VX-044 planner UI, VX-045, VX-047 UI | No placeholderArea in FM menu | TODO | | | |
+| S1 | Strata screens (rest) | VX-063: receipts, banking, invoices, ledger, works, meetings, comms | No placeholderArea in Strata menu; component + axe tests | IN PROGRESS | PR #28 (merged, df97d35) | Receipts, banking, invoices ported from #16 and fixed against the API; strata-screens.test.tsx 6/6; strata app 17/17; CI on #28 10/10 | Done in #24: dashboard, reports, schemes, lots/owners, levies, arrears, approvals. Left: ledger, works, meetings, comms. Runtime browser check UNVERIFIED (Keycloak stopped, TOTP) |
+| S2 | FM staff screens | VX-064, VX-044 planner UI, VX-045, VX-047 UI | No placeholderArea in FM menu | IN PROGRESS | PR #28 (merged, df97d35) | Requests/triage, 52-week planner, PPM plans, assets, lifecycle plans, properties ported from #16; triage fixed to convert (convert: true, request category); fm-screens.test.tsx 5/5; fm app 14/14; CI on #28 10/10 | Left: dispatch (menu placeholder), WO detail polish, VX-045 FM portal, VX-047 CAPEX export UI, /field. Runtime browser check UNVERIFIED |
 | S3 | Shared staff screens | GAP-04: notification centre, documents, users and roles, audit log | Real API, tests | TODO | | | |
 | S4 | Backend gaps | VX-026 remittance email, VX-011 indexEntity calls, VX-047 CAPEX export + equality test, VX-025 broken-plan auto-resume | DB/HTTP tests | TODO | | | |
 | S5 | Owner portal + pay link | VX-065 /portal, /pay/$token, VX-024 pay-link flow | Occupier 403, own lots only, pay -> ledger | TODO | | | |
@@ -61,5 +61,6 @@ Status values: TODO / IN PROGRESS / DONE / BLOCKED / FAILED (with reason)
 - D-01..D-14 product decisions: use documented defaults, label them, do not mark resolved
 
 ## Log (newest first)
+- 2026-11-27: S1/S2 progress. PR #28 (screens only from #16, no levy logic) merged into integration/main-candidate: Strata receipts, banking, invoices; six FM screens; OpenAPI documents the served routes; permission gates; 11 new component/axe tests. CI 10/10. PR #16 can be closed as superseded once its owner agrees.
 - 2026-11-27: S0 DONE. #20-#24 merged into integration/main-candidate (pushed). CI 10/10 green via draft PR #25. #21 test fix and #24 lockfile fix pushed and green. PERF-03 1,226 ms in CI (PR #26, merged). #16 held (levy-logic conflicts; owner decision). Next: S1.
 - 2026-11-26: plan created from audit sessions (M02, VX-012, VX-044+VX-023, VX-063 done on PRs #21-#24).
