@@ -39,7 +39,7 @@ export function FilterBar({ chips, onRemove, onClear }: { chips: FilterChip[]; o
   return (
     <div role="group" aria-label="Active filters" className="mb-2 flex flex-wrap items-center gap-2">
       {chips.map((c) => (
-        <span key={c.key} className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-sm">
+        <span key={c.key} className="inline-flex items-center gap-1 rounded-full border border-teal/40 bg-teal-pale px-2.5 py-0.5 text-sm text-heading">
           {c.label}: {c.value}
           <button type="button" aria-label={`Remove filter ${c.label}`} className="px-1" onClick={() => onRemove(c.key)}>
             ×
@@ -47,7 +47,7 @@ export function FilterBar({ chips, onRemove, onClear }: { chips: FilterChip[]; o
         </span>
       ))}
       {onClear && (
-        <button type="button" className="text-sm underline" onClick={onClear}>
+        <button type="button" className="text-sm font-medium text-teal-dark underline underline-offset-2" onClick={onClear}>
           Clear all
         </button>
       )}
@@ -119,13 +119,13 @@ export function DataTable<T>({ caption, columns, fetchPage, rowKey, defaultSort,
       {error ? (
         <ErrorState problem={error} onRetry={() => void load()} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
+        <div className="vx-table-wrap">
+          <table className="vx-table">
             <caption className="sr-only">{caption}</caption>
-            <thead className="sticky top-0 bg-white">
+            <thead className="sticky top-0">
               <tr>
                 {columns.map((c) => (
-                  <th key={c.key} scope="col" aria-sort={c.sortable ? sortState(c.key) : undefined} className={`border-b border-slate-300 px-2 py-1 font-medium ${c.align === 'right' ? 'text-right' : 'text-left'}`}>
+                  <th key={c.key} scope="col" aria-sort={c.sortable ? sortState(c.key) : undefined} className={`${c.align === 'right' ? 'text-right' : 'text-left'}`}>
                     {c.sortable ? (
                       <button type="button" onClick={() => toggleSort(c.key)} className="underline-offset-2 hover:underline">
                         {c.header}
@@ -137,7 +137,7 @@ export function DataTable<T>({ caption, columns, fetchPage, rowKey, defaultSort,
                   </th>
                 ))}
                 {rowActions && (
-                  <th scope="col" className="border-b border-slate-300 px-2 py-1">
+                  <th scope="col">
                     <span className="sr-only">Actions</span>
                   </th>
                 )}
@@ -154,17 +154,17 @@ export function DataTable<T>({ caption, columns, fetchPage, rowKey, defaultSort,
                 result?.data.map((row) => (
                   <tr key={rowKey(row)} data-row-key={rowKey(row)} className={onRowClick ? 'cursor-pointer hover:bg-slate-50' : ''} onClick={onRowClick ? () => onRowClick(row) : undefined}>
                     {columns.map((c) => (
-                      <td key={c.key} className={`border-b border-slate-100 px-2 py-1 ${c.align === 'right' ? 'text-right tabular-nums' : ''}`}>
+                      <td key={c.key} className={`${c.align === 'right' ? 'text-right tabular-nums' : ''}`}>
                         {c.cell ? c.cell(row) : String((row as Record<string, unknown>)[c.key] ?? '')}
                       </td>
                     ))}
                     {rowActions && (
-                      <td className="border-b border-slate-100 px-2 py-1 text-right">
+                      <td className="text-right">
                         {rowActions(row).map((a) => (
                           <button
                             key={a.label}
                             type="button"
-                            className="ml-2 underline"
+                            className="ml-2 font-medium text-teal-dark underline underline-offset-2"
                             onClick={(e) => {
                               e.stopPropagation();
                               a.onSelect();
@@ -181,12 +181,12 @@ export function DataTable<T>({ caption, columns, fetchPage, rowKey, defaultSort,
             </tbody>
           </table>
           {result && result.data.length === 0 && !loading && (empty ?? <EmptyState title="Nothing to show yet" />)}
-          <nav aria-label={`${caption} pages`} className="mt-2 flex items-center gap-3 text-sm">
-            <button type="button" disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)} className="rounded border border-slate-300 px-2 py-1 disabled:opacity-50">
+          <nav aria-label={`${caption} pages`} className="mt-3 flex items-center gap-3 text-sm text-muted">
+            <button type="button" disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)} className="vx-btn vx-btn-secondary vx-btn-sm">
               Previous
             </button>
             <span>Page {page + 1}</span>
-            <button type="button" disabled={!result?.nextCursor || loading} onClick={next} className="rounded border border-slate-300 px-2 py-1 disabled:opacity-50">
+            <button type="button" disabled={!result?.nextCursor || loading} onClick={next} className="vx-btn vx-btn-secondary vx-btn-sm">
               Next
             </button>
           </nav>

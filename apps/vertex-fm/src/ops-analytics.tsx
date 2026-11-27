@@ -1,8 +1,11 @@
 /**
  * FM Ops Centre (DB-FM-01) & FM Analytics (DB-FM-02) wired to VX-046 APIs.
+ * Layout from the separately built FM UI (docs/08-ux/UI_CONSOLIDATION.md): KPI tiles, status breakdown and cost
+ * bars. Every figure comes from the API response; nothing is computed or filled in on the client.
  */
-import { EmptyState, ErrorState, PageTitle, Skeleton, formatMoney } from '@vertex/shared-ui';
+import { EmptyState, ErrorState, KPIRow, KPITile, PageHeader, Panel, Skeleton, StatusBadge, formatMoney } from '@vertex/shared-ui';
 import { useApi, useQuery } from '@vertex/web-platform';
+import { AlertTriangle, CalendarCheck, CheckCircle2, ClipboardList, Clock, Gauge, Inbox, ShieldAlert, Timer, Wallet } from 'lucide-react';
 import { useState } from 'react';
 
 interface PropertyOption {
@@ -45,13 +48,21 @@ interface FmAnalyticsData {
 }
 
 const problemOf = (e: unknown) => (e && typeof e === 'object' ? (e as { detail?: string; title?: string; code?: string }) : { detail: String(e) });
+const statusLabel = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+/** SLA percentages: 95 %+ on target, 80–95 % watch, below 80 % off target. The note text says which. */
+const pctTone = (p: number) => (p >= 95 ? 'good' : p >= 80 ? 'warning' : 'bad');
+const pctNote = (p: number) => (p >= 95 ? 'On target' : p >= 80 ? 'Below target' : 'Well below target');
 
-function Tile({ label, value }: { label: string; value: React.ReactNode }) {
+function PropertyFilter({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: PropertyOption[] }) {
   return (
-    <div className="rounded-md border border-slate-200 bg-white p-4">
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="mt-2 text-2xl font-semibold text-slate-900">{value}</div>
-    </div>
+    <select aria-label="Filter by property" className="vx-input" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">All properties</option>
+      {options.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -84,72 +95,118 @@ export function OpsCentrePage() {
   if (ops.isError) return <ErrorState problem={ops.error as never} onRetry={() => void ops.refetch()} />;
 
   const d = ops.data;
+  const statuses = Object.entries(d.openByStatus).filter(([, n]) => n > 0);
+  const maxStatus = Math.max(1, ...statuses.map(([, n]) => n));
+  const slaTotal = d.sla.atRiskCount + d.sla.breachedCount;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <PageTitle>Ops centre</PageTitle>
-          <p className="text-xs text-slate-500">Live operations as at {d.asAt}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <select aria-label="Filter by property" className="rounded border border-slate-300 bg-white px-2 py-1 text-sm" value={propertyId} onChange={(e) => setPropertyId(e.target.value)}>
-            <option value="">All properties</option>
-            {(properties.data ?? []).map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-          <select aria-label="Filter by priority" className="rounded border border-slate-300 bg-white px-2 py-1 text-sm" value={priority} onChange={(e) => setPriority(e.target.value as '' | 'P1' | 'P2' | 'P3' | 'P4')}>
-            <option value="">All priorities</option>
-            <option value="P1">P1</option>
-            <option value="P2">P2</option>
-            <option value="P3">P3</option>
-            <option value="P4">P4</option>
-          </select>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Ops centre"
+        description={`Live operations as at ${d.asAt}`}
+        actions={
+          <>
+            <PropertyFilter value={propertyId} onChange={setPropertyId} options={properties.data ?? []} />
+            <select aria-label="Filter by priority" className="vx-input" value={priority} onChange={(e) => setPriority(e.target.value as '' | 'P1' | 'P2' | 'P3' | 'P4')}>
+              <option value="">All priorities</option>
+              <option value="P1">P1</option>
+              <option value="P2">P2</option>
+              <option value="P3">P3</option>
+              <option value="P4">P4</option>
+            </select>
+          </>
+        }
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Tile label="Open work orders" value={d.openTotal} />
-        <Tile label="Unassigned queue" value={d.unassignedCount} />
-        <Tile label="Awaiting approval" value={d.awaitingApprovalCount} />
-        <Tile label="SLA at-risk / breached" value={`${d.sla.atRiskCount} / ${d.sla.breachedCount}`} />
-        <Tile label="Today PPM done" value={`${d.todayPlanned.done} / ${d.todayPlanned.total}`} />
-      </div>
+      <KPIRow label="Key figures">
+        <KPITile label="Open work orders" value={d.openTotal} icon={<ClipboardList className="h-5 w-5" />} />
+        <KPITile
+          label="Unassigned queue"
+          value={d.unassignedCount}
+          note={d.unassignedCount > 0 ? 'Waiting for a contractor' : 'Everything is assigned'}
+          tone={d.unassignedCount > 0 ? 'warning' : 'good'}
+          icon={<Inbox className="h-5 w-5" />}
+        />
+        <KPITile
+          label="SLA at-risk / breached"
+          value={`${d.sla.atRiskCount} / ${d.sla.breachedCount}`}
+          note={d.sla.breachedCount > 0 ? `${d.sla.breachedCount} breached` : slaTotal > 0 ? `${d.sla.atRiskCount} at risk` : 'All within SLA'}
+          tone={d.sla.breachedCount > 0 ? 'bad' : slaTotal > 0 ? 'warning' : 'good'}
+          icon={<Timer className="h-5 w-5" />}
+        />
+        <KPITile
+          label="Today PPM done"
+          value={`${d.todayPlanned.done} / ${d.todayPlanned.total}`}
+          note="Planned maintenance due today"
+          tone={d.todayPlanned.total > 0 && d.todayPlanned.done === d.todayPlanned.total ? 'good' : 'neutral'}
+          icon={<CalendarCheck className="h-5 w-5" />}
+        />
+      </KPIRow>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-md border border-slate-200 bg-white p-4">
-          <h2 className="mb-3 text-sm font-semibold text-slate-900">SLA alerts</h2>
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Panel title="Open by status">
+          {statuses.length === 0 ? (
+            <EmptyState title="No open work orders" help="New and in-progress work orders will appear here." />
+          ) : (
+            <ul aria-label="Open work orders by status" className="space-y-3">
+              {statuses.map(([status, n]) => (
+                <li key={status} className="grid grid-cols-[7rem_minmax(0,1fr)_2.5rem] items-center gap-3 text-sm">
+                  <span className="truncate text-body">{statusLabel(status)}</span>
+                  <span className="h-2.5 overflow-hidden rounded-full bg-surface" aria-hidden="true">
+                    <span className="block h-full rounded-full bg-teal-dark" style={{ width: `${(n / maxStatus) * 100}%` }} />
+                  </span>
+                  <span className="text-right font-semibold tabular-nums text-heading">{n}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-4 flex items-center gap-2 border-t border-surface-line pt-3 text-sm text-body">
+            <Clock className="h-4 w-4 text-muted" aria-hidden="true" />
+            <span>
+              <b className="text-heading">{d.awaitingApprovalCount}</b> awaiting client approval
+            </span>
+          </p>
+        </Panel>
+
+        <Panel title="SLA alerts" className="lg:col-span-2">
           {d.sla.alerts.length === 0 ? (
-            <EmptyState title="No SLA alerts" help="No open work orders are currently at risk or breached." />
+            <EmptyState title="No SLA alerts" help="No open work orders are currently at risk or breached." icon={<CheckCircle2 className="h-5 w-5" />} />
           ) : (
-            <ul className="space-y-2 text-sm">
+            <ul className="divide-y divide-surface-line text-sm">
               {d.sla.alerts.map((a) => (
-                <li key={a.id} className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <span><strong>{a.number}</strong> ({a.priority}) — {a.description}</span>
-                  <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">{a.slaState}</span>
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <AlertTriangle className={`h-4 w-4 shrink-0 ${a.slaState === 'breached' ? 'text-error' : 'text-warning'}`} aria-hidden="true" />
+                    <strong className="text-heading">{a.number}</strong>
+                    <span className="rounded bg-surface px-1.5 text-xs font-semibold text-body">{a.priority}</span>
+                    <span className="truncate text-body">{a.description}</span>
+                  </span>
+                  <StatusBadge status={a.slaState} />
                 </li>
               ))}
             </ul>
           )}
-        </div>
-
-        <div className="rounded-md border border-slate-200 bg-white p-4">
-          <h2 className="mb-3 text-sm font-semibold text-slate-900">Supplier compliance alerts ({d.complianceAlerts.nonCompliantCount})</h2>
-          {d.complianceAlerts.suppliers.length === 0 ? (
-            <EmptyState title="All active suppliers compliant" help="No compliance gaps detected." />
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {d.complianceAlerts.suppliers.map((s) => (
-                <li key={s.id} className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <span>{s.name}</span>
-                  <span className="rounded bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-800">{s.status}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        </Panel>
       </div>
+
+      <Panel title={`Supplier compliance alerts (${d.complianceAlerts.nonCompliantCount})`}>
+        {d.complianceAlerts.suppliers.length === 0 ? (
+          <EmptyState title="All active suppliers compliant" help="No compliance gaps detected." icon={<CheckCircle2 className="h-5 w-5" />} />
+        ) : (
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {d.complianceAlerts.suppliers.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-2 rounded-lg bg-surface-bg px-3 py-2 text-sm">
+                <span className="flex min-w-0 items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-error" aria-hidden="true" />
+                  <span className="truncate text-heading">{s.name}</span>
+                </span>
+                <StatusBadge status={s.status} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-3 text-xs text-muted">{d.complianceAlerts.activeSuppliers} active suppliers checked</p>
+      </Panel>
     </div>
   );
 }
@@ -180,55 +237,64 @@ export function FmAnalyticsPage() {
   if (analytics.isError) return <ErrorState problem={analytics.error as never} onRetry={() => void analytics.refetch()} />;
 
   const d = analytics.data;
+  const k = d.kpis;
+  const maxCost = Math.max(1, ...d.costByProperty.map((r) => r.costCents));
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <PageTitle>FM analytics</PageTitle>
-          <p className="text-xs text-slate-500">{d.kpis.totalWorkOrders} work orders analysed</p>
-        </div>
-        <select aria-label="Filter by property" className="rounded border border-slate-300 bg-white px-2 py-1 text-sm" value={propertyId} onChange={(e) => setPropertyId(e.target.value)}>
-          <option value="">All properties</option>
-          {(properties.data ?? []).map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="FM analytics"
+        description={`${k.totalWorkOrders} work orders analysed · ${k.completedCount} completed`}
+        actions={<PropertyFilter value={propertyId} onChange={setPropertyId} options={properties.data ?? []} />}
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Tile label="Completion SLA" value={`${d.kpis.slaCompletionPct}%`} />
-        <Tile label="Response SLA" value={`${d.kpis.responseSlaPct}%`} />
-        <Tile label="PPM compliance" value={`${d.kpis.ppmCompliancePct}%`} />
-        <Tile label="Mean time to complete" value={`${d.kpis.meanTimeToCompleteHours} h`} />
-        <Tile label="Total maintenance cost" value={formatMoney(d.kpis.totalCostCents, d.currency)} />
-      </div>
+      <KPIRow label="Service levels">
+        <KPITile label="Completion SLA" value={`${k.slaCompletionPct}%`} note={pctNote(k.slaCompletionPct)} tone={pctTone(k.slaCompletionPct)} icon={<CheckCircle2 className="h-5 w-5" />} />
+        <KPITile label="Response SLA" value={`${k.responseSlaPct}%`} note={pctNote(k.responseSlaPct)} tone={pctTone(k.responseSlaPct)} icon={<Timer className="h-5 w-5" />} />
+        <KPITile label="PPM compliance" value={`${k.ppmCompliancePct}%`} note={pctNote(k.ppmCompliancePct)} tone={pctTone(k.ppmCompliancePct)} icon={<CalendarCheck className="h-5 w-5" />} />
+        <KPITile label="Mean time to complete" value={`${k.meanTimeToCompleteHours} h`} note={`${k.assetFailuresCount} asset failures`} icon={<Gauge className="h-5 w-5" />} />
+      </KPIRow>
 
-      <div className="rounded-md border border-slate-200 bg-white p-4">
-        <h2 className="mb-3 text-sm font-semibold text-slate-900">Cost by property</h2>
+      <Panel
+        title="Cost by property"
+        actions={
+          <span className="inline-flex items-center gap-1.5 text-sm text-body">
+            <Wallet className="h-4 w-4 text-muted" aria-hidden="true" />
+            Total maintenance cost <b className="tabular-nums text-heading">{formatMoney(k.totalCostCents, d.currency)}</b>
+          </span>
+        }
+      >
         {d.costByProperty.length === 0 ? (
           <EmptyState title="No work order cost data" help="Completed work orders will appear here." />
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2">Property</th>
-                <th className="py-2 text-right">Work orders</th>
-                <th className="py-2 text-right">Cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.costByProperty.map((row) => (
-                <tr key={row.propertyId} className="border-b border-slate-100">
-                  <td className="py-2 font-medium text-slate-900">{row.propertyName}</td>
-                  <td className="py-2 text-right">{row.woCount}</td>
-                  <td className="py-2 text-right">{formatMoney(row.costCents, d.currency)}</td>
+          <div className="-mx-5 -mb-5 overflow-x-auto">
+            <table className="vx-table">
+              <thead>
+                <tr>
+                  <th className="pl-5">Property</th>
+                  <th className="w-2/5">Share of cost</th>
+                  <th className="text-right">Work orders</th>
+                  <th className="pr-5 text-right">Cost</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {d.costByProperty.map((row) => (
+                  <tr key={row.propertyId}>
+                    <td className="pl-5 font-medium text-heading">{row.propertyName}</td>
+                    <td>
+                      <span className="block h-2.5 overflow-hidden rounded-full bg-surface" aria-hidden="true">
+                        <span className="block h-full rounded-full bg-accent" style={{ width: `${(row.costCents / maxCost) * 100}%` }} />
+                      </span>
+                    </td>
+                    <td className="text-right tabular-nums">{row.woCount}</td>
+                    <td className="pr-5 text-right tabular-nums">{formatMoney(row.costCents, d.currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+      </Panel>
     </div>
   );
 }
