@@ -42,6 +42,59 @@
     @apply rounded-xl border border-surface-line bg-white shadow-soft;
   }
 
+  /* Buttons */
+  .vx-btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .vx-btn-primary {
+    @apply bg-teal-dark text-white hover:bg-navy-600 disabled:hover:bg-teal-dark;
+  }
+  .vx-btn-secondary {
+    @apply border border-surface-line bg-white text-body hover:border-teal-dark/40 hover:bg-surface-bg;
+  }
+  .vx-btn-danger {
+    @apply bg-error text-white hover:bg-[#9E2D25];
+  }
+  .vx-btn-sm {
+    @apply px-2.5 py-1 text-xs;
+  }
+
+  /* Form controls */
+  .vx-input {
+    @apply rounded-lg border border-surface-line bg-white px-3 py-2 text-sm text-heading shadow-soft-sm placeholder:text-muted focus:border-teal-dark;
+  }
+  .vx-label {
+    @apply block text-sm font-medium text-heading;
+  }
+
+  /* Tables: cell utilities on a page (px-4, text-right) still win over these defaults. */
+  .vx-table-wrap {
+    @apply overflow-x-auto rounded-xl border border-surface-line bg-white shadow-soft;
+  }
+  .vx-table {
+    @apply w-full text-left text-sm;
+  }
+  .vx-table thead th {
+    @apply whitespace-nowrap bg-surface-bg px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted;
+  }
+  .vx-table tbody td {
+    @apply px-3 py-2.5 text-body;
+  }
+  .vx-table tbody tr {
+    @apply border-t border-surface-line transition-colors hover:bg-surface-bg/60;
+  }
+  .vx-table tfoot td {
+    @apply border-t-2 border-surface-line px-3 py-2.5 font-semibold text-heading;
+  }
+
+  /* Messages */
+  .vx-alert-error {
+    @apply rounded-lg border border-error-border bg-error-light px-3 py-2 text-sm text-[#7A1F18];
+  }
+  .vx-alert-success {
+    @apply rounded-lg border border-success-border bg-success-light px-3 py-2 text-sm text-[#005C42];
+  }
+
   .vx-sidebar-scroll {
     scrollbar-width: thin;
     scrollbar-color: rgba(0, 181, 164, 0.6) transparent;

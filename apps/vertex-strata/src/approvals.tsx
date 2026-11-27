@@ -66,7 +66,7 @@ export function ApprovalsPage() {
         </div>
 
         {err && (
-          <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+          <p role="alert" className="vx-alert-error">
             {err}
           </p>
         )}
@@ -78,9 +78,9 @@ export function ApprovalsPage() {
         ) : approvals.data.length === 0 ? (
           <EmptyState title={`No ${statusFilter} approvals`} help="Approval requests awaiting your decision appear here." />
         ) : (
-          <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-medium uppercase text-slate-600">
+          <div className="vx-table-wrap">
+            <table className="vx-table">
+              <thead>
                 <tr>
                   <th className="px-4 py-2">Kind</th>
                   <th className="px-4 py-2">Subject</th>
@@ -89,7 +89,7 @@ export function ApprovalsPage() {
                   <th className="px-4 py-2">Decision</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {approvals.data.map((a) => (
                   <tr key={a.id}>
                     <td className="px-4 py-2 font-medium">{a.kind ?? 'approval'}</td>

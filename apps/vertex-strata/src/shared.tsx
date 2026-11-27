@@ -17,6 +17,18 @@ export interface SchemeOption {
 export const problemOf = (e: unknown): ProblemLike =>
   e && typeof e === 'object' ? (e as ProblemLike) : { detail: String(e) };
 
+/** Saves a file the API produced (report CSV/PDF) in the browser. */
+export function saveFile(name: string, data: Blob) {
+  const url = URL.createObjectURL(data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 export function usePermissions(): Set<string> {
   const me = useQueryClient().getQueryData<{ permissions?: string[] }>(['me']);
   return new Set(me?.permissions ?? []);
@@ -55,13 +67,8 @@ export function SchemeSelector({
 
   return (
     <label className="inline-flex items-center gap-2 text-sm">
-      <span className="font-medium text-slate-700">{label}</span>
-      <select
-        aria-label={label}
-        value={activeId}
-        onChange={(e) => onSelect(e.target.value)}
-        className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-      >
+      <span className="font-medium text-heading">{label}</span>
+      <select aria-label={label} value={activeId} onChange={(e) => onSelect(e.target.value)} className="vx-input py-1.5">
         {list.length === 0 && <option value="">No schemes</option>}
         {list.map((s) => (
           <option key={s.id} value={s.id}>
