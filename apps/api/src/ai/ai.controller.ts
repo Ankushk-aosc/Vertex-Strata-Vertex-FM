@@ -24,6 +24,8 @@ import { InvoiceExtractionController } from './extraction/invoice-extraction.con
 import { InvoiceExtractionService } from './extraction/invoice-extraction.service';
 import { LocalOcrEngine, OcrService } from './extraction/ocr.service';
 import { PdfTextExtractorService } from './extraction/pdf-text-extractor.service';
+import { DatasetLoaderService } from './evaluation/dataset-loader.service';
+import { EvalRunnerService } from './evaluation/eval-runner.service';
 
 const createSchema = z.object({ product: z.enum(['strata', 'fm']).optional(), context: z.record(z.unknown()).optional() }).strict();
 const messageSchema = z.object({ content: z.string().trim().min(1).max(4000) }).strict();
@@ -118,7 +120,27 @@ export class AiController {
 @Module({
   imports: [AuthModule, DocumentsModule, NotificationsModule, ProviderSettingsModule, StrataModule, FmModule],
   controllers: [AiController, InvoiceExtractionController],
-  providers: [AiGateway, AiRateLimit, DocumentRag, DocumentIndexer, InvoiceExtractionService, LocalOcrEngine, OcrService, PdfTextExtractorService],
-  exports: [AiGateway, DocumentIndexer, InvoiceExtractionService, LocalOcrEngine, OcrService, PdfTextExtractorService],
+  providers: [
+    AiGateway,
+    AiRateLimit,
+    DocumentRag,
+    DocumentIndexer,
+    InvoiceExtractionService,
+    LocalOcrEngine,
+    OcrService,
+    PdfTextExtractorService,
+    DatasetLoaderService,
+    EvalRunnerService,
+  ],
+  exports: [
+    AiGateway,
+    DocumentIndexer,
+    InvoiceExtractionService,
+    LocalOcrEngine,
+    OcrService,
+    PdfTextExtractorService,
+    DatasetLoaderService,
+    EvalRunnerService,
+  ],
 })
 export class AiModule {}
