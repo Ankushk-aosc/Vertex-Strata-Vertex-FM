@@ -20,6 +20,7 @@ Paths: `FE-S` = `apps/vertex-strata/src`, `FE-F` = `apps/vertex-fm/src`, `API` =
 | C1, C2, C5; C4 (requests) | C-01 | `test/db/contract.test.ts` (fails on the earlier spec: 83 routes missing) and `src/core/contract-check.test.ts` |
 | C3, C4 (responses) | C-03 | `test/support/response-contract.ts` (every 2xx JSON response in the DB suite is validated against OPENAPI.yaml), `test/db/contract-coverage.test.ts`, the C3 rule in `src/core/contract-check.ts` (unit tests); `contract.test.ts` fails on the earlier spec |
 | C6 | C-06 | `test/db/lifecycle-currency.test.ts` (fails on the earlier code), `dispatch-capex.test.tsx` (plan shown in NZD), `strata-screens.test.tsx` "BACKEND_AUDIT C6" |
+| M2 | M-02 | `test/db/strata-works.test.ts` (flow, BR-ST-17, committee approve and reject, BR-SUP-01, invoice auto-approval, contractor and tenant isolation), `src/strata/works/works.rules.test.ts`, `apps/vertex-strata/src/works.test.tsx`; isolation.test.ts TEN-01 now covers quote requests and strata works orders |
 
 M1 notes:
 - `POST /strata/payments` and `POST /strata/charges` now require `Idempotency-Key` (kept 168 h), and `POST /strata/arrears-cases/{id}/refer` requires it too (24 h).
@@ -46,7 +47,16 @@ C-03 notes:
 - Wrong shapes found and corrected: `GET /search` returns `items` (spec said `data`); budget approve returns `{budget, scheduleId, items}`; levy preview returns `{budgetId, frequency, firstDueDate, funds}`; AI messages return JSON (spec said an event stream); a repeat service request returns 200; 22 fields the API returns as null were documented as non-null (lots, assets, service requests, work orders, ledger lines); 70 returned fields were missing. Response components no longer share the request `*Create` schemas, so response fixes cannot loosen a request.
 - Screens: the 9 `as unknown as` casts on API data are now `satisfies`, so each screen type is checked against the generated response type (Supplier `bankAccount.changedAt` can be null).
 
-Still open: S6; M2–M16; T2, T5–T8.
+M-02 notes:
+- Strata Works API over the existing tables: quote requests (invite eligible suppliers), received quotes compared (ex GST, GST, total, validity, compliance), acceptance, and works orders (`SWO-000123`) through `draft → issued → accepted → completed → invoiced → closed | cancelled`. Migration 0016 constrains the states and adds timestamps; the tables already had forced RLS.
+- BR-ST-17: two received quotes are needed when the estimate is above the scheme threshold (default $5,000, `settings.quotes.multipleQuotesAboveCents`). Acceptance above the scheme's committee threshold goes to the committee through the approvals engine (subject `quote`); approve awards it, reject declines that quote. BR-SUP-01: only active, not non-compliant suppliers are invited or awarded.
+- A works order is created only from an awarded quote, with `approvedAmount` = the quote total inc GST. That amount is what lets a matching invoice auto-approve (BR-ST-14), so it is never typed in. There is no route to create or edit one directly.
+- Contractors (role scoped to a supplier) see only their supplier's orders and may only accept an issued order or complete an accepted one.
+- Screen: Strata → Works (quote requests, comparison, acceptance, works orders).
+- Default used, not signed off: the $5,000 multiple-quotes threshold and "any one committee member" for committee acceptance.
+- Not built: suppliers submitting their own quotes (no `supplier.quote.submit` permission in RBAC.md; staff record received quotes), supplier invitation emails, escalation to a Vertex FM work order, and moving a works order to `invoiced` automatically when its invoice is coded (staff mark it).
+
+Still open: S6; M3–M16; T2, T5–T8.
 
 ## Summary
 

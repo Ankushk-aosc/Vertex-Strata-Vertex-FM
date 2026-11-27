@@ -24,7 +24,7 @@ beforeAll(async () => {
 afterAll(async () => h?.close());
 
 /** The resource an :id belongs to, from the path segment before it. Unknown segments fail the coverage check. */
-const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', 'maintenance-plans': 'maintenancePlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation' };
+const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', 'maintenance-plans': 'maintenancePlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'quote-requests': 'quoteRequest', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation' };
 /** A role holding the route's permission with full access, so a 404 proves isolation rather than a missing permission. */
 function roleFor(permission?: string): string {
   const roles = Object.entries(GRANTS as Record<string, Record<string, { access: string }>>);
@@ -46,7 +46,8 @@ describe('TEN-01: GET by id across tenants (generated over every route)', () => 
       let url = r.path;
       let mapped = true;
       for (const [, seg, name] of params) {
-        const kind = SEGMENT[seg!];
+        // /strata/work-orders/:id is a strata works order, not the FM work order with the same segment name.
+        const kind = r.path.startsWith('/strata/work-orders/') && seg === 'work-orders' ? 'strataWorkOrder' : SEGMENT[seg!];
         if (!kind || !B[kind]) {
           mapped = false;
           break;

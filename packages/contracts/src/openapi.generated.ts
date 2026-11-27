@@ -4508,6 +4508,413 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strata/schemes/{id}/quote-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quote requests of a scheme, newest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: (components["schemas"]["QuoteRequest"] & {
+                                quotesReceived: number;
+                                suppliersInvited: number;
+                            })[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Raise a quote request and invite suppliers (active and not non-compliant, BR-SUP-01) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        title: string;
+                        scope: string;
+                        estimateCents?: number;
+                        /** Format: date */
+                        dueDate?: string;
+                        supplierIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created; one invited quote per supplier */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteRequestDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/quote-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A quote request with its quotes side by side (amount ex GST, GST, total, validity, compliance) and the BR-ST-17 rule */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteRequestDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/quote-requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an open quote request; its open quotes are withdrawn */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteRequestDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/quote-requests/{id}/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a received quote (for an invited supplier, or a further eligible one) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        supplierId: string;
+                        /** @description ex GST */
+                        amountCents: number;
+                        gstCents?: number;
+                        /** Format: date */
+                        validUntil?: string;
+                        /** Format: uuid */
+                        documentId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Quote"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/quotes/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a quote: awarded at once (works order created, other quotes declined), or sent to the committee above the scheme committee threshold. 422 QUOTES_REQUIRED (BR-ST-17), 409 QUOTE_EXPIRED / APPROVAL_ALREADY_PENDING. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            quote: components["schemas"]["Quote"];
+                            /** @enum {string} */
+                            status: "awarded" | "pending_approval";
+                            /** Format: uuid */
+                            approvalId: string | null;
+                            workOrder: components["schemas"]["StrataWorkOrder"] | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/work-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Works orders the caller reaches (staff: their schemes; a contractor: its supplier's), newest first, at most 200 */
+        get: {
+            parameters: {
+                query?: {
+                    schemeId?: string;
+                    status?: "draft" | "issued" | "accepted" | "completed" | "invoiced" | "closed" | "cancelled";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["StrataWorkOrder"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/work-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One works order */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataWorkOrder"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/work-orders/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a works order. Staff: issue, accept, complete, invoice, close, cancel (before completion). A contractor: accept an issued order, complete an accepted one (403 otherwise). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        to: "draft" | "issued" | "accepted" | "completed" | "invoiced" | "closed" | "cancelled";
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataWorkOrder"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description A contractor asked for a move only staff make */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/strata/motions/{id}/votes": {
         parameters: {
             query?: never;
@@ -10895,6 +11302,74 @@ export interface components {
             version: string;
             /** Format: date-time */
             time: string;
+        };
+        /** @description Strata quote request (WF-10). status open → awarded | cancelled. */
+        QuoteRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            title: string;
+            scope: string;
+            estimate: components["schemas"]["Money"] | null;
+            /** Format: date */
+            dueDate: string | null;
+            /** @enum {string} */
+            status: "open" | "awarded" | "cancelled";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description A supplier quote: amount ex GST, GST and total (null until received). status invited → received → pending_approval → accepted | declined; withdrawn. */
+        Quote: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            quoteRequestId: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string | null;
+            /** @enum {string|null} */
+            supplierComplianceStatus: "compliant" | "expiring" | "non_compliant" | null;
+            amount: components["schemas"]["Money"] | null;
+            gst: components["schemas"]["Money"] | null;
+            total: components["schemas"]["Money"] | null;
+            /** Format: date */
+            validUntil: string | null;
+            /** Format: uuid */
+            documentId: string | null;
+            /** @enum {string} */
+            status: "invited" | "received" | "pending_approval" | "accepted" | "declined" | "withdrawn";
+            /** Format: date-time */
+            receivedAt: string | null;
+        };
+        /** @description Strata works order, created from an awarded quote (approvedAmount = quote total inc GST). draft → issued → accepted → completed → invoiced → closed | cancelled. */
+        StrataWorkOrder: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: uuid */
+            schemeId: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string | null;
+            /** Format: uuid */
+            quoteId: string | null;
+            scope: string;
+            approvedAmount: components["schemas"]["Money"] | null;
+            /** @enum {string} */
+            status: "draft" | "issued" | "accepted" | "completed" | "invoiced" | "closed" | "cancelled";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        QuoteRequestDetail: components["schemas"]["QuoteRequest"] & {
+            quotes: components["schemas"]["Quote"][];
+            /** @description BR-ST-17 and committee routing for this scheme */
+            rules: {
+                multipleQuotesAbove: components["schemas"]["Money"];
+                committeeThreshold: components["schemas"]["Money"];
+                quotesReceived: number;
+                quotesRequired: number;
+            };
         };
     };
     responses: {
