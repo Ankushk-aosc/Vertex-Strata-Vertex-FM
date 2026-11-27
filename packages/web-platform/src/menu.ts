@@ -42,6 +42,7 @@ export const SHARED_SECTIONS: MenuSection[] = [
       { label: 'Tenant settings', to: '/app/settings/tenant', anyOf: ['platform.settings.manage'] },
       { label: 'Imports', to: '/app/settings/imports', anyOf: ['platform.import.run'] },
       { label: 'Audit log', to: '/app/settings/audit', anyOf: ['platform.audit.read'] },
+      { label: 'AI Evaluation', to: '/app/settings/ai-eval', anyOf: ['ai.settings.manage'] },
     ],
   },
 ];

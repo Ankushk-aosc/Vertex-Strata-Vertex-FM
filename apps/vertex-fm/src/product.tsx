@@ -8,6 +8,7 @@
 import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
 import { FmAnalyticsPage, OpsCentrePage } from './ops-analytics';
 import { WorkOrdersPage } from './work-orders';
+import { FmAiEvalPage } from './ai-eval';
 
 export const fmProduct: ProductDefinition = {
   product: 'fm',
@@ -35,6 +36,7 @@ export const fmProduct: ProductDefinition = {
       appPage(parents, '/fm/ops', OpsCentrePage),
       appPage(parents, '/fm/work-orders', WorkOrdersPage),
       appPage(parents, '/fm/analytics', FmAnalyticsPage),
+      appPage(parents, '/settings/ai-eval', FmAiEvalPage),
     ],
     root: [
       // Technician PWA (offline job execution) and the FM customer portal.

@@ -92,6 +92,8 @@ export interface EvalCaseResult {
   category: EvalCategory;
   dataset: EvalDatasetName;
   prompt: string;
+  description?: string;
+  expected?: EvalItemExpected;
   passed: boolean;
   score: number;                  // 0 to 1
   actualResponse: string;

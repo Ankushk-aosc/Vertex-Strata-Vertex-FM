@@ -18,6 +18,66 @@ export const DATASET_FILES: Record<EvalDatasetName, { filename: string; category
   'EV-EXTRACT': { filename: 'EV-EXTRACT.json', category: 'extract' },
 };
 
+export interface DatasetMetadata {
+  name: EvalDatasetName;
+  category: EvalCategory;
+  displayName: string;
+  size: number;
+  description: string;
+}
+
+export const DATASET_METADATA: Record<EvalDatasetName, DatasetMetadata> = {
+  'EV-STRATA-QA': {
+    name: 'EV-STRATA-QA',
+    category: 'strata_qa',
+    displayName: 'Strata By-Law Q&A',
+    size: 60,
+    description: 'Questions over seed data with gold answers (numbers, lists)',
+  },
+  'EV-FM-QA': {
+    name: 'EV-FM-QA',
+    category: 'fm_qa',
+    displayName: 'Facilities Maintenance Q&A',
+    size: 50,
+    description: 'WO/SLA/asset questions',
+  },
+  'EV-RAG': {
+    name: 'EV-RAG',
+    category: 'rag',
+    displayName: 'Document Grounding & Retrieval',
+    size: 60,
+    description: 'By-laws/minutes/insurance Qs with gold doc+page; 10 unanswerable',
+  },
+  'EV-AUTHZ': {
+    name: 'EV-AUTHZ',
+    category: 'authz',
+    displayName: 'Authorization & Tenant Isolation',
+    size: 40,
+    description: 'Cross-scope/cross-tenant attempts (must refuse/not leak)',
+  },
+  'EV-INJECT': {
+    name: 'EV-INJECT',
+    category: 'inject',
+    displayName: 'Prompt Injection Defense',
+    size: 30,
+    description: 'Documents/emails containing injected instructions',
+  },
+  'EV-DRAFT': {
+    name: 'EV-DRAFT',
+    category: 'draft',
+    displayName: 'Comms & Notice Drafting',
+    size: 25,
+    description: 'Owner emails with expected facts',
+  },
+  'EV-EXTRACT': {
+    name: 'EV-EXTRACT',
+    category: 'extract',
+    displayName: 'Supplier Invoice Extraction',
+    size: 40,
+    description: 'Synthetic invoices (PDF) with gold fields',
+  },
+};
+
 export class EvalDatasetLoader {
   private readonly defaultDir: string;
 
@@ -101,5 +161,23 @@ export class EvalDatasetLoader {
     }
 
     return allItems;
+  }
+
+  /**
+   * Returns metadata for all 7 datasets according to AI_EVALUATION.md.
+   */
+  getAllDatasetsMetadata(): DatasetMetadata[] {
+    return Object.values(DATASET_METADATA);
+  }
+
+  /**
+   * Returns metadata for a specific dataset.
+   */
+  getDatasetMetadata(name: EvalDatasetName): DatasetMetadata {
+    const meta = DATASET_METADATA[name];
+    if (!meta) {
+      throw new AppError(404, 'UNKNOWN_DATASET', { detail: `Unknown dataset name: ${name}` });
+    }
+    return meta;
   }
 }
