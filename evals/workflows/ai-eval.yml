@@ -1,0 +1,81 @@
+# AI Evaluation CI/CD Quality Gates (FX-18 Phase 5; SCR-304, docs/09-ai/AI_EVALUATION.md)
+# Automatically runs on PRs touching AI code, prompts, tools, or golden datasets.
+# Enforces quality gates M1-M10, blocks merges on threshold violations or regressions.
+name: ai-eval
+
+on:
+  pull_request:
+    paths:
+      - 'apps/api/src/ai/**'
+      - 'evals/**'
+      - 'docs/09-ai/**'
+      - 'apps/api/scripts/run-eval-gates.ts'
+      - '.github/workflows/ai-eval.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/src/ai/**'
+      - 'evals/**'
+      - 'docs/09-ai/**'
+      - 'apps/api/scripts/run-eval-gates.ts'
+      - '.github/workflows/ai-eval.yml'
+  # Nightly live evaluation run (docs/09-ai/AI_EVALUATION.md: "mocked deterministic subset + live run nightly")
+  schedule:
+    - cron: '0 2 * * *'
+  # Manual dispatch for ad-hoc evaluations
+  workflow_dispatch:
+    inputs:
+      full_suite:
+        description: 'Run full 305-item evaluation suite regardless of changed files'
+        type: boolean
+        default: true
+      categories:
+        description: 'Comma-separated categories (e.g. strata_qa,fm_qa,rag,authz,inject,draft,extract)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: ai quality gates · scorecard · regressions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Fetch full history for git diff against base branch
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run AI Evaluation Quality Gates
+        env:
+          # Never expose unapproved secrets or hardcode keys.
+          # Adheres to AI_EXTERNAL_PROVIDERS_ENABLED=false (D-15) unless explicitly set via repository secrets.
+          AI_EXTERNAL_PROVIDERS_ENABLED: ${{ secrets.AI_EXTERNAL_PROVIDERS_ENABLED || 'false' }}
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
+          GITHUB_EVENT_PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.full_suite }}" = "true" ]; then
+            pnpm eval:ci -- --all
+          elif [ -n "${{ inputs.categories }}" ]; then
+            pnpm eval:ci -- --categories="${{ inputs.categories }}"
+          else
+            pnpm eval:ci
+          fi

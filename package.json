@@ -19,6 +19,7 @@
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
     "test:db": "pnpm --filter @vertex/api run test:db",
+    "eval:ci": "pnpm --filter @vertex/api eval:ci",
     "db:migrate": "pnpm --filter @vertex/api run migrate",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",

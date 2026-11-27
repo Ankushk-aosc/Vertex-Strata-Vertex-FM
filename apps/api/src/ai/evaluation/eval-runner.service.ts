@@ -39,8 +39,8 @@ export class EvalRunnerService {
   private readonly loader: EvalDatasetLoader;
 
   constructor(
-    private readonly aiGateway: AiGateway,
-    private readonly rag: DocumentRag,
+    private readonly aiGateway?: AiGateway,
+    private readonly rag?: DocumentRag,
     private readonly tenantTx?: TenantTransaction,
   ) {
     this.loader = new EvalDatasetLoader();
