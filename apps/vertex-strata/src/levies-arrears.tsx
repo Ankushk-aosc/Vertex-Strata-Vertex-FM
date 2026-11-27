@@ -11,7 +11,7 @@ import {
   StatusBadge,
 } from '@vertex/shared-ui';
 import { useApi, useMutation, useQuery, useQueryClient } from '@vertex/web-platform';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { PermissionGate, SchemeSelector, problemOf, usePermissions, allPages } from './shared';
 
 /** GET /strata/schemes/{id}/budgets item (finance.service.ts budgetDto). */
@@ -337,7 +337,6 @@ export function ArrearsPage() {
   const [referCaseId, setReferCaseId] = useState<string | null>(null);
   // One Idempotency-Key per referral dialog: a double-click or retry of the same referral refers the debt once.
   const [referKey, setReferKey] = useState(() => crypto.randomUUID());
-  useEffect(() => setReferKey(crypto.randomUUID()), [referCaseId]);
 
   const schemes = useQuery({
     queryKey: ['strata', 'schemes', 'options'],
@@ -477,7 +476,7 @@ export function ArrearsPage() {
                         </button>
                       )}
                       {c.level >= 3 && perms.has('strata.arrears.refer') && (
-                        <button type="button" onClick={() => setReferCaseId(c.id)} className="rounded bg-red-700 px-2 py-1 text-xs text-white">
+                        <button type="button" onClick={() => { setReferKey(crypto.randomUUID()); setReferCaseId(c.id); }} className="rounded bg-red-700 px-2 py-1 text-xs text-white">
                           Refer
                         </button>
                       )}

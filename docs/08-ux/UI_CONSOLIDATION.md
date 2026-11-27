@@ -82,7 +82,7 @@ Rules kept from CLAUDE.md: no mock data presented as real, no fake integrations,
 | `DispatchBoard` | `dispatch.tsx` | **Restyle.** |
 | `PPMPlans` + `AnnualWorkloadHeatmap`, `AssetRegister`, `AssetDetail`, `LifecyclePlanner`, `PropertiesList` | `fm-screens.tsx` | **Restyle**; heatmap adopted over the real 52-week planner data. |
 | `LocationTree`, `CRMContacts`, `InspectionsRegister`, `SLAPolicies` | none | **Reject for now:** location tree has an API (register) but no screen in scope; CRM, inspections and SLA-policy admin are PLANNED. |
-| `SuppliersList`, `FMApprovals` | shared Suppliers, Approvals | **Later step** on the real supplier and approvals APIs. |
+| `SuppliersList`, `FMApprovals` | shared Suppliers, Approvals | **Built (UX-04)** as one shared screen each in `packages/web-platform`, on the real supplier, compliance and approvals APIs. |
 | `FieldJobList`, `FieldJobExecution`, `FieldAssetCapture`, `FMCustomerPortal`, `ContractorPortal` | `/field`, `/fm-portal` placeholders | **Defer** to S6. |
 | `offlineSync.ts` (never posts) | none | **Reject:** marks events synced without sending them. |
 

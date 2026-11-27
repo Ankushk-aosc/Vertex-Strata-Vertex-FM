@@ -2814,8 +2814,10 @@ export interface paths {
             parameters: {
                 query?: {
                     status?: "active" | "inactive";
-                    complianceStatus?: string;
+                    complianceStatus?: "compliant" | "expiring" | "non_compliant";
+                    /** @description Name contains (case-insensitive) */
                     q?: string;
+                    sort?: "name" | "-name";
                     cursor?: components["parameters"]["Cursor"];
                     limit?: components["parameters"]["Limit"];
                 };
@@ -2825,8 +2827,92 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Suppliers (id, name, trades, status, complianceStatus, ...) */
+                /** @description Suppliers */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Supplier"][];
+                            nextCursor?: string | null;
+                            hasMore?: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @description ABN */
+                        taxId?: string;
+                        trades?: string[];
+                        /** Format: email */
+                        email?: string;
+                        phone?: string;
+                        address?: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Supplier"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suppliers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Supplier */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Supplier"];
+                    };
+                };
+                /** @description Not found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2839,10 +2925,165 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        trades?: string[];
+                        /** Format: email */
+                        email?: string | null;
+                        phone?: string | null;
+                        address?: Record<string, never> | null;
+                        /** @enum {string} */
+                        status?: "active" | "inactive";
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Supplier"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/suppliers/{id}/bank-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Stored encrypted (AES-256-GCM envelope); only the last four digits are ever returned. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        bsb: string;
+                        accountNo: string;
+                        accountName: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Supplier"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
     "/suppliers/{id}/compliance-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Compliance records */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["ComplianceRecord"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        typeCode: string;
+                        number?: string;
+                        issuer?: string;
+                        coverCents?: number;
+                        /** Format: date */
+                        issueDate?: string;
+                        /** Format: date */
+                        expiryDate?: string;
+                        /** Format: uuid */
+                        documentId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Pending review */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceRecord"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compliance-records/{id}/verify": {
         parameters: {
             query?: never;
             header?: never;
@@ -2860,25 +3101,63 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        typeCode: string;
-                        number?: string;
-                        issuer?: string;
-                        cover?: components["schemas"]["Money"];
-                        /** Format: date */
-                        issueDate?: string;
-                        /** Format: date */
-                        expiryDate?: string;
-                        /** Format: uuid */
-                        documentId: string;
+            requestBody?: never;
+            responses: {
+                /** @description Verified */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceRecord"];
                     };
                 };
+                /** @description Not pending review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compliance-records/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
             responses: {
-                /** @description Pending review */
-                201: {
+                /** @description Rejected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceRecord"];
+                    };
+                };
+                /** @description Not pending review */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4306,6 +4585,47 @@ export interface components {
                 amount?: components["schemas"]["Money"];
             }[];
             creditRemaining?: components["schemas"]["Money"];
+        };
+        Supplier: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            taxId?: string | null;
+            trades?: string[];
+            email?: string | null;
+            phone?: string | null;
+            address?: Record<string, never> | null;
+            status?: string;
+            /** @enum {string} */
+            complianceStatus?: "compliant" | "expiring" | "non_compliant";
+            bankAccount?: {
+                last4?: string;
+                /** Format: date-time */
+                changedAt?: string | null;
+            } | null;
+        };
+        ComplianceRecord: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            /** Format: uuid */
+            typeId?: string;
+            typeCode?: string;
+            number?: string | null;
+            issuer?: string | null;
+            coverCents?: number | null;
+            /** Format: date */
+            issueDate?: string | null;
+            /** Format: date */
+            expiryDate?: string | null;
+            /** Format: uuid */
+            documentId?: string | null;
+            /** @enum {string} */
+            status?: "pending_review" | "verified" | "rejected" | "expired";
+            verifiedBy?: string | null;
+            /** Format: date-time */
+            verifiedAt?: string | null;
         };
         ArrearsCase: {
             id?: string;

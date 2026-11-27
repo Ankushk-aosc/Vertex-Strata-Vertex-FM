@@ -32,8 +32,8 @@ export const SHARED_SECTIONS: MenuSection[] = [
     label: 'Common',
     products: ['strata', 'fm'],
     items: [
-      { label: 'Suppliers & compliance', to: '/app/common/suppliers', icon: 'shield', anyOf: ['supplier.manage', 'supplier.compliance.verify'] },
-      { label: 'Approvals', to: '/app/common/approvals', icon: 'approve', anyOf: ['strata.invoice.approve', 'fm.approval.decide'] },
+      { label: 'Suppliers & compliance', to: '/app/common/suppliers', icon: 'shield', anyOf: ['supplier.manage'] },
+      { label: 'Approvals', to: '/app/common/approvals', icon: 'approve', anyOf: ['strata.invoice.approve', 'strata.budget.approve', 'fm.approval.decide'] },
     ],
   },
   {

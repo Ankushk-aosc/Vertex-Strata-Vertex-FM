@@ -10,4 +10,5 @@ export * from './menu';
 export * from './ProductApp';
 export { type ProductDefinition, type ProductRouteParents, type RouterContext, appPage, placeholderArea, requireSession, useApi, useMutation, useParams, useQuery, useQueryClient, useRouter } from './router';
 export * from './shell';
+export { ApprovalsPage, SuppliersPage, useMyPermissions } from './common-screens';
 export { bootProductApp } from './boot';

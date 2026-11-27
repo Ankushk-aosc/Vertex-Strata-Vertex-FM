@@ -5,7 +5,7 @@
  */
 import { EmptyState, ErrorState, PageTitle, Skeleton, formatMoney } from '@vertex/shared-ui';
 import { useApi, useMutation, useQuery } from '@vertex/web-platform';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { PermissionGate, allPages } from './shared';
 
 interface SchemeItem {
@@ -59,9 +59,10 @@ function ReceiptsScreen() {
   const activeLot = lotId || lots.data?.[0]?.id || '';
 
   // One Idempotency-Key per receipt being entered (BACKEND_AUDIT M1): a double-click or a retry of the same receipt
-  // reuses it, so the API records it once; changing the scheme, lot or amount, or a successful save, starts a new one.
+  // reuses it, so the API records it once. The user changing the scheme, lot or amount, or a successful save, starts a
+  // new one. It changes only in those handlers, never on render, so a click right after loading keeps its key.
   const [receiptKey, setReceiptKey] = useState(() => crypto.randomUUID());
-  useEffect(() => setReceiptKey(crypto.randomUUID()), [activeId, activeLot, amount]);
+  const newReceipt = () => setReceiptKey(crypto.randomUUID());
 
   const receipt = useMutation({
     mutationFn: async (e: FormEvent) => {
@@ -75,7 +76,7 @@ function ReceiptsScreen() {
       if (error) throw problemOf(error);
       return data;
     },
-    onSuccess: () => setReceiptKey(crypto.randomUUID()),
+    onSuccess: newReceipt,
   });
 
   if (schemes.isPending) return <Skeleton label="Loading schemes" />;
@@ -86,7 +87,7 @@ function ReceiptsScreen() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <PageTitle>Manual receipts</PageTitle>
-        <SchemePicker schemes={schemes.data ?? []} value={activeId} onChange={(id) => { setSelected(id); setLotId(''); }} />
+        <SchemePicker schemes={schemes.data ?? []} value={activeId} onChange={(id) => { setSelected(id); setLotId(''); newReceipt(); }} />
       </div>
       {lots.isPending ? <Skeleton label="Loading lots" /> : lots.isError ? <ErrorState problem={lots.error as never} onRetry={() => void lots.refetch()} /> : lots.data.length === 0 ? (
         <EmptyState title="No lots in this scheme" />
@@ -94,7 +95,7 @@ function ReceiptsScreen() {
         <form onSubmit={(e) => receipt.mutate(e)} className="max-w-md space-y-4 rounded-md border border-slate-200 bg-white p-4">
           <label className="block text-sm">
             Lot
-            <select className="vx-input mt-1 w-full" value={activeLot} onChange={(e) => setLotId(e.target.value)}>
+            <select className="vx-input mt-1 w-full" value={activeLot} onChange={(e) => { setLotId(e.target.value); newReceipt(); }}>
               {lots.data.map((l) => (
                 <option key={l.id} value={l.id}>
                   Lot {l.lotNumber}
@@ -105,7 +106,7 @@ function ReceiptsScreen() {
           </label>
           <label className="block text-sm">
             Amount (AUD)
-            <input required type="number" min="0.01" step="0.01" className="vx-input mt-1 w-full" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <input required type="number" min="0.01" step="0.01" className="vx-input mt-1 w-full" value={amount} onChange={(e) => { setAmount(e.target.value); newReceipt(); }} />
           </label>
           <button type="submit" className="vx-btn vx-btn-primary" disabled={receipt.isPending}>
             {receipt.isPending ? 'Saving...' : 'Record receipt'}
