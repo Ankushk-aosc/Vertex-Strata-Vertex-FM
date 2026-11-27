@@ -40,6 +40,18 @@ export function fakeAuth(session: Session | null, returnTo = '/app'): Auth & { l
 export const jsonFetch = (handler: (req: Request) => Response) =>
   vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => handler(input instanceof Request ? input : new Request(new URL(String(input), 'http://localhost'), init)));
 
+/**
+ * A request's path and query relative to the API base, without the paging parameters (`limit`, `cursor`) that list
+ * helpers add, so mocks can match a list by its path and its real filters.
+ */
+export function apiPath(req: Request, base = TEST_CONFIG.apiBaseUrl): string {
+  const u = new URL(req.url);
+  u.searchParams.delete('limit');
+  u.searchParams.delete('cursor');
+  const qs = u.searchParams.toString();
+  return `${u.href.slice(0, u.href.length - u.search.length - u.hash.length).replace(base, '')}${qs ? `?${qs}` : ''}`;
+}
+
 export const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 
 /** Serves GET {apiBaseUrl}/me with `me`, 404 for anything else; asserts the bearer token is sent. */

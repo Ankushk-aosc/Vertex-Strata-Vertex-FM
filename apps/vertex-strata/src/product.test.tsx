@@ -1,7 +1,6 @@
 /** Vertex Strata app: only Strata (and shared) navigation and routes, shared sign-in and tenant, link to FM. */
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { fakeAuth, jsonFetch, meApi, meFixture, ok, renderProduct } from '@vertex/web-platform/testing';
-const API = 'https://api.vertex.test/api/v1';
+import { fakeAuth, jsonFetch, meApi, meFixture, ok, renderProduct, apiPath } from '@vertex/web-platform/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { strataProduct } from './product';
 
@@ -46,7 +45,7 @@ describe('Strata dashboard & Aged Debtors (VX-070)', () => {
     jsonFetch((req) => {
       const special = override?.(req);
       if (special) return special;
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], ['strata.scheme.read', 'strata.report.run']));
       if (url === '/strata/schemes') return ok({ data: [{ id: 's1', name: 'Oceanview', registrationNo: 'SP-7788' }] });
       if (url.startsWith('/strata/dashboard')) {

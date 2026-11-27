@@ -3,12 +3,11 @@
  * the exact requests sent, the empty and error states, the permission gate and accessibility (axe).
  */
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { fakeAuth, jsonFetch, meFixture, ok, renderProduct } from '@vertex/web-platform/testing';
+import { fakeAuth, jsonFetch, meFixture, ok, renderProduct, apiPath } from '@vertex/web-platform/testing';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { strataProduct } from './product';
 
-const API = 'https://api.vertex.test/api/v1';
 const session = () => fakeAuth({ accessToken: 'tok', expired: false });
 const PERMS = ['strata.scheme.read', 'strata.ledger.read'];
 const SCHEMES = { data: [{ id: 's1', name: 'Harbour View', registrationNo: 'SP-100' }], nextCursor: null };
@@ -45,7 +44,7 @@ describe('VX-063: Ledger screen', () => {
   it('shows the scheme trial balance and the first lot ledger from the API, and refetches with the chosen filters', async () => {
     const requested: string[] = [];
     const api = jsonFetch((req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       requested.push(url);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
@@ -72,7 +71,7 @@ describe('VX-063: Ledger screen', () => {
 
   it('flags an out-of-balance trial balance and shows empty states', async () => {
     renderProduct(strataProduct, '/app/strata/ledger', session(), jsonFetch((req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
       if (url.startsWith('/strata/schemes/s1/trial-balance')) return ok({ ...TB, totalCreditCents: 140_000, balanced: false });
@@ -84,7 +83,7 @@ describe('VX-063: Ledger screen', () => {
 
     cleanup();
     renderProduct(strataProduct, '/app/strata/ledger', session(), jsonFetch((req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
       if (url.startsWith('/strata/schemes/s1/trial-balance')) return ok({ ...TB, accounts: [], totalDebitCents: 0, totalCreditCents: 0 });
@@ -96,7 +95,7 @@ describe('VX-063: Ledger screen', () => {
 
   it('shows the API error when the ledger fails to load', async () => {
     renderProduct(strataProduct, '/app/strata/ledger', session(), jsonFetch((req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
       return json(500, { title: 'DB down', status: 500 });

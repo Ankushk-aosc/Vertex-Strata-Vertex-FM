@@ -359,7 +359,7 @@ paths:
       x-permission: strata.contact.manage
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
-        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, lotId: {type: string, format: uuid}, contactId: {type: string, format: uuid}, contactName: {type: string}, validFrom: {type: string, format: date}, validTo: {type: [string, 'null']}, sharePct: {type: number}, ownershipType: {type: string}}}}}}}}}
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, lotId: {type: string, format: uuid}, contactId: {type: string, format: uuid}, contactName: {type: [string, 'null'], description: 'Owner display name: company name, or first and last name'}, validFrom: {type: string, format: date}, validTo: {type: [string, 'null']}, sharePct: {type: number}, ownershipType: {type: string}}}}}}}}}
     post:
       tags: [Strata]
       x-permission: strata.contact.manage
@@ -384,7 +384,7 @@ paths:
       x-permission: strata.contact.manage
       parameters: [{name: q, in: query, schema: {type: string}}]
       responses:
-        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, kind: {type: string}, displayName: {type: string}, email: {type: [string, 'null']}, phone: {type: [string, 'null']}}}}}}}}}
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, kind: {type: string, enum: [person, company]}, firstName: {type: [string, 'null']}, lastName: {type: [string, 'null']}, companyName: {type: [string, 'null']}, email: {type: [string, 'null']}, phone: {type: [string, 'null']}}}}}}}}}
     post:
       tags: [Common]
       x-permission: strata.contact.manage
@@ -418,7 +418,7 @@ paths:
       x-permission: strata.ledger.read
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
-        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, budgetId: {type: string, format: uuid}, instalment: {type: integer}, dueDate: {type: string, format: date}, fund: {type: string}, totalCents: {type: integer}}}}}}}}}
+        '200': {description: 'One schedule per approved budget, with its instalments (finance.service.ts schedules)', content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, budgetId: {type: string, format: uuid}, type: {type: string}, status: {type: string}, instalments: {type: array, items: {type: object, properties: {instalment: {type: integer}, dueDate: {type: string, format: date}, fund: {type: string, enum: [admin, capital_works]}, total: {$ref: '#/components/schemas/Money'}}}}}}}}}}}}
   /strata/budgets/{id}/approve:
     post:
       tags: [Strata]
@@ -549,7 +549,7 @@ paths:
       x-permission: strata.arrears.manage
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
-        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/ArrearsCase'}}}}}}}
+        '200': {description: 'Arrears cases, largest balance first (arrears.service.ts listCases)', content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, lotId: {type: string, format: uuid}, lotNumber: {type: string}, unitLabel: {type: [string, 'null']}, level: {type: integer}, status: {type: string}, holdReason: {type: [string, 'null']}, balanceCents: {type: integer}, updatedAt: {type: string, format: date-time}}}}}}}}}
   /strata/schemes/{id}/arrears/evaluate:
     post:
       tags: [Strata]
@@ -863,8 +863,10 @@ paths:
   /fm/work-orders/property-options:
     get:
       tags: [FM]
-      x-permission: fm.workorder.manage
-      summary: Properties the caller may raise work orders on (create form picker)
+      x-permission: fm.workorder.read
+      summary: Property picker. Default lists properties in the caller's fm.workorder.read reach (screen filters); purpose=create lists fm.workorder.manage reach (create form) and needs that permission
+      parameters:
+        - {name: purpose, in: query, schema: {type: string, enum: [read, create], default: read}}
       responses:
         '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, code: {type: [string, 'null']}}}}}}}}}
   /fm/work-orders/{id}:

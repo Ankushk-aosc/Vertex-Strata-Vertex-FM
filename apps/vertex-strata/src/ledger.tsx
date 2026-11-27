@@ -5,7 +5,7 @@
 import { EmptyState, ErrorState, PageTitle, Skeleton, formatMoney } from '@vertex/shared-ui';
 import { useApi, useQuery } from '@vertex/web-platform';
 import { useState } from 'react';
-import { PermissionGate, SchemeSelector, problemOf } from './shared';
+import { PermissionGate, SchemeSelector, problemOf, allPages } from './shared';
 
 interface TrialBalance {
   accounts: Array<{ code: string; name: string; type: string; debitCents: number; creditCents: number }>;
@@ -104,9 +104,7 @@ function LotLedgerPanel({ schemeId }: { schemeId: string }) {
   const lots = useQuery({
     queryKey: ['strata', 'lots', schemeId],
     queryFn: async () => {
-      const { data, error } = await api.GET('/strata/schemes/{id}/lots', { params: { path: { id: schemeId } } });
-      if (error || !data) throw problemOf(error);
-      return (data as { data?: Array<{ id: string; lotNumber: string; unitLabel?: string | null }> }).data ?? [];
+      return allPages<{ id: string; lotNumber: string; unitLabel?: string | null }>((query) => api.GET('/strata/schemes/{id}/lots', { params: { path: { id: schemeId }, query: query as never } }));
     },
   });
   const activeLot = lotId || lots.data?.[0]?.id || '';
@@ -209,9 +207,7 @@ function LedgerScreen() {
   const schemes = useQuery({
     queryKey: ['strata', 'schemes', 'options'],
     queryFn: async () => {
-      const { data, error } = await api.GET('/strata/schemes');
-      if (error || !data) throw problemOf(error);
-      return ((data as { data?: Array<{ id: string }> }).data ?? []) as Array<{ id: string }>;
+      return allPages<{ id: string }>((query) => api.GET('/strata/schemes', { params: { query: query as never } }));
     },
   });
   const activeScheme = schemeId || schemes.data?.[0]?.id || '';

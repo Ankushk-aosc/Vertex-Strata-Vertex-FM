@@ -39,9 +39,9 @@ const problemOf = (e: unknown) => (e && typeof e === 'object' ? (e as { detail?:
 function NewWorkOrder({ onCreated }: { onCreated: (wo: WorkOrder) => void }) {
   const api = useApi();
   const properties = useQuery({
-    queryKey: ['fm', 'property-options'],
+    queryKey: ['fm', 'property-options', 'create'],
     queryFn: async () => {
-      const { data, error } = await api.GET('/fm/work-orders/property-options');
+      const { data, error } = await api.GET('/fm/work-orders/property-options', { params: { query: { purpose: 'create' } } });
       if (error || !data) throw problemOf(error);
       return data.data ?? [];
     },

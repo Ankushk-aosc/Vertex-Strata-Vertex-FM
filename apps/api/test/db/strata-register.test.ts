@@ -93,6 +93,10 @@ describe('scheme provisioning (BR-ST-01, TRUST_ACCOUNTING.md, EV-032)', () => {
     expect(ownersOf(before)).toEqual(['Alice Old']);
     expect(ownersOf(after)).toEqual(['Bob New']);
 
+    // BACKEND_AUDIT B6: the ownership list names each owner (OPENAPI promises contactName).
+    const list = (await h.call('GET', `/strata/lots/${lot.id}/ownerships`, { role: 'strata_manager' })).json();
+    expect(list.data.map((o: { contactName: string | null }) => o.contactName).sort()).toEqual(['Alice Old', 'Bob New']);
+
     // a transfer dated on or before the current ownership's start is rejected
     const early = await h.call('POST', `/strata/lots/${lot.id}/ownerships`, { role: 'strata_manager', body: { contactId: alice.id, validFrom: '2026-11-25' } });
     expect(early.statusCode).toBe(422);

@@ -6,7 +6,7 @@
 import { EmptyState, ErrorState, PageTitle, Skeleton, formatMoney } from '@vertex/shared-ui';
 import { useApi, useMutation, useQuery } from '@vertex/web-platform';
 import { type FormEvent, useState } from 'react';
-import { PermissionGate } from './shared';
+import { PermissionGate, allPages } from './shared';
 
 interface SchemeItem {
   id: string;
@@ -24,9 +24,7 @@ function useSchemeOptions() {
   return useQuery({
     queryKey: ['strata', 'schemes', 'list'],
     queryFn: async () => {
-      const { data, error } = await api.GET('/strata/schemes');
-      if (error || !data) throw problemOf(error);
-      return ((data as { data?: SchemeItem[] }).data ?? []) as SchemeItem[];
+      return allPages<SchemeItem>((query) => api.GET('/strata/schemes', { params: { query: query as never } }));
     },
   });
 }
@@ -55,9 +53,7 @@ function ReceiptsScreen() {
     queryKey: ['strata', 'lots', activeId],
     enabled: Boolean(activeId),
     queryFn: async () => {
-      const { data, error } = await api.GET('/strata/schemes/{id}/lots', { params: { path: { id: activeId } } });
-      if (error || !data) throw problemOf(error);
-      return ((data as { data?: Array<{ id: string; lotNumber: string; unitLabel?: string | null }> }).data ?? []);
+      return allPages<{ id: string; lotNumber: string; unitLabel?: string | null }>((query) => api.GET('/strata/schemes/{id}/lots', { params: { path: { id: activeId }, query: query as never } }));
     },
   });
   const activeLot = lotId || lots.data?.[0]?.id || '';
@@ -261,7 +257,7 @@ export const BankingPage = () => (
   </PermissionGate>
 );
 export const InvoicesPage = () => (
-  <PermissionGate anyOf={['strata.invoice.code', 'strata.invoice.approve', 'strata.payment_batch.submit']}>
+  <PermissionGate anyOf={['strata.invoice.code']}>
     <InvoicesScreen />
   </PermissionGate>
 );

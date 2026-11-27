@@ -112,6 +112,23 @@ describe('BACKEND_AUDIT S2: Ops Centre and Analytics follow reach', () => {
   });
 });
 
+describe('BACKEND_AUDIT B10: the property picker works for read-only roles', () => {
+  it('lists properties in read reach by default, and needs fm.workorder.manage for purpose=create', async () => {
+    const mine = await h.call('GET', '/fm/work-orders/property-options', { token: clientToken });
+    expect(mine.statusCode).toBe(200);
+    expect(mine.json().data.map((p: { id: string }) => p.id)).toEqual([propA]);
+
+    const auditor = await h.call('GET', '/fm/work-orders/property-options', { role: 'auditor' });
+    expect(auditor.statusCode).toBe(200);
+    expect(auditor.json().data.map((p: { id: string }) => p.id).sort()).toEqual([propA, propB].sort());
+
+    expect((await h.call('GET', '/fm/work-orders/property-options?purpose=create', { token: clientToken })).statusCode).toBe(403);
+    const forCreate = await h.call('GET', '/fm/work-orders/property-options?purpose=create', { role: 'fm_coordinator' });
+    expect(forCreate.statusCode).toBe(200);
+    expect(forCreate.json().data.length).toBe(2);
+  });
+});
+
 describe('BACKEND_AUDIT S3: planned maintenance and lifecycle plans follow reach', () => {
   it('a property-scoped manager sees only that property’s maintenance plans and planner occurrences', async () => {
     const list = await h.call('GET', '/fm/maintenance-plans', { token: scopedMgrToken });

@@ -441,8 +441,16 @@ export class RegisterService {
 
   async ownerships(lotId: string) {
     await this.getLot(lotId);
-    const rows = await this.tx.selectFrom('strata.ownerships').selectAll().where('lot_id', '=', lotId).orderBy('valid_from', 'desc').execute();
-    return rows.map(ownershipDto);
+    const rows = await this.tx
+      .selectFrom('strata.ownerships as o')
+      .leftJoin('platform.contacts as c', 'c.id', 'o.contact_id')
+      .selectAll('o')
+      .select(['c.kind', 'c.first_name', 'c.last_name', 'c.company_name'])
+      .where('o.lot_id', '=', lotId)
+      .orderBy('o.valid_from', 'desc')
+      .execute();
+    // contactName is promised by OPENAPI /strata/lots/{id}/ownerships (BACKEND_AUDIT B6).
+    return rows.map((r) => ({ ...ownershipDto(r), contactName: r.kind ? contactName(r) || null : null }));
   }
 
   async endOwnership(id: string, validTo: string) {
