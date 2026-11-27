@@ -17,7 +17,7 @@ export interface LedgerLine {
   runningBalanceCents: number;
 }
 
-export function LedgerTable({ lines, currency = 'AUD', caption = 'Ledger' }: { lines: LedgerLine[]; currency?: string; caption?: string }) {
+export function LedgerTable({ lines, currency, caption = 'Ledger' }: { lines: LedgerLine[]; currency: string; caption?: string }) {
   return (
     <table className="w-full border-collapse text-sm">
       <caption className="sr-only">{caption}</caption>
@@ -49,7 +49,7 @@ export function LedgerTable({ lines, currency = 'AUD', caption = 'Ledger' }: { l
   );
 }
 
-export function ApprovalCard({ title, amountCents, budgetCents, spentCents, currency = 'AUD', onDecide }: { title: string; amountCents: number; budgetCents?: number; spentCents?: number; currency?: string; onDecide: (decision: 'approved' | 'rejected', comment: string) => void }) {
+export function ApprovalCard({ title, amountCents, budgetCents, spentCents, currency, onDecide }: { title: string; amountCents: number; budgetCents?: number; spentCents?: number; currency: string; onDecide: (decision: 'approved' | 'rejected', comment: string) => void }) {
   const [comment, setComment] = useState('');
   const commentId = useId();
   const remaining = budgetCents != null ? budgetCents - (spentCents ?? 0) : null;

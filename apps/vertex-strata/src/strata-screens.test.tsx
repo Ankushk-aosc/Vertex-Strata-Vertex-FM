@@ -49,6 +49,30 @@ describe('VX-063: Receipts, Banking and Invoices screens', () => {
     expect(sent).toEqual([{ schemeId: 's1', lotId: 'l2', amount: { amountCents: 12_345, currency: 'AUD' }, method: 'manual', receivedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }]);
   });
 
+  it('BACKEND_AUDIT C6: a receipt is entered and sent in the tenant’s currency, not an assumed AUD', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const me = meFixture(['strata'], PERMS);
+    const nzTenant = { ...me, tenant: { ...me.tenant, currency: 'NZD' } };
+    const api = asyncFetch(async (req) => {
+      const url = apiPath(req);
+      if (url === '/me') return ok(nzTenant);
+      if (url === '/strata/schemes') return ok(SCHEMES);
+      if (url === '/strata/schemes/s1/lots') return ok({ data: [{ id: 'l1', lotNumber: '1', unitLabel: 'Unit 1' }] });
+      if (url === '/strata/payments' && req.method === 'POST') {
+        sent.push((await req.json()) as Record<string, unknown>);
+        return json(201, { id: 'p1' });
+      }
+      return new Response(null, { status: 404 });
+    });
+    renderProduct(strataProduct, '/app/strata/receipts', session(), api);
+    await screen.findByRole('option', { name: 'Lot 1 (Unit 1)' });
+    expect(screen.queryByLabelText('Amount (AUD)')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Amount (NZD)'), { target: { value: '10.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record receipt' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ amount: { amountCents: 1_000, currency: 'NZD' } });
+  });
+
   it('BACKEND_AUDIT M1: a failed receipt retried as-is reuses its Idempotency-Key; an edited receipt gets a new one', async () => {
     const keys: string[] = [];
     let failures = 2;

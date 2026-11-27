@@ -10,7 +10,7 @@ import {
   Skeleton,
   StatusBadge,
 } from '@vertex/shared-ui';
-import { useApi, useMutation, useQuery, useQueryClient } from '@vertex/web-platform';
+import { useApi, useMutation, useQuery, useQueryClient, useTenantCurrency } from '@vertex/web-platform';
 import { useState } from 'react';
 import { PermissionGate, SchemeSelector, problemOf, usePermissions, allPages } from './shared';
 
@@ -53,6 +53,7 @@ interface ArrearsCaseRow {
 }
 
 export function LeviesPage() {
+  const currency = useTenantCurrency();
   const api = useApi();
   const qc = useQueryClient();
   const perms = usePermissions();
@@ -204,8 +205,8 @@ export function LeviesPage() {
                           <tr key={b.id}>
                             <td className="px-4 py-2 font-medium">FY {b.fiscalYear}</td>
                             <td className="px-4 py-2"><StatusBadge status={b.status} /></td>
-                            <td className="px-4 py-2 text-right"><MoneyText cents={b.totals?.admin?.amountCents ?? 0} /></td>
-                            <td className="px-4 py-2 text-right"><MoneyText cents={b.totals?.capital_works?.amountCents ?? 0} /></td>
+                            <td className="px-4 py-2 text-right"><MoneyText cents={b.totals?.admin?.amountCents ?? 0} currency={currency} /></td>
+                            <td className="px-4 py-2 text-right"><MoneyText cents={b.totals?.capital_works?.amountCents ?? 0} currency={currency} /></td>
                             <td className="px-4 py-2 flex gap-2">
                               {b.status === 'draft' && (
                                 <button
@@ -305,7 +306,7 @@ export function LeviesPage() {
                           <td className="px-4 py-2 font-medium">#{s.instalment}</td>
                           <td className="px-4 py-2">{s.dueDate}</td>
                           <td className="px-4 py-2">{s.fund === 'capital_works' ? 'Capital works' : s.fund === 'admin' ? 'Admin' : s.fund}</td>
-                          <td className="px-4 py-2 text-right"><MoneyText cents={s.totalCents} /></td>
+                          <td className="px-4 py-2 text-right"><MoneyText cents={s.totalCents} currency={currency} /></td>
                         </tr>
                       ))}
                     </tbody>
@@ -330,6 +331,7 @@ export function LeviesPage() {
 }
 
 export function ArrearsPage() {
+  const currency = useTenantCurrency();
   const api = useApi();
   const qc = useQueryClient();
   const perms = usePermissions();
@@ -465,7 +467,7 @@ export function ArrearsPage() {
                       <StatusBadge status={c.status} />
                       {c.holdReason && <span className="ml-2 text-xs text-muted">{c.holdReason}</span>}
                     </td>
-                    <td className="px-4 py-2 text-right"><MoneyText cents={c.balanceCents} /></td>
+                    <td className="px-4 py-2 text-right"><MoneyText cents={c.balanceCents} currency={currency} /></td>
                     <td className="px-4 py-2 flex gap-2">
                       {c.status === 'on_hold' ? (
                         <button type="button" onClick={() => releaseCase.mutate(c.id)} className="rounded border border-slate-300 px-2 py-1 text-xs">

@@ -29,6 +29,8 @@ const PLAN = {
   status: 'draft',
   startYear: 2027,
   horizonYears: 2,
+  // Not AUD on purpose: the screen must show the plan's currency, never an assumed one (BACKEND_AUDIT C6).
+  currency: 'NZD',
   yearlyCapex: [{ year: 2027, totalCents: 1_200_000 }, { year: 2028, totalCents: 0 }],
   lines: [{ id: 'ln1', assetId: 'a1', assetName: 'Booster pump', assetCode: 'PMP-01', year: 2027, action: 'replace', costCents: 1_200_000, priority: 3 }],
 };
@@ -133,7 +135,8 @@ describe('FM lifecycle plan detail and CAPEX export (VX-047)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Tower 10-year plan' }));
     expect(await screen.findByRole('heading', { name: 'Tower 10-year plan (draft)' })).toBeTruthy();
     expect(screen.getByText('Booster pump')).toBeTruthy();
-    expect(screen.getAllByText('$12,000.00').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('NZD 12,000.00').length).toBeGreaterThan(0);
+    expect(screen.queryByText('$12,000.00')).toBeNull();
     await noSerious(container);
 
     fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));

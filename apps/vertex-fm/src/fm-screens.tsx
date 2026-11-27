@@ -281,6 +281,8 @@ interface AssetPlanDetail {
   id: string;
   name: string;
   status: string;
+  /** ISO 4217; every cost on the plan is in it (BACKEND_AUDIT C6). */
+  currency: string;
   yearlyCapex: Array<{ year: number; totalCents: number }>;
   lines: Array<{ id: string; assetName: string | null; assetCode: string | null; year: number; action: string; costCents: number; priority: number }>;
 }
@@ -355,7 +357,7 @@ function AssetPlanDetailPanel({ id }: { id: string }) {
         <caption className="text-left text-sm font-medium text-slate-700">Yearly CAPEX</caption>
         <thead><tr><th className="py-2">Year</th><th className="py-2 text-right">Total</th></tr></thead>
         <tbody>
-          {p.yearlyCapex.map((y) => <tr key={y.year}><td className="py-2">{y.year}</td><td className="py-2 text-right">{formatMoney(y.totalCents, 'AUD')}</td></tr>)}
+          {p.yearlyCapex.map((y) => <tr key={y.year}><td className="py-2">{y.year}</td><td className="py-2 text-right">{formatMoney(y.totalCents, p.currency)}</td></tr>)}
         </tbody>
       </table>
       {p.lines.length === 0 ? <EmptyState title="No plan lines" /> : (
@@ -363,7 +365,7 @@ function AssetPlanDetailPanel({ id }: { id: string }) {
           <caption className="text-left text-sm font-medium text-slate-700">Plan lines</caption>
           <thead><tr><th className="py-2">Year</th><th className="py-2">Asset</th><th className="py-2">Action</th><th className="py-2">Priority</th><th className="py-2 text-right">Cost</th></tr></thead>
           <tbody>
-            {p.lines.map((l) => <tr key={l.id}><td className="py-2">{l.year}</td><td className="py-2">{l.assetName ?? l.assetCode ?? '—'}</td><td className="py-2">{l.action}</td><td className="py-2">{l.priority}</td><td className="py-2 text-right">{formatMoney(l.costCents, 'AUD')}</td></tr>)}
+            {p.lines.map((l) => <tr key={l.id}><td className="py-2">{l.year}</td><td className="py-2">{l.assetName ?? l.assetCode ?? '—'}</td><td className="py-2">{l.action}</td><td className="py-2">{l.priority}</td><td className="py-2 text-right">{formatMoney(l.costCents, p.currency)}</td></tr>)}
           </tbody>
         </table>
       )}
