@@ -5,12 +5,13 @@
 import type { ReactNode } from 'react';
 
 export function PageTitle({ children }: { children: ReactNode }) {
-  return <h1 className="vx-page-title text-2xl font-semibold">{children}</h1>;
+  return <h1 className="vx-page-title text-2xl font-bold tracking-tight text-heading">{children}</h1>;
 }
 
 export * from './data-table';
 export * from './domain-widgets';
 export * from './form';
+export * from './kpi';
 export * from './money';
 export * from './states';
 export * from './status';

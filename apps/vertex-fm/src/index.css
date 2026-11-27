@@ -1,3 +1,7 @@
+/* Bundled font (the web CSP allows font-src 'self' only) and the shared Vertex base styles. */
+@import '@fontsource-variable/inter';
+@import '../../../packages/shared-ui/src/theme.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

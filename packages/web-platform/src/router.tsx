@@ -24,7 +24,7 @@ import type { Api } from './api';
 import { type Auth, safeReturnTo } from './auth';
 import { PRODUCT_NAMES, PRODUCTS, type Product, type RuntimeConfig } from './config';
 import { type MenuSection, SHARED_SECTIONS, isLicensed } from './menu';
-import { AppShell, HomePage, NotBuiltYet, ProductNotLicensed, type ProductLink } from './shell';
+import { AppShell, AuthScreen, HomePage, NotBuiltYet, ProductNotLicensed, type ProductLink } from './shell';
 
 export interface RouterContext {
   auth: Auth;
@@ -84,7 +84,11 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
         started.current = true;
         void auth.login(returnTo);
       }, [auth, returnTo]);
-      return <p role="status">Redirecting to sign in…</p>;
+      return (
+        <AuthScreen product={def.product}>
+          <p role="status">Redirecting to sign in…</p>
+        </AuthScreen>
+      );
     },
   });
 
@@ -104,7 +108,7 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
           .then((to: string) => router.history.replace(to))
           .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
       }, [auth, router]);
-      return error ? <p role="alert">Sign-in failed: {error}</p> : <p role="status">Signing in…</p>;
+      return <AuthScreen product={def.product}>{error ? <p role="alert">Sign-in failed: {error}</p> : <p role="status">Signing in…</p>}</AuthScreen>;
     },
   });
 
@@ -130,8 +134,18 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
           return data;
         },
       });
-      if (me.isPending) return <p role="status">Loading…</p>;
-      if (me.isError) return <p role="alert">{me.error.message}</p>;
+      if (me.isPending)
+        return (
+          <AuthScreen product={def.product}>
+            <p role="status">Loading…</p>
+          </AuthScreen>
+        );
+      if (me.isError)
+        return (
+          <AuthScreen product={def.product}>
+            <p role="alert">{me.error.message}</p>
+          </AuthScreen>
+        );
       const other = otherProductLink(def.product, me.data, appUrls);
       if (!isLicensed(me.data, def.product)) return <ProductNotLicensed product={def.product} me={me.data} otherProduct={other} onLogout={() => void auth.logout()} />;
       return (

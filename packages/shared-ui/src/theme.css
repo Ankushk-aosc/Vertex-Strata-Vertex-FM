@@ -1,0 +1,58 @@
+/*
+ * Vertex base styles (docs/08-ux/UI_CONSOLIDATION.md). Imported by each app's index.css after @tailwind base.
+ * The font is bundled (@fontsource-variable/inter, imported by the apps) because the web CSP allows
+ * font-src 'self' only.
+ */
+@layer base {
+  :root {
+    --vx-navy: #08294a;
+    --vx-teal: #00b5a4;
+    --vx-teal-dark: #008f87;
+    --vx-bg: #f4f8fc;
+    --vx-card: #ffffff;
+    --vx-line: #e2eaf2;
+    --vx-heading: #102747;
+    --vx-text: #334b68;
+    --vx-muted: #5e7189;
+  }
+
+  body {
+    background-color: var(--vx-bg);
+    color: var(--vx-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: var(--vx-heading);
+  }
+
+  /* Visible keyboard focus everywhere (WCAG 2.4.7). */
+  :focus-visible {
+    outline: 2px solid var(--vx-teal-dark);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .vx-card {
+    @apply rounded-xl border border-surface-line bg-white shadow-soft;
+  }
+
+  .vx-sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 181, 164, 0.6) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
