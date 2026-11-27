@@ -22,6 +22,7 @@ Paths: `FE-S` = `apps/vertex-strata/src`, `FE-F` = `apps/vertex-fm/src`, `API` =
 | C6 | C-06 | `test/db/lifecycle-currency.test.ts` (fails on the earlier code), `dispatch-capex.test.tsx` (plan shown in NZD), `strata-screens.test.tsx` "BACKEND_AUDIT C6" |
 | M2 | M-02 | `test/db/strata-works.test.ts` (flow, BR-ST-17, committee approve and reject, BR-SUP-01, invoice auto-approval, contractor and tenant isolation), `src/strata/works/works.rules.test.ts`, `apps/vertex-strata/src/works.test.tsx`; isolation.test.ts TEN-01 now covers quote requests and strata works orders |
 | M3 | M-03 | `test/db/strata-meetings.test.ts` (lifecycle, notice period, quorum, owner and proxy votes, BR-ST-19 tallies, secret ballot audit, staff-recorded votes, scheme and tenant isolation), `src/strata/meetings/meetings.rules.test.ts`, `apps/vertex-strata/src/meetings.test.tsx`; isolation.test.ts TEN-01 covers meetings and motions |
+| M4 | M-04 | `test/db/strata-comms.test.ts` (live audience and merge fields, BR-ST-21 test-before-send, opt-outs vs statutory, wall posting, reports, auto-hide, moderation, committee wall, scheme and tenant isolation), `src/strata/comms/comms.rules.test.ts`, `apps/vertex-strata/src/comms.test.tsx`; isolation.test.ts TEN-01 covers campaigns |
 
 M1 notes:
 - `POST /strata/payments` and `POST /strata/charges` now require `Idempotency-Key` (kept 168 h), and `POST /strata/arrears-cases/{id}/refer` requires it too (24 h).
@@ -65,7 +66,14 @@ M-03 notes (voting rules are D-05, product owner's decision: documented defaults
 - Screen: Strata → Meetings (staff). The owner ballot is API-only until the owner portal (M6).
 - Not built: the optional unfinancial-lot exclusion (BR-ST-18 jurisdiction flag), notice emails, agenda and minutes documents, inbound results from external voting providers.
 
-Still open: S6; M4–M16; T2, T5–T8.
+M-04 notes:
+- Campaigns (strata.campaign.send): subject and body with merge fields ({{owner.first_name}}, {{lot.label}}, {{scheme.name}}, {{balance.total}}; unknown ones are 422), category operational (opt-outs respected) or statutory (always sent, BR-SH-04), channels, audience (schemes, buildings, owners / occupiers / committee, ownership type). The audience is resolved from live register data at preview, test and send, de-duplicated by contact.
+- BR-ST-21: a test send to yourself is required before sending, and any edit clears it; a campaign sends once. Delivery goes through the notifications service (preferences, retries, fallback), with one delivery-log row per contact (sent, failed, opted out). The service gained two additive options: a channel allow-list and pre-rendered text (so line breaks survive).
+- Walls (strata.wall.post): current owners, occupiers and committee members post as their contact and report posts (once each, not their own); the third distinct report hides a post (U-29 PROPOSED); the committee wall is committee-only; the strata manager (the grant noted "moderate") sees all posts and hides or pins. Migration 0018 adds the reports table (forced RLS) and campaign states.
+- Screen: Strata → Comms (campaigns and wall moderation). Owner and occupier wall screens are the owner portal's (M6).
+- Not built: suppliers as an audience, signatures, the arrears-level audience filter, open / click statistics, background sending for large audiences (sending happens in the request).
+
+Still open: S6; M5–M16; T2, T5–T8.
 
 ## Summary
 

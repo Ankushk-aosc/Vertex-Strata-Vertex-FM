@@ -2370,6 +2370,236 @@ paths:
                 required: [data]
                 properties: {data: {type: array, items: {$ref: '#/components/schemas/Meeting'}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /strata/wall-posts/{id}/moderate:
+    post:
+      tags: [Strata, Portal]
+      x-permission: strata.wall.post
+      summary: 'Hide or show, pin or unpin a post (strata manager: the grant noted "moderate"); members 403, others 404'
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {hidden: {type: boolean}, pinned: {type: boolean}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/WallPost'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Members do not moderate}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/wall-posts/{id}/report:
+    post:
+      tags: [Strata, Portal]
+      x-permission: strata.wall.post
+      summary: Report a post (members, once each, not their own); the third distinct report hides it pending review (U-29 PROPOSED)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, properties: {reason: {type: string, maxLength: 500}}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [postId, reports, hidden, alreadyReported]
+                properties:
+                  postId: {type: string, format: uuid}
+                  reports: {type: integer}
+                  hidden: {type: boolean}
+                  alreadyReported: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Not a member of the scheme}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/schemes/{id}/wall:
+    get:
+      tags: [Strata, Portal]
+      x-permission: strata.wall.post
+      summary: 'A scheme wall: members (current owners, occupiers, committee) see visible posts; the committee wall is committee-only; moderators (strata manager) see all, with hidden and reportCount. Non-members 404.'
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: wall, in: query, schema: {type: string, enum: [community, committee], default: community}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, moderator]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/WallPost'}}, moderator: {type: boolean}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    post:
+      tags: [Strata, Portal]
+      x-permission: strata.wall.post
+      summary: Post on a wall as the caller’s contact (422 NO_CONTACT when the login has none)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                wall: {type: string, enum: [community, committee], default: community}
+                body: {type: string, minLength: 1, maxLength: 4000}
+      responses:
+        '201': {description: Posted, content: {application/json: {schema: {$ref: '#/components/schemas/WallPost'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/campaigns/{id}/test:
+    post:
+      tags: [Strata]
+      x-permission: strata.campaign.send
+      summary: Test send to the caller only ([TEST] subject, rendered for the first recipient, the campaign’s channels). Required before sending (BR-ST-21); 422 EMPTY_AUDIENCE.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [testedAt, deliveries]
+                properties:
+                  testedAt: {type: string, format: date-time}
+                  deliveries:
+                    type: array
+                    items:
+                      type: object
+                      required: [channel, status]
+                      properties: {channel: {type: string, enum: [email, sms, in_app]}, status: {type: string}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/campaigns/{id}/preview:
+    get:
+      tags: [Strata]
+      x-permission: strata.campaign.send
+      summary: Recipient count and sample, resolved now, and the message rendered for the first recipient
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count, sample, rendered]
+                properties:
+                  count: {type: integer}
+                  sample:
+                    type: array
+                    items:
+                      type: object
+                      required: [contactId, name, lotLabel, schemeName]
+                      properties:
+                        contactId: {type: string, format: uuid}
+                        name: {type: string}
+                        lotLabel: {type: [string, 'null']}
+                        schemeName: {type: string}
+                  rendered:
+                    anyOf:
+                      - type: object
+                        required: [subject, body]
+                        properties: {subject: {type: string}, body: {type: string}}
+                      - {type: 'null'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/campaigns/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.campaign.send
+      summary: A campaign with its delivery log
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/CampaignDetail'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Strata]
+      x-permission: strata.campaign.send
+      summary: Edit a draft campaign; any edit clears the test send (BR-ST-21)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: {type: string, minLength: 1, maxLength: 200}
+                subject: {type: string, minLength: 1, maxLength: 200}
+                body: {type: string, minLength: 1, maxLength: 20000}
+                category: {type: string, enum: [operational, statutory], default: operational}
+                channels:
+                  type: array
+                  items: {type: string, enum: [email, sms, in_app]}
+                  minItems: 1
+                  default: [email, in_app]
+                audience: {$ref: '#/components/schemas/CampaignAudience'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Campaign'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/campaigns:
+    post:
+      tags: [Strata]
+      x-permission: strata.campaign.send
+      summary: Create a campaign (draft). Unknown merge fields are 422 UNKNOWN_MERGE_FIELD; every audience scheme must be in reach.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, subject, body, audience]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 200}
+                subject: {type: string, minLength: 1, maxLength: 200}
+                body: {type: string, minLength: 1, maxLength: 20000}
+                category: {type: string, enum: [operational, statutory], default: operational}
+                channels:
+                  type: array
+                  items: {type: string, enum: [email, sms, in_app]}
+                  minItems: 1
+                  default: [email, in_app]
+                audience: {$ref: '#/components/schemas/CampaignAudience'}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Campaign'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [Strata]
+      x-permission: strata.campaign.send
+      summary: Campaigns whose schemes are all in the caller’s reach, newest first (at most 200)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/Campaign'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /strata/meetings/{id}/ballot:
     get:
       tags: [Strata, Portal]
@@ -2576,12 +2806,15 @@ paths:
   /strata/campaigns/{id}/send:
     post:
       tags: [Strata]
-      x-planned: true
       x-permission: strata.campaign.send
+      summary: 'Send to the audience resolved now: one message per contact through the notifications service (channel preferences, fallback; opt-outs respected unless statutory). 409 TEST_SEND_REQUIRED / ALREADY_SENT, 422 EMPTY_AUDIENCE.'
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
-        '202': {description: Sending}
-        '409': {description: TEST_SEND_REQUIRED}
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/CampaignDetail'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: TEST_SEND_REQUIRED or ALREADY_SENT}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/dashboard:
     get:
       tags: [Strata]
@@ -6369,3 +6602,84 @@ components:
                   properties:
                     lotId: *a12
                     choice: {anyOf: [{type: string, enum: [for, against, abstain]}, {type: 'null'}]}
+    CampaignAudience:
+      type: object
+      additionalProperties: false
+      description: 'Resolved from live data at preview, test and send (BR-ST-21): current owners, occupiers and committee members of the schemes, de-duplicated by contact'
+      required: [schemeIds, roles]
+      properties:
+        schemeIds: {type: array, items: &a14 {type: string, format: uuid}, minItems: 1, maxItems: 50}
+        buildingIds: {type: array, items: *a14, maxItems: 100}
+        roles: {type: array, items: {type: string, enum: [owner, occupier, committee]}, minItems: 1}
+        ownershipTypes: {type: array, items: {type: string, enum: [owner_occupier, investor, company]}, minItems: 1}
+    Campaign:
+      type: object
+      description: 'Comms campaign (WF-12). Merge fields: {{owner.first_name}}, {{lot.label}}, {{scheme.name}}, {{balance.total}}. status draft → sent; a send needs a test send after the last edit.'
+      required:
+        - id
+        - name
+        - subject
+        - body
+        - category
+        - channels
+        - audience
+        - status
+        - testedAt
+        - sentAt
+        - createdAt
+        - updatedAt
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        subject: {type: string}
+        body: {type: string}
+        category:
+          type: string
+          enum: [operational, statutory]
+          description: statutory is sent despite opt-outs (BR-SH-04)
+        channels: {type: array, items: {type: string, enum: [email, sms, in_app]}, minItems: 1}
+        audience: {$ref: '#/components/schemas/CampaignAudience'}
+        status: {type: string, enum: [draft, sent]}
+        testedAt: &a15 {type: [string, 'null'], format: date-time}
+        sentAt: *a15
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CampaignDetail:
+      allOf:
+        - {$ref: '#/components/schemas/Campaign'}
+        - type: object
+          required: [delivery]
+          properties:
+            delivery:
+              type: object
+              description: Delivery log, one row per contact (first 500)
+              required: [sent, failed, optedOut, recipients]
+              properties:
+                sent: {type: integer}
+                failed: {type: integer}
+                optedOut: {type: integer}
+                recipients:
+                  type: array
+                  items:
+                    type: object
+                    required: [contactId, name, status, channels]
+                    properties:
+                      contactId: {type: string, format: uuid}
+                      name: {type: string}
+                      status: {type: string, enum: [sent, failed, opted_out]}
+                      channels: {type: array, items: {type: string, enum: [email, sms, in_app]}}
+    WallPost:
+      type: object
+      description: A community or committee wall post. hidden and reportCount are shown to moderators only.
+      required: [id, schemeId, wall, authorContactId, authorName, body, pinned, createdAt]
+      properties:
+        id: &a16 {type: string, format: uuid}
+        schemeId: *a16
+        wall: {type: string, enum: [community, committee]}
+        authorContactId: *a16
+        authorName: {type: string}
+        body: {type: string}
+        pinned: {type: boolean}
+        createdAt: {type: string, format: date-time}
+        hidden: {type: boolean}
+        reportCount: {type: integer}

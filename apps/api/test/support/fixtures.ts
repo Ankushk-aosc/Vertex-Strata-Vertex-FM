@@ -48,4 +48,6 @@ export async function seedFixtures(h: Harness, tenant: number, into: Record<stri
   // Strata Meetings (M3): a draft AGM with one motion.
   into.meeting = (await ok(c('POST', `/strata/schemes/${into.scheme}/meetings`, { type: 'agm', scheduledAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), mode: 'onsite' }, 'strata_manager'))).id;
   into.motion = (await ok(c('POST', `/strata/meetings/${into.meeting}/motions`, { title: `${label} budget`, resolutionType: 'ordinary' }, 'strata_manager'))).id;
+  // Strata Comms (M4): a draft campaign to the scheme's owners.
+  into.campaign = (await ok(c('POST', '/strata/campaigns', { name: `${label} newsletter`, subject: 'News for {{scheme.name}}', body: 'Hello {{owner.first_name}}', audience: { schemeIds: [into.scheme], roles: ['owner'] } }, 'strata_manager'))).id;
 }
