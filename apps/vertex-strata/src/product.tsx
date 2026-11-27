@@ -4,8 +4,7 @@
  * suppliers/approvals/settings — comes from @vertex/web-platform; nothing FM-specific lives in this app.
  * Strata screens (VX-063, VX-065) are added here under /app/strata/*, /portal and /pay.
  */
-import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
-import { ApprovalsPage } from './approvals';
+import { ApprovalsPage, type ProductDefinition, SuppliersPage, appPage, placeholderArea } from '@vertex/web-platform';
 import { AgedDebtorsPage, StrataDashboardPage } from './dashboard';
 import { ArrearsPage, LeviesPage } from './levies-arrears';
 import { OwnersPage, SchemeDetailPage, SchemesPage } from './schemes';
@@ -50,6 +49,7 @@ export const strataProduct: ProductDefinition = {
       appPage(parents, '/strata/reports', AgedDebtorsPage),
       appPage(parents, '/strata/ledger', LedgerPage),
       appPage(parents, '/common/approvals', ApprovalsPage),
+      appPage(parents, '/common/suppliers', SuppliersPage),
     ],
     root: [
       // Owner portal PWA (VX-065) and the public pay-link page (no session; the token authorises).

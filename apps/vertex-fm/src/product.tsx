@@ -7,7 +7,7 @@
  * planning (with CAPEX export), properties, analytics and dispatch (contractor assignment). /field and /fm-portal
  * are still placeholders.
  */
-import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
+import { ApprovalsPage, type ProductDefinition, SuppliersPage, appPage, placeholderArea } from '@vertex/web-platform';
 import { AssetPlansPage, AssetsPage, MaintenancePlansPage, PlannerPage, PropertiesPage, RequestsPage } from './fm-screens';
 import { DispatchPage } from './dispatch';
 import { FmAnalyticsPage, OpsCentrePage } from './ops-analytics';
@@ -46,6 +46,9 @@ export const fmProduct: ProductDefinition = {
       appPage(parents, '/fm/asset-plans', AssetPlansPage),
       appPage(parents, '/fm/properties', PropertiesPage),
       appPage(parents, '/fm/analytics', FmAnalyticsPage),
+      // Shared Common screens (@vertex/web-platform): FM clients and managers decide work-order variations here.
+      appPage(parents, '/common/approvals', ApprovalsPage),
+      appPage(parents, '/common/suppliers', SuppliersPage),
     ],
     root: [
       // Technician PWA (offline job execution) and the FM customer portal.
