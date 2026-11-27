@@ -11,7 +11,7 @@ import {
   StatusBadge,
 } from '@vertex/shared-ui';
 import { useApi, useMutation, useQuery, useQueryClient } from '@vertex/web-platform';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PermissionGate, SchemeSelector, problemOf, usePermissions, allPages } from './shared';
 
 /** GET /strata/schemes/{id}/budgets item (finance.service.ts budgetDto). */
@@ -335,6 +335,9 @@ export function ArrearsPage() {
   const [schemeId, setSchemeId] = useState('');
   const [err, setErr] = useState<string>();
   const [referCaseId, setReferCaseId] = useState<string | null>(null);
+  // One Idempotency-Key per referral dialog: a double-click or retry of the same referral refers the debt once.
+  const [referKey, setReferKey] = useState(() => crypto.randomUUID());
+  useEffect(() => setReferKey(crypto.randomUUID()), [referCaseId]);
 
   const schemes = useQuery({
     queryKey: ['strata', 'schemes', 'options'],
@@ -391,7 +394,10 @@ export function ArrearsPage() {
   const referCase = useMutation({
     mutationFn: async (caseId: string) => {
       setErr(undefined);
-      const { error } = await api.POST('/strata/arrears-cases/{id}/refer', { params: { path: { id: caseId } } });
+      const { error } = await api.POST('/strata/arrears-cases/{id}/refer', {
+        // A retried referral must not refer the debt twice (BACKEND_AUDIT M1).
+        params: { path: { id: caseId }, header: { 'Idempotency-Key': referKey } as never },
+      });
       if (error) throw problemOf(error);
       setReferCaseId(null);
       await qc.invalidateQueries({ queryKey: ['strata', 'arrears-cases', activeScheme] });

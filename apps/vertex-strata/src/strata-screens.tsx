@@ -5,7 +5,7 @@
  */
 import { EmptyState, ErrorState, PageTitle, Skeleton, formatMoney } from '@vertex/shared-ui';
 import { useApi, useMutation, useQuery } from '@vertex/web-platform';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { PermissionGate, allPages } from './shared';
 
 interface SchemeItem {
@@ -58,18 +58,24 @@ function ReceiptsScreen() {
   });
   const activeLot = lotId || lots.data?.[0]?.id || '';
 
+  // One Idempotency-Key per receipt being entered (BACKEND_AUDIT M1): a double-click or a retry of the same receipt
+  // reuses it, so the API records it once; changing the scheme, lot or amount, or a successful save, starts a new one.
+  const [receiptKey, setReceiptKey] = useState(() => crypto.randomUUID());
+  useEffect(() => setReceiptKey(crypto.randomUUID()), [activeId, activeLot, amount]);
+
   const receipt = useMutation({
     mutationFn: async (e: FormEvent) => {
       e.preventDefault();
       const amountCents = Math.round(Number(amount) * 100);
       const { data, error } = await api.POST('/strata/payments', {
-        params: { header: { 'Idempotency-Key': crypto.randomUUID() } },
+        params: { header: { 'Idempotency-Key': receiptKey } },
         // Received today, in the user's local date (YYYY-MM-DD).
         body: { schemeId: activeId, lotId: activeLot, amount: { amountCents, currency: 'AUD' }, method: 'manual', receivedAt: new Date().toLocaleDateString('en-CA') },
       });
       if (error) throw problemOf(error);
       return data;
     },
+    onSuccess: () => setReceiptKey(crypto.randomUUID()),
   });
 
   if (schemes.isPending) return <Skeleton label="Loading schemes" />;

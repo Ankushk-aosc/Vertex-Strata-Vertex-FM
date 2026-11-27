@@ -14,6 +14,7 @@ import { APP_CONFIG } from '../../core/config.module';
 import { DB, TenantTransaction } from '../../core/database';
 import { Errors } from '../../core/errors';
 import type { Db } from '../../core/request-context';
+import { Idempotent } from '../../core/idempotency';
 import { ZodPipe } from '../../core/validation';
 import { NotificationsModule } from '../../platform/notifications/notifications.controller';
 import { LedgerService } from '../ledger/ledger.service';
@@ -132,6 +133,7 @@ export class FinanceController {
 
   @Post('charges')
   @Permission('strata.levy.issue')
+  @Idempotent({ ttlHours: 168 })
   sundry(@Body(new ZodPipe(sundrySchema)) body: z.infer<typeof sundrySchema>) {
     return this.tenantTx.run(() => this.finance.createSundry({ ...body, amountCents: body.amount.amountCents }));
   }
@@ -139,6 +141,7 @@ export class FinanceController {
   // ---- payments
   @Post('payments')
   @Permission('strata.payment.create')
+  @Idempotent({ ttlHours: 168 })
   receipt(@Body(new ZodPipe(receiptSchema)) body: z.infer<typeof receiptSchema>) {
     return this.tenantTx.run(async () => (await this.finance.manualReceipt({ ...body, amountCents: body.amount.amountCents })).payment);
   }

@@ -49,6 +49,44 @@ describe('VX-063: Receipts, Banking and Invoices screens', () => {
     expect(sent).toEqual([{ schemeId: 's1', lotId: 'l2', amount: { amountCents: 12_345, currency: 'AUD' }, method: 'manual', receivedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }]);
   });
 
+  it('BACKEND_AUDIT M1: a failed receipt retried as-is reuses its Idempotency-Key; an edited receipt gets a new one', async () => {
+    const keys: string[] = [];
+    let failures = 2;
+    const api = asyncFetch(async (req) => {
+      const url = apiPath(req);
+      if (url === '/me') return ok(meFixture(['strata'], PERMS));
+      if (url === '/strata/schemes') return ok(SCHEMES);
+      if (url === '/strata/schemes/s1/lots') return ok({ data: [{ id: 'l1', lotNumber: '1', unitLabel: 'Unit 1' }] });
+      if (url === '/strata/payments' && req.method === 'POST') {
+        keys.push(req.headers.get('idempotency-key') ?? '');
+        if (failures > 0) {
+          failures--;
+          return json(503, { title: 'Bank feed unavailable', status: 503 });
+        }
+        return json(201, { id: 'p1' });
+      }
+      return new Response(null, { status: 404 });
+    });
+    renderProduct(strataProduct, '/app/strata/receipts', session(), api);
+    await screen.findByRole('option', { name: 'Lot 1 (Unit 1)' });
+
+    // Submitted, failed, submitted again unchanged: the same key, so the API would replay rather than post twice.
+    fireEvent.click(screen.getByRole('button', { name: 'Record receipt' }));
+    await waitFor(() => expect(keys).toHaveLength(1));
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Record receipt' }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[0]).toMatch(/.{8,}/);
+    expect(keys[1]).toBe(keys[0]);
+
+    // Edited after a failure: a different receipt, so a new key (never one key with two different bodies).
+    await screen.findByRole('alert');
+    fireEvent.change(screen.getByLabelText('Amount (AUD)'), { target: { value: '50.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record receipt' }));
+    await waitFor(() => expect(keys).toHaveLength(3));
+    expect(keys[2]).not.toBe(keys[0]);
+    expect(await screen.findByText('Receipt recorded.')).toBeTruthy();
+  });
   it('Receipts: shows an empty state when the scheme has no lots, and the API error on failure', async () => {
     renderProduct(strataProduct, '/app/strata/receipts', session(), jsonFetch((req) => {
       const url = apiPath(req);
