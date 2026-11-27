@@ -186,6 +186,73 @@ describe('GAP-02: Invites, API clients, home-realm, logout & tenant isolation', 
     expect(replay.statusCode).toBe(409);
   });
 
+  it('BACKEND_AUDIT S1: a tenant admin cannot invite a platform admin, and no invite is stored', async () => {
+    const adminToken = await issuer.sign({ sub: tenantAdminA.subject, tid: tenantA });
+    const email = `escalate-${randomUUID().slice(0, 6)}@test.example`;
+    const res = await call('POST', '/identity/invites', {
+      token: adminToken,
+      body: { email, name: 'Would-be platform admin', roles: [{ role: 'platform_admin', scopeType: 'tenant' }] },
+    });
+    expect([403, 422]).toContain(res.statusCode);
+    const stored = await asTenant(db, tenantA, 'SELECT count(*)::int AS n FROM platform.user_invites WHERE email = $1', [email]);
+    expect(stored.rows[0].n).toBe(0);
+
+    // A user without tenant-wide user management cannot invite at all.
+    const mgrToken = await issuer.sign({ sub: ssoUserA.subject, tid: tenantA, identity_provider: 'corp-idp' });
+    const byMgr = await call('POST', '/identity/invites', {
+      token: mgrToken,
+      body: { email: `x-${email}`, name: 'Owner', roles: [{ role: 'owner', scopeType: 'tenant' }] },
+    });
+    expect(byMgr.statusCode).toBe(403);
+  });
+
+  it('BACKEND_AUDIT S5: two simultaneous accepts grant the roles once; a disabled account stays disabled', async () => {
+    const adminToken = await issuer.sign({ sub: tenantAdminA.subject, tid: tenantA });
+    const email = `race-${randomUUID().slice(0, 6)}@test.example`;
+    const inv = await call('POST', '/identity/invites', {
+      token: adminToken,
+      body: { email, name: 'Race User', roles: [{ role: 'strata_manager', scopeType: 'tenant' }] },
+    });
+    expect(inv.statusCode).toBe(201);
+    const token = inv.json().token as string;
+
+    const [a, b] = await Promise.all([
+      call('POST', '/identity/invites/accept', { body: { token } }),
+      call('POST', '/identity/invites/accept', { body: { token } }),
+    ]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+    const userId = (a.statusCode === 200 ? a : b).json().userId as string;
+    createdUsers.push(userId);
+    const grants = await asTenant(
+      db,
+      tenantA,
+      `SELECT count(*)::int AS n FROM platform.role_assignments ra JOIN platform.memberships m ON m.id = ra.membership_id
+       WHERE m.user_id = $1 AND ra.role = 'strata_manager'`,
+      [userId],
+    );
+    expect(grants.rows[0].n).toBe(1);
+
+    // A platform-disabled user accepting a new invite stays disabled and gets no roles.
+    await db.query(`UPDATE platform.users SET status = 'disabled' WHERE id = $1`, [userId]);
+    const inv2 = await call('POST', '/identity/invites', {
+      token: adminToken,
+      body: { email, name: 'Race User', roles: [{ role: 'auditor', scopeType: 'tenant' }] },
+    });
+    expect(inv2.statusCode).toBe(201);
+    const acc2 = await call('POST', '/identity/invites/accept', { body: { token: inv2.json().token as string } });
+    expect(acc2.statusCode).toBe(409);
+    const status = await db.query('SELECT status FROM platform.users WHERE id = $1', [userId]);
+    expect(status.rows[0].status).toBe('disabled');
+    const auditorGrants = await asTenant(
+      db,
+      tenantA,
+      `SELECT count(*)::int AS n FROM platform.role_assignments ra JOIN platform.memberships m ON m.id = ra.membership_id
+       WHERE m.user_id = $1 AND ra.role = 'auditor'`,
+      [userId],
+    );
+    expect(auditorGrants.rows[0].n).toBe(0);
+  });
+
   it('manages api_clients with tenant isolation (A->A allowed, A->B & B->A denied)', async () => {
     const tokenA = await issuer.sign({ sub: tenantAdminA.subject, tid: tenantA });
     const tokenB = await issuer.sign({ sub: tenantAdminB.subject, tid: tenantB });

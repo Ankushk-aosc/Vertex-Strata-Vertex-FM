@@ -107,6 +107,20 @@ export function can(principal: Principal | undefined, permission: PermissionKey,
   return best;
 }
 
+/** Roles that act above a single tenant. Never granted through a tenant's own invite or role flows. */
+export const PLATFORM_ROLES: ReadonlySet<string> = new Set(['platform_admin']);
+
+/**
+ * canGrant(principal, role): may this user give someone `role` in the current tenant (invites, role changes)?
+ * Tenant user administration is the tenant admin's job (docs/04-shared-platform/RBAC.md), so a user holding
+ * platform.user.manage at tenant scope may grant any tenant role. Platform roles act across tenants and are never
+ * grantable from inside one (docs/14-traceability/BACKEND_AUDIT.md S1); unknown roles are refused.
+ */
+export function canGrant(principal: Principal | undefined, role: string): boolean {
+  if (!principal || principal.actorType !== 'user' || PLATFORM_ROLES.has(role) || !isKnownRole(role)) return false;
+  return (principal.roles ?? []).some((a) => a.scopeType === 'tenant' && !READ_ONLY_ROLES.has(a.role) && grantFor(a.role, 'platform.user.manage')?.access === 'full');
+}
+
 /** Every permission the principal holds somewhere in the tenant (for GET /me and role-aware menus). */
 export function permissionsOf(roles: RoleGrant[]): PermissionKey[] {
   const out = new Set<PermissionKey>();

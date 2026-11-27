@@ -5,7 +5,8 @@ import { sql } from 'kysely';
 import { CLOCK, type Clock } from '../../core/clock';
 import { DB, TenantTransaction } from '../../core/database';
 import { AppError, Errors } from '../../core/errors';
-import { type Db, type Tx } from '../../core/request-context';
+import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
+import { type Db, type Tx, currentContext } from '../../core/request-context';
 import { ChangeRecorder } from '../../events/outbox.service';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -65,15 +66,27 @@ export class PpmService {
     return this.tenantTx.currentTenantId();
   }
 
+  /**
+   * Plans on properties the caller reaches for fm.maintenanceplan.manage (tenant / region / property / client scope).
+   * Out-of-reach plans are absent, so by-id loads 404 (docs/14-traceability/BACKEND_AUDIT.md S3).
+   */
+  private plansInReach() {
+    const scope = scopeOf(currentContext()?.principal, 'fm.maintenanceplan.manage');
+    return this.tx
+      .selectFrom('fm.maintenance_plans as mp')
+      .innerJoin('fm.properties as pp', 'pp.id', 'mp.property_id')
+      .where((eb) => scopeWhere(eb, scope, { property: 'mp.property_id', region: 'pp.region_id', client: 'pp.client_id' }));
+  }
+
   async listPlans(propertyId?: string) {
-    let q = this.tx.selectFrom('fm.maintenance_plans').selectAll();
-    if (propertyId) q = q.where('property_id', '=', propertyId);
-    const rows = await q.orderBy('name').execute();
+    let q = this.plansInReach().selectAll('mp');
+    if (propertyId) q = q.where('mp.property_id', '=', propertyId);
+    const rows = await q.orderBy('mp.name').execute();
     return { items: rows.map(planDto) };
   }
 
   async getPlan(id: string) {
-    const row = await this.tx.selectFrom('fm.maintenance_plans').selectAll().where('id', '=', id).executeTakeFirst();
+    const row = await this.plansInReach().selectAll('mp').where('mp.id', '=', id).executeTakeFirst();
     if (!row) throw Errors.notFound('Maintenance plan not found');
     return planDto(row);
   }
@@ -235,9 +248,12 @@ export class PpmService {
     const endRes = await sql<{ d: string }>`SELECT (${today}::date + interval '364 days')::date::text AS d`.execute(this.tx);
     const endDate = endRes.rows[0]?.d ?? today;
 
+    const scope = scopeOf(currentContext()?.principal, 'fm.maintenanceplan.manage');
     let q = this.tx
       .selectFrom('fm.maintenance_schedules as s')
       .innerJoin('fm.maintenance_plans as p', 'p.id', 's.plan_id')
+      .innerJoin('fm.properties as pr', 'pr.id', 'p.property_id')
+      .where((eb) => scopeWhere(eb, scope, { property: 'p.property_id', region: 'pr.region_id', client: 'pr.client_id' }))
       .select(['s.id', 's.plan_id', 's.due_date', 's.status', 's.work_order_id', 'p.name as plan_name', 'p.property_id', 'p.duration_minutes', 'p.priority', 'p.trade', 'p.is_statutory'])
       .where('s.due_date', '>=', today)
       .where('s.due_date', '<=', endDate);
