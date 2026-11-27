@@ -10,6 +10,7 @@ import { ArrearsPage, LeviesPage } from './levies-arrears';
 import { OwnersPage, SchemeDetailPage, SchemesPage } from './schemes';
 import { LedgerPage } from './ledger';
 import { BankingPage, InvoicesPage, ReceiptsPage } from './strata-screens';
+import { MeetingsPage } from './meetings';
 import { WorksPage } from './works';
 
 export const strataProduct: ProductDefinition = {
@@ -48,6 +49,7 @@ export const strataProduct: ProductDefinition = {
       appPage(parents, '/strata/arrears', ArrearsPage),
       appPage(parents, '/strata/invoices', InvoicesPage),
       appPage(parents, '/strata/works', WorksPage),
+      appPage(parents, '/strata/meetings', MeetingsPage),
       appPage(parents, '/strata/reports', AgedDebtorsPage),
       appPage(parents, '/strata/ledger', LedgerPage),
       appPage(parents, '/common/approvals', ApprovalsPage),

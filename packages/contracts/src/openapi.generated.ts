@@ -4915,6 +4915,481 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strata/my-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meetings (notice issued or open) where the caller holds a vote, soonest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Meeting"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}/ballot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller’s ballot for a meeting */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ballot"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/motions/{id}/recorded-votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a vote on a lot’s behalf (e.g. onsite); the voter is its proxy or primary owner on the record date */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        lotId: string;
+                        /** @enum {string} */
+                        choice: "for" | "against" | "abstain";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VoteReceipt"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                /** @description VOTING_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a meeting. notice_issued needs a motion and the notice period (21 days AGM/EGM, 7 committee; 422 NO_MOTIONS / NOTICE_PERIOD); open needs quorum (422 QUORUM_NOT_MET) and opens the motions; closed tallies them. Voting rules are the D-05 defaults (MEETINGS_AND_VOTING.md, BR-ST-18/19), not signed off. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        to: "notice_issued" | "open" | "closed" | "minutes_published" | "cancelled";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetingDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the lots present (from notice until close); with proxies, this is what quorum is measured on */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        lotIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetingDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}/proxies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lodge a proxy for a lot before the meeting opens (one per lot; then only the proxy votes for it) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        grantorLotId: string;
+                        /** Format: uuid */
+                        proxyContactId: string;
+                        /** Format: uuid */
+                        documentId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Lodged */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetingDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                /** @description PROXY_EXISTS, or the meeting has opened */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}/motions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a motion while the meeting is a draft (numbered in order) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        title: string;
+                        body?: string;
+                        /** @enum {string} */
+                        resolutionType: "ordinary" | "special" | "unanimous" | "committee";
+                        /**
+                         * @default per_lot
+                         * @enum {string}
+                         */
+                        weighting?: "per_lot" | "entitlement";
+                        /** @default false */
+                        secretBallot?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Motion"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A meeting with its motions (results once closed), proxies, attendance and quorum */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetingDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meetings of a scheme, latest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Meeting"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Create a meeting (draft) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        type: "agm" | "egm" | "committee";
+                        /** Format: date-time */
+                        scheduledAt: string;
+                        /** @enum {string} */
+                        mode: "online" | "onsite" | "hybrid";
+                        location?: string;
+                        /** Format: uri */
+                        videoLink?: string;
+                        /** Format: date */
+                        recordDate?: string;
+                        /** @default 25 */
+                        quorumPct?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetingDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/strata/motions/{id}/votes": {
         parameters: {
             query?: never;
@@ -4924,51 +5399,53 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Cast (or change, until close) the vote for a lot whose vote the caller holds. One vote per lot; weight 1 or the lot entitlement. Voting rules are the D-05 defaults (MEETINGS_AND_VOTING.md, BR-ST-18/19), not signed off. */
         post: {
             parameters: {
                 query?: never;
-                header: {
-                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                };
+                header?: never;
                 path: {
                     id: components["parameters"]["Id"];
                 };
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
                         /** Format: uuid */
                         lotId: string;
                         /** @enum {string} */
                         choice: "for" | "against" | "abstain";
-                        /** Format: uuid */
-                        proxyId?: string;
                     };
                 };
             };
             responses: {
-                /** @description Vote recorded (replaces earlier vote for lot while open) */
-                201: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["VoteReceipt"];
+                    };
                 };
-                /** @description NOT_ELIGIBLE */
+                401: components["responses"]["Unauthorized"];
+                /** @description Not the vote holder for that lot (PROXY_HOLDS_VOTE when a proxy is lodged for the caller’s lot) */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description Motion not open */
+                404: components["responses"]["NotFound"];
+                /** @description VOTING_CLOSED */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -11370,6 +11847,141 @@ export interface components {
                 quotesReceived: number;
                 quotesRequired: number;
             };
+        };
+        /** @description Strata meeting. draft → notice_issued → open → closed → minutes_published, or cancelled before it opens. */
+        Meeting: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            /** @enum {string} */
+            type: "agm" | "egm" | "committee";
+            /** Format: date-time */
+            scheduledAt: string;
+            /** @enum {string} */
+            mode: "online" | "onsite" | "hybrid";
+            location: string | null;
+            videoLink: string | null;
+            /**
+             * Format: date
+             * @description Ownership on this date decides who votes; set to the meeting date at notice when not given
+             */
+            recordDate: string | null;
+            quorumPct: number;
+            /** @enum {string} */
+            status: "draft" | "notice_issued" | "open" | "closed" | "minutes_published" | "cancelled";
+            /** Format: date-time */
+            noticeSentAt: string | null;
+            /** Format: date-time */
+            openedAt: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description BR-ST-19 tally: ordinary/committee > 50 % of votes cast, special ≥ 75 %, unanimous = none against; votesCast = for + against. Voting rules are the D-05 defaults (MEETINGS_AND_VOTING.md, BR-ST-18/19), not signed off. */
+        MotionResult: {
+            for: number;
+            against: number;
+            abstain: number;
+            votesCast: number;
+            /** @enum {string} */
+            outcome: "carried" | "lost";
+            lotsVoted: number;
+            /** @enum {string} */
+            weighting: "per_lot" | "entitlement";
+            rule: string;
+        };
+        /** @description Motion: draft → open (with the meeting) → carried | lost (at close). */
+        Motion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            number: number;
+            title: string;
+            body: string | null;
+            /** @enum {string} */
+            resolutionType: "ordinary" | "special" | "unanimous" | "committee";
+            /** @enum {string} */
+            weighting: "per_lot" | "entitlement";
+            secretBallot: boolean;
+            /** @enum {string} */
+            status: "draft" | "open" | "carried" | "lost";
+            /** @description Lots that have voted; choices are not shown before close */
+            votesRecorded: number;
+            result: components["schemas"]["MotionResult"] | null;
+        };
+        MeetingDetail: components["schemas"]["Meeting"] & {
+            motions: components["schemas"]["Motion"][];
+            proxies: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                grantorLotId: string;
+                lotNumber: string;
+                /** Format: uuid */
+                proxyContactId: string;
+                proxyName: string | null;
+                /** Format: uuid */
+                documentId: string | null;
+            }[];
+            attendance: {
+                /** Format: uuid */
+                lotId: string;
+                lotNumber: string;
+                /** Format: date-time */
+                recordedAt: string;
+            }[];
+            /** @description Lots present or represented by proxy vs the scheme lots */
+            quorum: {
+                representedLots: number;
+                totalLots: number;
+                quorumPct: number;
+                met: boolean;
+            };
+        };
+        VoteReceipt: {
+            /** Format: uuid */
+            motionId: string;
+            /** Format: uuid */
+            lotId: string;
+            /** @enum {string} */
+            choice: "for" | "against" | "abstain";
+            weight: number;
+            /** @enum {string} */
+            channel: "online" | "staff";
+            viaProxy: boolean;
+            /** @description true when it replaced an earlier vote (last vote wins) */
+            changed: boolean;
+        };
+        /** @description The caller’s ballot: the lots whose vote they hold (as primary owner on the record date, or proxy) and their own current choice per motion. */
+        Ballot: {
+            meeting: components["schemas"]["Meeting"];
+            lots: {
+                /** Format: uuid */
+                lotId: string;
+                lotNumber: string;
+                viaProxy: boolean;
+            }[];
+            motions: {
+                /** Format: uuid */
+                id: string;
+                number: number;
+                title: string;
+                body: string | null;
+                /** @enum {string} */
+                resolutionType: "ordinary" | "special" | "unanimous" | "committee";
+                secretBallot: boolean;
+                /** @enum {string} */
+                status: "draft" | "open" | "carried" | "lost";
+                result: components["schemas"]["MotionResult"] | null;
+                myVotes: {
+                    /** Format: uuid */
+                    lotId: string;
+                    choice: ("for" | "against" | "abstain") | null;
+                }[];
+            }[];
         };
     };
     responses: {

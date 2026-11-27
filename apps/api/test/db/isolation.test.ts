@@ -24,11 +24,17 @@ beforeAll(async () => {
 afterAll(async () => h?.close());
 
 /** The resource an :id belongs to, from the path segment before it. Unknown segments fail the coverage check. */
-const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', 'maintenance-plans': 'maintenancePlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'quote-requests': 'quoteRequest', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation' };
+const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', 'maintenance-plans': 'maintenancePlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'quote-requests': 'quoteRequest', meetings: 'meeting', motions: 'motion', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation' };
 /** A role holding the route's permission with full access, so a 404 proves isolation rather than a missing permission. */
 function roleFor(permission?: string): string {
   const roles = Object.entries(GRANTS as Record<string, Record<string, { access: string }>>);
-  return roles.find(([r, g]) => r === 'tenant_admin' && g[permission ?? '']?.access === 'full')?.[0] ?? roles.find(([, g]) => g[permission ?? '']?.access === 'full')?.[0] ?? 'tenant_admin';
+  return (
+    roles.find(([r, g]) => r === 'tenant_admin' && g[permission ?? '']?.access === 'full')?.[0] ??
+    roles.find(([, g]) => g[permission ?? '']?.access === 'full')?.[0] ??
+    // permissions granted only as "own" (e.g. strata.vote.cast): a role that holds them at all
+    roles.find(([, g]) => g[permission ?? ''])?.[0] ??
+    'tenant_admin'
+  );
 }
 const EXTRA_QUERY: Record<string, (ids: Record<string, string>) => string> = {
   '/suppliers/:id/assignability': (ids) => `?propertyId=${ids.property}&date=2026-12-01`,

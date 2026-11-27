@@ -2355,17 +2355,224 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/InvalidState'}
         '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/my-meetings:
+    get:
+      tags: [Strata, Portal]
+      x-permission: strata.vote.cast
+      summary: Meetings (notice issued or open) where the caller holds a vote, soonest first
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/Meeting'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /strata/meetings/{id}/ballot:
+    get:
+      tags: [Strata, Portal]
+      x-permission: strata.vote.cast
+      summary: The caller’s ballot for a meeting
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Ballot'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/motions/{id}/recorded-votes:
+    post:
+      tags: [Strata]
+      x-permission: strata.meeting.manage
+      summary: Record a vote on a lot’s behalf (e.g. onsite); the voter is its proxy or primary owner on the record date
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lotId, choice]
+              properties: {lotId: {type: string, format: uuid}, choice: {type: string, enum: [for, against, abstain]}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/VoteReceipt'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: VOTING_CLOSED}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/meetings/{id}/transitions:
+    post:
+      tags: [Strata]
+      x-permission: strata.meeting.manage
+      summary: Move a meeting. notice_issued needs a motion and the notice period (21 days AGM/EGM, 7 committee; 422 NO_MOTIONS / NOTICE_PERIOD); open needs quorum (422 QUORUM_NOT_MET) and opens the motions; closed tallies them. Voting rules are the D-05 defaults (MEETINGS_AND_VOTING.md, BR-ST-18/19), not signed off.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to]
+              properties: {to: {type: string, enum: [notice_issued, open, closed, minutes_published, cancelled]}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MeetingDetail'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/meetings/{id}/attendance:
+    post:
+      tags: [Strata]
+      x-permission: strata.meeting.manage
+      summary: Record the lots present (from notice until close); with proxies, this is what quorum is measured on
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lotIds]
+              properties: {lotIds: {type: array, items: {type: string, format: uuid}, minItems: 1, maxItems: 1000}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MeetingDetail'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/meetings/{id}/proxies:
+    post:
+      tags: [Strata]
+      x-permission: strata.meeting.manage
+      summary: Lodge a proxy for a lot before the meeting opens (one per lot; then only the proxy votes for it)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [grantorLotId, proxyContactId]
+              properties:
+                grantorLotId: &a13 {type: string, format: uuid}
+                proxyContactId: *a13
+                documentId: *a13
+      responses:
+        '201':
+          description: Lodged
+          content: {application/json: {schema: {$ref: '#/components/schemas/MeetingDetail'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 'PROXY_EXISTS, or the meeting has opened'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/meetings/{id}/motions:
+    post:
+      tags: [Strata]
+      x-permission: strata.meeting.manage
+      summary: Add a motion while the meeting is a draft (numbered in order)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, resolutionType]
+              properties:
+                title: {type: string, minLength: 1, maxLength: 300}
+                body: {type: string, maxLength: 10000}
+                resolutionType: {type: string, enum: [ordinary, special, unanimous, committee]}
+                weighting: {type: string, enum: [per_lot, entitlement], default: per_lot}
+                secretBallot: {type: boolean, default: false}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Motion'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/meetings/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.meeting.manage
+      summary: A meeting with its motions (results once closed), proxies, attendance and quorum
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MeetingDetail'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/schemes/{id}/meetings:
+    post:
+      tags: [Strata]
+      x-permission: strata.meeting.manage
+      summary: Create a meeting (draft)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [type, scheduledAt, mode]
+              properties:
+                type: {type: string, enum: [agm, egm, committee]}
+                scheduledAt: {type: string, format: date-time}
+                mode: {type: string, enum: [online, onsite, hybrid]}
+                location: {type: string, minLength: 1, maxLength: 300}
+                videoLink: {type: string, format: uri, maxLength: 500}
+                recordDate: {type: string, format: date}
+                quorumPct: {type: number, exclusiveMinimum: 0, maximum: 100, default: 25}
+      responses:
+        '201':
+          description: Created
+          content: {application/json: {schema: {$ref: '#/components/schemas/MeetingDetail'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [Strata]
+      x-permission: strata.meeting.manage
+      summary: Meetings of a scheme, latest first
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/Meeting'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /strata/motions/{id}/votes:
     post:
       tags: [Strata, Portal]
-      x-planned: true
       x-permission: strata.vote.cast
-      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
-      requestBody: {content: {application/json: {schema: {type: object, required: [lotId, choice], properties: {lotId: {type: string, format: uuid}, choice: {type: string, enum: [for, against, abstain]}, proxyId: {type: string, format: uuid}}}}}}
+      summary: Cast (or change, until close) the vote for a lot whose vote the caller holds. One vote per lot; weight 1 or the lot entitlement. Voting rules are the D-05 defaults (MEETINGS_AND_VOTING.md, BR-ST-18/19), not signed off.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lotId, choice]
+              properties: {lotId: {type: string, format: uuid}, choice: {type: string, enum: [for, against, abstain]}}
       responses:
-        '201': {description: Vote recorded (replaces earlier vote for lot while open)}
-        '403': {description: NOT_ELIGIBLE}
-        '409': {description: Motion not open}
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/VoteReceipt'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: Not the vote holder for that lot (PROXY_HOLDS_VOTE when a proxy is lodged for the caller’s lot)
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: VOTING_CLOSED}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/campaigns/{id}/send:
     post:
       tags: [Strata]
@@ -6007,3 +6214,158 @@ components:
                 committeeThreshold: *a5
                 quotesReceived: {type: integer}
                 quotesRequired: {type: integer, minimum: 1}
+    Meeting:
+      type: object
+      description: Strata meeting. draft → notice_issued → open → closed → minutes_published, or cancelled before it opens.
+      required:
+        - id
+        - schemeId
+        - type
+        - scheduledAt
+        - mode
+        - location
+        - videoLink
+        - recordDate
+        - quorumPct
+        - status
+        - noticeSentAt
+        - openedAt
+        - closedAt
+        - createdAt
+      properties:
+        id: &a7 {type: string, format: uuid}
+        schemeId: *a7
+        type: {type: string, enum: [agm, egm, committee]}
+        scheduledAt: {type: string, format: date-time}
+        mode: {type: string, enum: [online, onsite, hybrid]}
+        location: {type: [string, 'null']}
+        videoLink: {type: [string, 'null']}
+        recordDate:
+          type: [string, 'null']
+          format: date
+          description: Ownership on this date decides who votes; set to the meeting date at notice when not given
+        quorumPct: {type: number}
+        status: {type: string, enum: [draft, notice_issued, open, closed, minutes_published, cancelled]}
+        noticeSentAt: &a8 {type: [string, 'null'], format: date-time}
+        openedAt: *a8
+        closedAt: *a8
+        createdAt: {type: string, format: date-time}
+    MotionResult:
+      type: object
+      description: 'BR-ST-19 tally: ordinary/committee > 50 % of votes cast, special ≥ 75 %, unanimous = none against; votesCast = for + against. Voting rules are the D-05 defaults (MEETINGS_AND_VOTING.md, BR-ST-18/19), not signed off.'
+      required: [for, against, abstain, votesCast, outcome, lotsVoted, weighting, rule]
+      properties:
+        for: {type: number}
+        against: {type: number}
+        abstain: {type: number}
+        votesCast: {type: number}
+        outcome: {type: string, enum: [carried, lost]}
+        lotsVoted: {type: integer}
+        weighting: {type: string, enum: [per_lot, entitlement]}
+        rule: {type: string}
+    Motion:
+      type: object
+      description: 'Motion: draft → open (with the meeting) → carried | lost (at close).'
+      required:
+        - id
+        - meetingId
+        - number
+        - title
+        - body
+        - resolutionType
+        - weighting
+        - secretBallot
+        - status
+        - votesRecorded
+        - result
+      properties:
+        id: &a9 {type: string, format: uuid}
+        meetingId: *a9
+        number: {type: integer, minimum: 1}
+        title: {type: string}
+        body: {type: [string, 'null']}
+        resolutionType: {type: string, enum: [ordinary, special, unanimous, committee]}
+        weighting: {type: string, enum: [per_lot, entitlement]}
+        secretBallot: {type: boolean}
+        status: {type: string, enum: [draft, open, carried, lost]}
+        votesRecorded: {type: integer, description: Lots that have voted; choices are not shown before close}
+        result: {anyOf: [{$ref: '#/components/schemas/MotionResult'}, {type: 'null'}]}
+    MeetingDetail:
+      allOf:
+        - {$ref: '#/components/schemas/Meeting'}
+        - type: object
+          required: [motions, proxies, attendance, quorum]
+          properties:
+            motions: {type: array, items: {$ref: '#/components/schemas/Motion'}}
+            proxies:
+              type: array
+              items:
+                type: object
+                required: [id, grantorLotId, lotNumber, proxyContactId, proxyName, documentId]
+                properties:
+                  id: &a10 {type: string, format: uuid}
+                  grantorLotId: *a10
+                  lotNumber: {type: string}
+                  proxyContactId: *a10
+                  proxyName: {type: [string, 'null']}
+                  documentId: {type: [string, 'null'], format: uuid}
+            attendance:
+              type: array
+              items:
+                type: object
+                required: [lotId, lotNumber, recordedAt]
+                properties: {lotId: *a10, lotNumber: {type: string}, recordedAt: {type: string, format: date-time}}
+            quorum:
+              type: object
+              description: Lots present or represented by proxy vs the scheme lots
+              required: [representedLots, totalLots, quorumPct, met]
+              properties:
+                representedLots: {type: integer}
+                totalLots: {type: integer}
+                quorumPct: {type: number}
+                met: {type: boolean}
+    VoteReceipt:
+      type: object
+      required: [motionId, lotId, choice, weight, channel, viaProxy, changed]
+      properties:
+        motionId: &a11 {type: string, format: uuid}
+        lotId: *a11
+        choice: {type: string, enum: [for, against, abstain]}
+        weight: {type: integer, minimum: 1}
+        channel: {type: string, enum: [online, staff]}
+        viaProxy: {type: boolean}
+        changed: {type: boolean, description: true when it replaced an earlier vote (last vote wins)}
+    Ballot:
+      type: object
+      description: 'The caller’s ballot: the lots whose vote they hold (as primary owner on the record date, or proxy) and their own current choice per motion.'
+      required: [meeting, lots, motions]
+      properties:
+        meeting: {$ref: '#/components/schemas/Meeting'}
+        lots:
+          type: array
+          items:
+            type: object
+            required: [lotId, lotNumber, viaProxy]
+            properties: {lotId: &a12 {type: string, format: uuid}, lotNumber: {type: string}, viaProxy: {type: boolean}}
+        motions:
+          type: array
+          items:
+            type: object
+            required: [id, number, title, body, resolutionType, secretBallot, status, result, myVotes]
+            properties:
+              id: *a12
+              number: {type: integer}
+              title: {type: string}
+              body: {type: [string, 'null']}
+              resolutionType: {type: string, enum: [ordinary, special, unanimous, committee]}
+              secretBallot: {type: boolean}
+              status: {type: string, enum: [draft, open, carried, lost]}
+              result: {anyOf: [{$ref: '#/components/schemas/MotionResult'}, {type: 'null'}]}
+              myVotes:
+                type: array
+                items:
+                  type: object
+                  required: [lotId, choice]
+                  properties:
+                    lotId: *a12
+                    choice: {anyOf: [{type: string, enum: [for, against, abstain]}, {type: 'null'}]}
