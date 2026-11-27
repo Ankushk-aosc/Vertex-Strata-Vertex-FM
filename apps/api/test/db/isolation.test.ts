@@ -5,6 +5,7 @@
  *  RBAC-N01 an owner asking for another lot's ledger in the same scheme gets 404.
  *  Scope: scheme-scoped staff, client-scoped fm_client. RBAC-N04 (work orders) is covered in work-orders.test.ts (VX-043).
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GRANTS } from '../../src/auth/rbac/catalog.generated';
 import { listRoutes } from '../../src/auth/rbac/route-coverage';
@@ -47,6 +48,23 @@ async function seed(tenant: number, into: Record<string, string>, label: string)
   into.conversation = (await ok(c('POST', '/ai/conversations', { product: 'strata' }, 'strata_manager'))).id;
   into.assetPlan = (await ok(c('POST', '/fm/asset-plans', { name: `${label} 10yr`, startYear: 2026, propertyId: into.property }, 'fm_manager'))).id;
   into.document = (await ok(c('POST', '/documents', { title: `${label} by-laws`, kind: 'by_law', mime: 'application/pdf', sizeBytes: 10, sha256: 'a'.repeat(64), links: [{ entityType: 'scheme', entityId: into.scheme }] }))).document.id;
+  const aiOwner = await h.identity([{ role: 'tenant_admin' }], tenant);
+  into.draft = randomUUID();
+  into.extraction = randomUUID();
+  into.evalRun = randomUUID();
+  into.bylaw = randomUUID();
+  await asTenant(h.db, h.tenants[tenant]!, `INSERT INTO ai.drafts
+    (id, tenant_id, user_id, source_message, draft, status) VALUES ($1, $2, $3, $4, 'Test reply draft', 'generated')`,
+  [into.draft, h.tenants[tenant], aiOwner.userId, JSON.stringify({ email: { from: `${label.toLowerCase()}@example.test`, body: 'Test' } })]);
+  await asTenant(h.db, h.tenants[tenant]!, `INSERT INTO ai.extractions
+    (id, tenant_id, document_id, kind, fields, confidence, status) VALUES ($1, $2, $3, 'invoice', '{}', '{}', 'extracted')`,
+  [into.extraction, h.tenants[tenant], into.document]);
+  await asTenant(h.db, h.tenants[tenant]!, `INSERT INTO ai.eval_runs
+    (id, tenant_id, trigger_type, total_items, passed_items, failed_items, metrics, duration_ms)
+    VALUES ($1, $2, 'manual', 1, 1, 0, '{}', 1)`, [into.evalRun, h.tenants[tenant]]);
+  await asTenant(h.db, h.tenants[tenant]!, `INSERT INTO ai.bylaw_documents
+    (id, tenant_id, community_id, title, status)
+    VALUES ($1, $2, $3, 'Tenant by-laws', 'indexed')`, [into.bylaw, h.tenants[tenant], into.scheme]);
 }
 
 beforeAll(async () => {
@@ -57,7 +75,9 @@ beforeAll(async () => {
 afterAll(async () => h?.close());
 
 /** The resource an :id belongs to, from the path segment before it. Unknown segments fail the coverage check. */
-const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation' };
+const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation', drafts: 'draft', extractions: 'extraction', evaluations: 'evalRun', bylaws: 'bylaw' };
+// Dataset metadata is shared, read-only evaluation fixture data rather than tenant-owned data.
+const TENANT_ISOLATION_EXEMPT = new Set(['/ai/evaluations/datasets/:name']);
 /** A role holding the route's permission with full access, so a 404 proves isolation rather than a missing permission. */
 function roleFor(permission?: string): string {
   const roles = Object.entries(GRANTS as Record<string, Record<string, { access: string }>>);
@@ -76,6 +96,7 @@ describe('TEN-01: GET by id across tenants (generated over every route)', () => 
     const unmapped: string[] = [];
     const leaks: string[] = [];
     for (const r of routes) {
+      if (TENANT_ISOLATION_EXEMPT.has(r.path)) continue;
       const params = [...r.path.matchAll(/([a-z-]+)\/:(\w+)/g)];
       let url = r.path;
       let mapped = true;

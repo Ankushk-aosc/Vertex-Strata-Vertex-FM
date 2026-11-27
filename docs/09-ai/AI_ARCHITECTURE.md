@@ -53,7 +53,7 @@ Audit (ai.messages, ai.tool_calls, ai.citations, platform.audit_events actor_typ
 | `EvalRunner` | Offline evals in CI (AI_EVALUATION) |
 
 ### Configuration
-`AI_MODEL_MAIN=claude-sonnet-5-5`, `AI_MODEL_FAST=claude-haiku-5-5`, `EMBEDDING_PROVIDER=voyage|local`, `EMBEDDING_DIM=1024`, `AI_MAX_CONTEXT_TOKENS=24000`, `AI_TENANT_MONTHLY_BUDGET_USD`. Models are configuration, swappable without code change.
+`AI_MODEL_MAIN` and `AI_MODEL_FAST` are provider model IDs, `EMBEDDING_DIM=1024`, and `AI_TENANT_MONTHLY_BUDGET_USD`. Provider credentials are supplied through the configured secret store. Tenant model settings must select a provider adapter that supports the requested capability. D-15 approval and secret installation are required before enabling external providers.
 
 ## Reasoning
 Tool-calling over the existing service layer guarantees the AI cannot see more than the user (no text-to-SQL), keeps business rules in one place, and makes citations exact (record ids). Human confirmation mirrors the publicly described review-before-send pattern.

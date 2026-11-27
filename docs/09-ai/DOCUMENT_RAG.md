@@ -13,7 +13,7 @@
 | Photos | FM | — | — | ✘ |
 | Invoices | Strata | — | staff | ✘ (extraction pipeline instead) |
 
-Access rules = document authorization (BR-SH-03). The assistant is staff-only in the POC; owner-facing AI (portal Q&A over by-laws) is backlog BL-13 and would reuse the same filters with owner visibility levels.
+Staff conversations use the staff assistant permissions. The Strata owner portal at `/portal` and `/portal/{schemeId}` uses document authorization (BR-SH-03) with the caller’s owner grants. It searches clean, owner-visible by-law PDFs and returns up to three verbatim excerpts with document and page citations. The owner path uses local lexical search. Existing clean by-law PDFs are queued for indexing by migration 0012.
 
 Citation UX: chip `[By-laws 2024 · p.7]` → opens document viewer at page with chunk highlighted.
 

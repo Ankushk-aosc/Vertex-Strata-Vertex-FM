@@ -11,7 +11,6 @@ import { type Tx, currentContext } from '../../core/request-context';
 import { ChangeRecorder } from '../../events/outbox.service';
 import { ObjectStorage } from '../../platform/documents/object-storage';
 import { MAX_UPLOAD_BYTES, checkFileType } from '../../platform/documents/file-type';
-import { extractPdfPages } from '../rag-text';
 import { AiGateway } from '../ai.gateway';
 import { InvoicesService } from '../../strata/invoices/invoices.service';
 import { PdfTextExtractorService } from './pdf-text-extractor.service';
@@ -40,9 +39,6 @@ CRITICAL RULES:
 4. Total amount MUST equal subtotal + GST - discount.
 5. Suggest a 5xxx strata expense GL account if obvious from the line items (e.g. 5200 for repairs & maintenance, 5100 for admin, 5300 for insurance).
 Output ONLY valid JSON matching the requested schema.`;
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Row = Record<string, any>;
 
 @Injectable()
 export class InvoiceExtractionService {
@@ -310,7 +306,7 @@ export class InvoiceExtractionService {
       );
     } catch (err) {
       this.log.warn(`AI extraction structured parse failed, falling back to heuristic regex: ${(err as Error).message}`);
-      extracted = this.fallbackHeuristicExtraction(combinedText);
+      extracted = this.fallbackHeuristicExtraction(extractionResult.pages.map((page) => page.text).join('\n'));
     }
 
     // 3. Supplier Matching

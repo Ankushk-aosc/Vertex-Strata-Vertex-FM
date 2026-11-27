@@ -158,10 +158,11 @@ Base URL `/api/v1`. Auth: Bearer JWT (users) or client-credentials token (integr
 | Method | Path | Permission | FR | Evidence |
 |---|---|---|---|---|
 | POST | /ai/conversations | ai.assistant.use | FR-AI-01 | announced EV-110 |
+| POST | /ai/owner/by-laws | document.read + owner role | BL-13 | Owner-visible by-law excerpts with page citations |
 | POST | /ai/conversations/{id}/messages (SSE stream) | ai.assistant.use | FR-AI-02..04 | CONFIRMED (partner) EV-114 |
 | POST | /ai/action-proposals/{id}/confirm · /discard | ai.assistant.use + target permission | FR-AI-01 | PROPOSED |
-| POST | /ai/drafts {sourceEmail, contactId?} | ai.draft.create | FR-AI-05 | CONFIRMED (partner) EV-113 |
-| PATCH | /ai/drafts/{id} · POST /ai/drafts/{id}/send | ai.draft.create | FR-AI-05 | |
+| POST/GET | /ai/drafts | ai.draft.create | FR-AI-05 | CONFIRMED (partner) EV-113 |
+| GET/PATCH | /ai/drafts/{id} · POST /ai/drafts/{id}/discard | ai.draft.create | FR-AI-05 | Human review only |
 | POST | /ai/extractions {documentId, kind:'supplier_invoice'} | strata.invoice.code | FR-AI-06 | announced EV-111 |
 | POST | /ai/extractions/{id}/confirm | strata.invoice.code | FR-AI-06 | |
 | GET/PUT | /ai/settings | ai.settings.manage | FR-AI-01 | CONFIRMED EV-116 |

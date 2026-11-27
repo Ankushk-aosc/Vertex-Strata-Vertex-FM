@@ -6,8 +6,8 @@ export function ragPdf(pages: string[]) {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   ];
   for (const [i, text] of pages.entries()) {
-    const escaped = text.replace(/[\\()]/g, '\\$&');
-    const stream = `BT /F1 10 Tf 40 740 Td (${escaped}) Tj ET`;
+    const lines = text.split('\n').map((line) => `(${line.replace(/[\\()]/g, '\\$&')}) Tj`);
+    const stream = `BT /F1 10 Tf 14 TL 40 740 Td ${lines.join(' T* ')} ET`;
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
       `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,

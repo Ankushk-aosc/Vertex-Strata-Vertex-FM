@@ -116,6 +116,9 @@ export class ProviderSettingsService {
     const adapter = providerFor(input.provider);
     if (!adapter) throw Errors.validation([{ path: '/provider', code: 'unsupported', message: 'Unsupported AI provider' }]);
     const capabilities = this.capabilities(input.capabilities, adapter.capabilities);
+    if (capabilities.includes('embedding') && adapter.provider !== 'openai' && adapter.provider !== 'gemini' && adapter.provider !== 'mock') {
+      throw Errors.validation([{ path: '/provider', code: 'unsupported', message: 'This provider has no configured embedding API adapter' }]);
+    }
     if (capabilities.includes('embedding') && input.embeddingDimension !== 1024) throw Errors.validation([{ path: '/embeddingDimension', code: 'invalid', message: 'Embeddings must have dimension 1024' }]);
     if (!capabilities.includes('embedding') && input.embeddingDimension !== undefined) throw Errors.validation([{ path: '/embeddingDimension', code: 'invalid', message: 'Only embedding models have an embedding dimension' }]);
     if (adapter.provider === 'mock' ? input.credentialId : !input.credentialId) throw Errors.validation([{ path: '/credentialId', code: 'invalid', message: adapter.provider === 'mock' ? 'Mock models do not use credentials' : 'A provider credential is required' }]);

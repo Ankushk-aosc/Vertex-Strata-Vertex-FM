@@ -18,6 +18,7 @@ on:
       - infra/seaweedfs/**
       - infra/keycloak/**
       - seed/**
+      - evals/**
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -40,6 +41,7 @@ on:
       - infra/seaweedfs/**
       - infra/keycloak/**
       - seed/**
+      - evals/**
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -129,7 +131,8 @@ jobs:
       - run: pnpm db:migrate
       # Re-running must be a no-op.
       - run: pnpm db:migrate
-      - run: pnpm test:db
+      - name: API database tests and deterministic AI evaluation gates
+        run: pnpm test:db
 
   image:
     name: platform · image

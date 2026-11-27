@@ -69,7 +69,7 @@ Legend: ✔ full in scope · O own records only · R read only · — none.
 | supplier.compliance.upload | — | — | ✔ | — | — | — | — | ✔ | ✔ | — | O | — | — |
 | supplier.compliance.verify | — | — | ✔ | — | — | — | — | ✔ | — | — | — | — | — |
 | ai.assistant.use | — | ✔ | ✔ | ✔ | — | — | — | ✔ | ✔ | — | — | — | — |
-| ai.draft.create | — | — | ✔ | ✔ | — | — | — | ✔ | ✔ | — | — | — | — |
+| ai.draft.create | — | — | ✔ | ✔ | — | — | — | — | — | — | — | — | — |
 | ai.settings.manage | — | ✔ | — | — | — | — | — | — | — | — | — | — | — |
 | integration.client.manage | ✔ | ✔ | — | — | — | — | — | — | — | — | — | — | — |
 

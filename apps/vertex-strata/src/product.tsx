@@ -4,10 +4,12 @@
  * suppliers/approvals/settings — comes from @vertex/web-platform; nothing FM-specific lives in this app.
  * Strata screens (VX-063, VX-065) are added here under /app/strata/*, /portal and /pay.
  */
-import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
+import { type ProductDefinition, appPage, placeholderArea, portalPage } from '@vertex/web-platform';
 import { AgedDebtorsPage, StrataDashboardPage } from './dashboard';
 import { InvoicesPage } from './invoices';
 import { AiEvalPage } from './ai-eval';
+import { OwnerPortal } from './owner-portal';
+import { OwnerEmailDraftsPage } from './email-drafts';
 
 export const strataProduct: ProductDefinition = {
   product: 'strata',
@@ -27,6 +29,7 @@ export const strataProduct: ProductDefinition = {
         { label: 'Works', to: '/app/strata/works', anyOf: ['strata.workorder.manage'] },
         { label: 'Meetings', to: '/app/strata/meetings', anyOf: ['strata.meeting.manage'] },
         { label: 'Comms', to: '/app/strata/comms', anyOf: ['strata.campaign.send'] },
+        { label: 'Owner email replies', to: '/app/strata/email-drafts', anyOf: ['ai.draft.create'] },
         { label: 'Reports', to: '/app/strata/reports', anyOf: ['strata.report.run'] },
         { label: 'Ledger', to: '/app/strata/ledger', anyOf: ['strata.ledger.read', 'strata.journal.post'] },
       ],
@@ -38,10 +41,12 @@ export const strataProduct: ProductDefinition = {
       appPage(parents, '/strata/reports', AgedDebtorsPage),
       appPage(parents, '/strata/invoices', InvoicesPage),
       appPage(parents, '/settings/ai-eval', AiEvalPage),
+      appPage(parents, '/strata/email-drafts', OwnerEmailDraftsPage),
     ],
     root: [
       // Owner portal PWA (VX-065) and the public pay-link page (no session; the token authorises).
-      placeholderArea(parents, '/portal', 'Owner portal'),
+      portalPage(parents, '/portal', OwnerPortal),
+      portalPage(parents, '/portal/$schemeId', OwnerPortal),
       placeholderArea(parents, '/pay/$token', 'Pay levy', { public: true }),
     ],
   }),

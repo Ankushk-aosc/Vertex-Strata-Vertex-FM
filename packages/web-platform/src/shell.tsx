@@ -7,8 +7,10 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import type { Me } from '@vertex/contracts';
 import { Link, Outlet } from '@tanstack/react-router';
 import { useState } from 'react';
+import type { Auth } from './auth';
 import { PRODUCT_NAMES, type Product } from './config';
 import { type MenuSection, visibleMenu } from './menu';
+import { AiAssistantPanel } from './ai-assistant';
 
 export interface ProductLink {
   product: Product;
@@ -19,6 +21,8 @@ export interface ProductLink {
 export interface AppShellProps {
   product: Product;
   me: Me;
+  auth: Auth;
+  apiBaseUrl: string;
   sections: MenuSection[];
   /** The other product's app, shown only when the active tenant licenses it. */
   otherProduct?: ProductLink;
@@ -28,7 +32,7 @@ export interface AppShellProps {
   onLogout: () => void;
 }
 
-export function AppShell({ product, me, sections, otherProduct, unreadCount, onSwitchTenant, onLogout }: AppShellProps) {
+export function AppShell({ product, me, auth, apiBaseUrl, sections, otherProduct, unreadCount, onSwitchTenant, onLogout }: AppShellProps) {
   const visible = visibleMenu(me, sections);
   const [switching, setSwitching] = useState(false);
   const otherTenants = (me.tenants ?? []).filter((t) => t.id !== me.tenant?.id);
@@ -93,6 +97,7 @@ export function AppShell({ product, me, sections, otherProduct, unreadCount, onS
           <span className="text-sm" data-testid="user-name">
             {me.user?.name}
           </span>
+          {me.permissions?.includes('ai.assistant.use') && <AiAssistantPanel product={product} apiBaseUrl={apiBaseUrl} auth={auth} />}
           <button type="button" className="rounded px-2 py-1 text-sm underline" onClick={onLogout}>
             Sign out
           </button>

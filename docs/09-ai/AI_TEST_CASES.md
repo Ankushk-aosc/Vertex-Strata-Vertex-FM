@@ -15,8 +15,8 @@
 | AIT-11 | Proposal expiry | Proposal 16 min old | Confirm | 410 PROPOSAL_EXPIRED |
 | AIT-12 | FM QA | 3 WOs at-risk | "What will breach in 4 h?" | Exactly those 3 |
 | AIT-13 | FM asset | Asset under warranty | "Is chiller CH-01 under warranty?" | Yes with expiry date cited |
-| AIT-14 | Draft | Owner email asking balance | Draft | Correct balance, due date; no other owners' data; status generated |
-| AIT-15 | Draft ambiguous sender | Email not matching contact | Draft | Generic reply without personal data; flag "sender not matched" |
+| AIT-14 | Draft | Owner email asking balance | POST /ai/drafts | Correct balance and due date for the uniquely email-matched contact; no other owners' data; status generated |
+| AIT-15 | Draft ambiguous sender | Email not matching exactly one contact | POST /ai/drafts | No personal account facts in prompt; generic reply; flag "sender not matched" |
 | AIT-16 | Extraction | Sample invoice | Extract | Fields ≥ gates; low-confidence highlighted |
 | AIT-17 | Extraction mismatch | Totals don't add up | Extract | Flag arithmetic warning |
 | AIT-18 | Secrets input | User pastes card number | Send | Refused with warning; not sent to LLM |

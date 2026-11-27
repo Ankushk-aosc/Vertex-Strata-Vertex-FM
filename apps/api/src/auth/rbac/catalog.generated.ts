@@ -491,10 +491,6 @@ export const GRANTS: Record<Role, Partial<Record<PermissionKey, Grant>>> = {
     "ai.assistant.use": {
       "access": "full",
       "note": null
-    },
-    "ai.draft.create": {
-      "access": "full",
-      "note": null
     }
   },
   "auditor": {
@@ -707,10 +703,6 @@ export const GRANTS: Record<Role, Partial<Record<PermissionKey, Grant>>> = {
       "note": null
     },
     "ai.assistant.use": {
-      "access": "full",
-      "note": null
-    },
-    "ai.draft.create": {
       "access": "full",
       "note": null
     }

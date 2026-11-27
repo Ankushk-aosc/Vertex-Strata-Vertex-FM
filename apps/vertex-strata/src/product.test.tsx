@@ -1,8 +1,8 @@
 /** Vertex Strata app: only Strata (and shared) navigation and routes, shared sign-in and tenant, link to FM. */
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { fakeAuth, jsonFetch, meApi, meFixture, ok, renderProduct } from '@vertex/web-platform/testing';
 const API = 'https://api.vertex.test/api/v1';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { strataProduct } from './product';
 
 afterEach(cleanup);
@@ -35,9 +35,49 @@ describe('Vertex Strata app', () => {
     await waitFor(() => expect(auth.login).toHaveBeenCalledWith('/portal'));
   });
 
+  it('asks a question in the selected scheme and shows the cited passage', async () => {
+    const schemeId = '0dc4f582-01fb-4e4b-914d-c31b5d5d565b';
+    renderProduct(strataProduct, `/portal/${schemeId}`, session(), async (input, init) => {
+      const request = new Request(input, init);
+      if (request.url === `${API}/ai/owner/by-laws`) {
+        expect(await request.json()).toEqual({ question: 'Are pets allowed?', schemeId });
+        return ok({ sources: [{ documentId: schemeId, title: 'Building by-laws', page: 7, excerpt: 'Pets require written approval.' }] });
+      }
+      return ok(meFixture(['strata'], ['document.read']));
+    });
+    fireEvent.change(await screen.findByLabelText('Your by-law question'), { target: { value: 'Are pets allowed?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask a question' }));
+    expect(await screen.findByText('Pets require written approval.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Building by-laws · p. 7' })).toBeTruthy();
+  });
+
   it('an FM-only tenant cannot use the Strata app', async () => {
     renderProduct(strataProduct, '/app', session(), meApi(meFixture(['fm'], BOTH_PRODUCTS_USER)));
     expect(await screen.findByRole('heading', { name: 'Vertex Strata is not enabled' })).toBeTruthy();
+  });
+
+  it('opens the shared AI assistant for permitted staff and renders streamed answers as text with citation chips', async () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/ai/conversations')) return new Response(JSON.stringify({ id: 'conversation-1' }), { status: 201 });
+      if (url.endsWith('/ai/conversations/conversation-1/messages')) return new Response(
+        'event: tokens\ndata: {"text":"Answer with source."}\n\nevent: citation\ndata: {"id":"doc:source-1:p7","documentId":"source-1","title":"By-laws","page":7}\n\nevent: done\ndata: {"messageId":"message-1"}\n\n',
+        { status: 200, headers: { 'content-type': 'text/event-stream' } },
+      );
+      throw new Error(`Unexpected assistant request: ${url} ${String(init?.method)}`);
+    });
+    try {
+      renderProduct(strataProduct, '/app', session(), meApi(meFixture(['strata'], ['ai.assistant.use'])));
+      fireEvent.click(await screen.findByRole('button', { name: /AI assistant/ }));
+      fireEvent.change(screen.getByLabelText('Your question'), { target: { value: 'What do the by-laws say?' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      expect(await screen.findByText('Answer with source.')).toBeTruthy();
+      expect(screen.getByText('By-laws · p.7')).toBeTruthy();
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('img')).toBeNull();
+    } finally {
+      fetcher.mockRestore();
+    }
   });
 });
 

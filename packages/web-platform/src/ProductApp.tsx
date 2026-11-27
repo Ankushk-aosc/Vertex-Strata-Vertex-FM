@@ -33,7 +33,7 @@ export function ProductApp({ definition, config, auth, history, fetch: fetchImpl
         void r.navigate({ to: '/login', search: { returnTo: r.state.location.href } });
       },
     });
-    r = buildProductRouter(definition, config.appUrls, { auth, api, queryClient }, history);
+    r = buildProductRouter(definition, config.appUrls, { auth, api, apiBaseUrl: config.apiBaseUrl, queryClient }, history);
     return { router: r, queryClient };
   });
 

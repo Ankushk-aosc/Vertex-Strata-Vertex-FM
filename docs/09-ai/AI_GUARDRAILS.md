@@ -17,7 +17,7 @@ Max 4,000 chars; strip zero-width chars; detect secrets (regex for card numbers/
 Citation validator; numeric validator; banned-content filter (bank numbers, emails of non-related contacts in drafts); markdown sanitizer (no HTML, no remote images); max 1,500 tokens.
 
 ## Draft-specific
-Drafts limited to the matched contact's lots; salutation from contact record; include disclaimer footer setting; status `generated` until a human edits/sends.
+Draft facts are queried server-side from only the uniquely email-matched contact's active ownerships and open outstanding charges. A client cannot supply a contact ID to select a record. Ambiguous or unmatched sender means no personal account facts enter the prompt and the saved draft is flagged for staff review. Generated text is plain text, bounded, and checked for sensitive account identifiers. Drafts stay `generated` until edited or discarded by the creating staff user. No endpoint in this workflow sends an email.
 
 ## Extraction-specific
 Fields with confidence < 0.85 highlighted; totals arithmetic (Σ lines + GST = total ± 0.02) else flag; supplier matched by ABN/tax id else "new supplier" suggestion (never auto-create).

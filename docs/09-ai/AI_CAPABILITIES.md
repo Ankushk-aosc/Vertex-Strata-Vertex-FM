@@ -11,5 +11,6 @@
 | AIC-07 | Quote comparison summary | s_mgr | read tools | Compare 3 quotes for roof repair | EV-053, EV-113 |
 | AIC-08 | Action proposals | staff | propose→confirm | "Create a follow-up task for lot 7 next Monday" → task proposal card | PROPOSED |
 | AIC-09 | Request triage suggestion | fm_coord | classification | Suggest category, priority and asset for a new request (coordinator confirms) | EV-085 |
+| FX-11 | Owner email reply drafts | strata_manager, strata_accountant | draft + human review | Match sender email, prepare a reply from that owner's active lots and outstanding charges, then review/edit/discard | EV-113, AIT-14, AIT-15 |
 
 Out of POC scope: autonomous agents, outbound comms, AI onboarding/migration (EV-112, backlog BL-11), predictive failure ML (backlog BL-12).

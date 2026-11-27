@@ -15,3 +15,5 @@
 | Model/provider outage | Circuit breaker; feature degrades with message | FAILREC-08 |
 
 The later approved development configuration uses 10 requests per user within a tenant and 60 per tenant over the same rolling 60-second window. Both limits must allow an incoming assistant message before Redis records it against either quota. HTTP 429 returns a `Retry-After` value in seconds. Internal model invocations are tracked through usage and budgeting. See [backend configuration](../13-devops/CONFIGURATION.md) for overrides.
+
+D-15 is not approved in this repository. Keep external providers disabled until PO/security records the provider and data terms and installs credentials in dev and demo secret stores. The current adapter egress hosts are Anthropic, OpenAI, Google Generative Language, and Groq. Restrict runtime egress to the selected provider hosts only. The no-training and minimal-retention promises require review of the selected provider account, plan and contract. Code configuration alone does not establish those terms.

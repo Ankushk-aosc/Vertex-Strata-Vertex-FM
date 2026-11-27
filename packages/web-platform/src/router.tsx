@@ -29,6 +29,7 @@ import { AppShell, HomePage, NotBuiltYet, ProductNotLicensed, type ProductLink }
 export interface RouterContext {
   auth: Auth;
   api: Api;
+  apiBaseUrl: string;
   queryClient: QueryClient;
 }
 
@@ -113,7 +114,7 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
     path: '/app',
     beforeLoad: requireSession,
     component: function StaffApp() {
-      const { auth, api } = appRoute.useRouteContext();
+      const { auth, api, apiBaseUrl } = appRoute.useRouteContext();
       const qc = useQueryClient();
       const router = useRouter();
       // In-app notifications bell (VX-009): the unread count refreshes every 2 s (NOT-10).
@@ -138,6 +139,8 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
         <AppShell
           product={def.product}
           me={me.data}
+          auth={auth}
+          apiBaseUrl={apiBaseUrl}
           sections={sections}
           otherProduct={other}
           unreadCount={unread.data}
@@ -191,6 +194,12 @@ export function placeholderArea(parents: ProductRouteParents, path: string, titl
     component: () => <NotBuiltYet title={title} />,
   });
 }
+
+export function portalPage(parents: ProductRouteParents, path: string, component: () => JSX.Element) {
+  return createRoute({ getParentRoute: () => parents.root, path, beforeLoad: parents.requireSession, component });
+}
+
+export { useParams };
 
 /** A product page inside the /app staff shell (e.g. /app/fm/work-orders). */
 export function appPage(parents: ProductRouteParents, path: string, component: () => JSX.Element | null) {

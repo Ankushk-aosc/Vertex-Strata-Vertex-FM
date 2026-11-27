@@ -530,6 +530,43 @@ paths:
       responses:
         '200': {description: FM analytics KPIs and cost by property}
 
+  /ai/owner/by-laws:
+    post:
+      tags: [AI]
+      x-permission: document.read
+      description: Returns relevant excerpts from clean owner-visible by-laws the signed-in owner can read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: {type: string, minLength: 1, maxLength: 400}
+                schemeId: {type: string, format: uuid}
+      responses:
+        '201':
+          description: Matching excerpts and page citations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sources]
+                properties:
+                  sources:
+                    type: array
+                    items:
+                      type: object
+                      required: [documentId, title, page, excerpt]
+                      properties:
+                        documentId: {type: string, format: uuid}
+                        title: {type: string}
+                        page: {type: integer, minimum: 1}
+                        excerpt: {type: string}
+        '403': {description: Owner access required}
+        '429': {description: Rate limit exceeded}
+
   /ai/conversations/{id}/messages:
     post:
       tags: [AI]
@@ -553,9 +590,59 @@ paths:
     post:
       tags: [AI]
       x-permission: ai.draft.create
-      requestBody: {content: {application/json: {schema: {type: object, required: [sourceEmail], properties: {sourceEmail: {type: object, properties: {from: {type: string, format: email}, subject: {type: string}, body: {type: string, maxLength: 20000}}}, contactId: {type: string, format: uuid}}}}}}
+      summary: Draft an owner email reply for staff review
+      description: Creates a saved reply draft for the signed-in staff user. Sender matching and account facts are resolved server-side. This API never sends email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sourceEmail]
+              properties:
+                sourceEmail:
+                  type: object
+                  required: [from, body]
+                  properties:
+                    from: {type: string, format: email, maxLength: 254}
+                    subject: {type: string, maxLength: 998}
+                    body: {type: string, maxLength: 20000}
       responses:
-        '201': {description: Draft (never sent automatically)}
+        '201': {description: Saved draft and sender match status}
+        '403': {description: Staff role, ledger read access and Strata license required}
+        '429': {description: Request limit or AI budget exceeded}
+    get:
+      tags: [AI]
+      x-permission: ai.draft.create
+      responses:
+        '200': {description: Pending drafts owned by the signed-in staff member}
+  /ai/drafts/{id}:
+    get:
+      tags: [AI]
+      x-permission: ai.draft.create
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Draft owned by the signed-in user}
+        '404': {description: Draft not found}
+    patch:
+      tags: [AI]
+      x-permission: ai.draft.create
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [draft], properties: {draft: {type: string, minLength: 1, maxLength: 20000}}}
+      responses:
+        '200': {description: Edited draft}
+        '404': {description: Draft not found or no longer editable}
+  /ai/drafts/{id}/discard:
+    post:
+      tags: [AI]
+      x-permission: ai.draft.create
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '201': {description: Draft marked discarded}
 
   /integrations/resident-apps/{provider}/requests:
     post:

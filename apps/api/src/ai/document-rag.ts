@@ -9,10 +9,10 @@ import { TenantTransaction } from '../core/database';
 import type { Principal, Tx } from '../core/request-context';
 import { IdempotentConsumer } from '../events/consumer';
 import type { EventEnvelope } from '../events/relay';
-import { FULL_READ_ROLES } from '../platform/documents/document-access';
+import { DocumentAccess, FULL_READ_ROLES } from '../platform/documents/document-access';
 import { MAX_UPLOAD_BYTES } from '../platform/documents/file-type';
 import { ObjectStorage } from '../platform/documents/object-storage';
-import { RAG_KINDS, type Source, chunkPage, extractPdfPages, mockEmbedding } from './rag-text';
+import { RAG_KINDS, type Source, chunkPage, extractPdfPages, hasInstructionOverride, mockEmbedding } from './rag-text';
 
 export const searchDocumentsArgs = z.object({
   query: z.string().trim().min(1).max(4000),
@@ -39,6 +39,45 @@ export class DocumentRag {
     // RAG additionally requires a document.read grant covering the linked entity.
     return (principal.roles ?? []).filter((grant) =>
       FULL_READ_ROLES.has(grant.role) && can({ ...principal, roles: [grant] }, 'document.read').allowed);
+  }
+
+  async ownerByLaws(tx: Tx, principal: Principal, question: string, schemeId?: string) {
+    const access = new DocumentAccess(tx, principal);
+    const schemeKey = schemeId ? `scheme:${schemeId}` : null;
+    const terms = question.replace(/\b(?:allowed|allow|permitted|permission|rules?|regarding|about|scheme|by-laws?)\b/gi, ' ');
+    const matches = await sql<Source>`
+      WITH query AS (
+        SELECT to_tsquery('english', string_agg(quote_literal(term), ' | ')) AS terms
+        FROM unnest(tsvector_to_array(to_tsvector('english', ${terms}))) AS words(term)
+      )
+      SELECT c.id AS chunk_id, c.document_id, c.page, c.content, d.title
+      FROM ai.document_chunks c
+      JOIN platform.documents d ON d.tenant_id = c.tenant_id AND d.id = c.document_id
+      CROSS JOIN query
+      WHERE d.tenant_id = ${principal.tenantId}::uuid AND d.deleted_at IS NULL
+        AND d.scan_status = 'clean' AND d.kind = 'by_law' AND c.document_kind = 'by_law'
+        AND d.visibility = 'owners' AND c.visibility = d.visibility AND c.page IS NOT NULL
+        AND c.tsv @@ query.terms
+        AND (${schemeKey}::text IS NULL OR ${schemeKey} = ANY(ai.document_scope_keys(d.tenant_id, d.id)))
+      ORDER BY ts_rank(c.tsv, query.terms) DESC, c.document_id, c.page, c.chunk_index
+    `.execute(tx);
+    const authorized = new Map<string, boolean>();
+    const excerpts: Array<{ documentId: string; title: string; page: number; excerpt: string }> = [];
+    const pages = new Set<string>();
+    for (const source of matches.rows) {
+      const key = `${source.document_id}:${source.page}`;
+      if (pages.has(key) || hasInstructionOverride([source])) continue;
+      if (!authorized.has(source.document_id)) {
+        authorized.set(source.document_id, await access.canRead({
+          id: source.document_id, visibility: 'owners', scan_status: 'clean',
+        }));
+      }
+      if (!authorized.get(source.document_id)) continue;
+      excerpts.push({ documentId: source.document_id, title: source.title, page: source.page, excerpt: source.content });
+      pages.add(key);
+      if (excerpts.length === 3) break;
+    }
+    return excerpts;
   }
 
   async search(tx: Tx, principal: Principal, args: z.infer<typeof searchDocumentsArgs>): Promise<Source[]> {
@@ -115,11 +154,12 @@ export class DocumentIndexer extends IdempotentConsumer {
   }
 
   protected async handle(tx: Tx, event: EventEnvelope) {
-    if (!this.rag.enabled || event.data.scanStatus !== 'clean') return;
+    if (event.data.scanStatus !== 'clean') return;
     const id = String(event.data.documentId);
     const eligibleDocument = tx.selectFrom('platform.documents').selectAll().where('id', '=', id)
       .where('tenant_id', '=', event.tenant_id).where('deleted_at', 'is', null)
-      .where('scan_status', '=', 'clean').where('kind', 'in', [...RAG_KINDS]).where('mime', '=', 'application/pdf');
+      .where('scan_status', '=', 'clean').where('kind', 'in', this.rag.enabled ? [...RAG_KINDS] : ['by_law'])
+      .where('mime', '=', 'application/pdf');
     const snapshot = await eligibleDocument.executeTakeFirst();
     if (!snapshot) return;
     const data = await this.storage.read(this.storage.docs, snapshot.storage_key, MAX_UPLOAD_BYTES);
