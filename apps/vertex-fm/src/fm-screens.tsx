@@ -305,7 +305,7 @@ function AssetPlanDetailPanel({ id }: { id: string }) {
     queryFn: async () => {
       const { data, error } = await api.GET('/fm/asset-plans/{id}', { params: { path: { id } } });
       if (error || !data) throw problemOf(error);
-      return data as unknown as AssetPlanDetail;
+      return data satisfies AssetPlanDetail;
     },
   });
   const publish = useMutation({

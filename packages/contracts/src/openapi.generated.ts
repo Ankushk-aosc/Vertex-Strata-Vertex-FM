@@ -103,7 +103,26 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                channel: string;
+                                templateKey: string;
+                                title: string;
+                                body: string;
+                                data: {
+                                    number: string;
+                                    priority?: string;
+                                    description?: string;
+                                    /** Format: uuid */
+                                    workOrderId?: string;
+                                };
+                                status: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                read: boolean;
+                            }[];
+                            unread: number;
                         };
                     };
                 };
@@ -145,7 +164,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            updated: number;
                         };
                     };
                 };
@@ -186,7 +205,19 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            channel: string;
+                            templateKey: string;
+                            title: string;
+                            body: string;
+                            data: {
+                                number: string;
+                            };
+                            status: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            read: boolean;
                         };
                     };
                 };
@@ -359,7 +390,40 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                slug: string;
+                                products: string[];
+                                timezone: string;
+                                currency: string;
+                                locale: string;
+                                jurisdiction: string;
+                                settings: {
+                                    sso?: {
+                                        domains: string[];
+                                        idpAlias: string;
+                                        localPasswordDisabled: boolean;
+                                    };
+                                    offboarding?: {
+                                        reason: string;
+                                        /** Format: date-time */
+                                        purgeAfter: string;
+                                        /** Format: date-time */
+                                        requestedAt: string;
+                                    };
+                                };
+                                status: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            }[];
+                        };
+                    };
                 };
                 /** @description Forbidden */
                 403: {
@@ -403,7 +467,25 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            products: string[];
+                            timezone: string;
+                            currency: string;
+                            locale: string;
+                            jurisdiction: string;
+                            settings: Record<string, never>;
+                            status: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
                 };
                 /** @description Forbidden */
                 403: {
@@ -453,7 +535,25 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            products: string[];
+                            timezone: string;
+                            currency: string;
+                            locale: string;
+                            jurisdiction: string;
+                            settings: Record<string, never>;
+                            status: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
                 };
                 /** @description Forbidden */
                 403: {
@@ -503,7 +603,38 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            products: string[];
+                            timezone: string;
+                            currency: string;
+                            locale: string;
+                            jurisdiction: string;
+                            settings: {
+                                sso?: {
+                                    domains: string[];
+                                    idpAlias: string;
+                                    localPasswordDisabled: boolean;
+                                };
+                                offboarding?: {
+                                    reason: string;
+                                    /** Format: date-time */
+                                    purgeAfter: string;
+                                    /** Format: date-time */
+                                    requestedAt: string;
+                                };
+                            };
+                            status: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
                 };
                 /** @description Forbidden */
                 403: {
@@ -553,7 +684,33 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            products: string[];
+                            timezone: string;
+                            currency: string;
+                            locale: string;
+                            jurisdiction: string;
+                            settings: {
+                                offboarding?: {
+                                    reason: string;
+                                    /** Format: date-time */
+                                    purgeAfter: string;
+                                    /** Format: date-time */
+                                    requestedAt: string;
+                                };
+                            };
+                            status: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
                 };
                 /** @description Invalid transition */
                 409: {
@@ -594,7 +751,47 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            exportedAt: string;
+                            tenant: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                slug: string;
+                                products: string[];
+                                timezone: string;
+                                currency: string;
+                                locale: string;
+                                jurisdiction: string;
+                                settings: {
+                                    sso: {
+                                        domains: string[];
+                                        idpAlias: string;
+                                        localPasswordDisabled: boolean;
+                                    };
+                                    offboarding: {
+                                        reason: string;
+                                        /** Format: date-time */
+                                        purgeAfter: string;
+                                        /** Format: date-time */
+                                        requestedAt: string;
+                                    };
+                                };
+                                status: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            };
+                            counts: {
+                                memberships: number;
+                                schemes: number;
+                                properties: number;
+                            };
+                        };
+                    };
                 };
             };
         };
@@ -628,7 +825,25 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string;
+                                name: string;
+                                roles: {
+                                    role: string;
+                                }[];
+                                /** Format: date-time */
+                                expiresAt: string;
+                                /** Format: date-time */
+                                acceptedAt: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -668,7 +883,17 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            email: string;
+                            name: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            token: string;
+                        };
+                    };
                 };
             };
         };
@@ -708,7 +933,17 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            accepted: boolean;
+                            /** Format: uuid */
+                            userId: string;
+                            /** Format: uuid */
+                            membershipId: string;
+                            /** Format: uuid */
+                            tenantId: string;
+                        };
+                    };
                 };
             };
         };
@@ -897,7 +1132,14 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            kcClientId: string;
+                            status: string;
+                        };
+                    };
                 };
             };
         };
@@ -938,7 +1180,12 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            mode: string;
+                            idpAlias?: string;
+                        };
+                    };
                 };
             };
         };
@@ -970,7 +1217,25 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                userId: string;
+                                action: string;
+                                ip: string | null;
+                                userAgent: string | null;
+                                metadata: {
+                                    keycloakRevoked?: boolean;
+                                    email?: string;
+                                };
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -1009,7 +1274,18 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                kind: string;
+                                mime: string;
+                                sizeBytes: number;
+                                visibility: string;
+                                scanStatus: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
                         };
                     };
                 };
@@ -1148,7 +1424,16 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            kind: string;
+                            mime: string;
+                            sizeBytes: number;
+                            visibility: string;
+                            scanStatus: string;
+                            /** Format: date-time */
+                            createdAt: string;
                         };
                     };
                 };
@@ -1188,7 +1473,16 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            kind: string;
+                            mime: string;
+                            sizeBytes: number;
+                            visibility: string;
+                            scanStatus: string;
+                            /** Format: date-time */
+                            createdAt: string;
                         };
                     };
                 };
@@ -1271,13 +1565,13 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            data?: {
-                                entityType?: string;
+                            items: {
+                                entityType: string;
                                 /** Format: uuid */
-                                entityId?: string;
-                                title?: string;
-                                subtitle?: string;
-                                href?: string;
+                                entityId: string;
+                                title: string;
+                                subtitle: null | string;
+                                score: number;
                             }[];
                         };
                     };
@@ -1318,7 +1612,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            indexed: number;
                         };
                     };
                 };
@@ -1448,6 +1742,7 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["PageMeta"] & {
                             data?: components["schemas"]["Scheme"][];
+                            hasMore?: boolean;
                         };
                     };
                 };
@@ -1566,7 +1861,22 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            registrationNo: string;
+                            jurisdiction: string;
+                            address: Record<string, never>;
+                            fyStartMonth: number;
+                            levyFrequency: string;
+                            /** Format: date */
+                            firstDueDate: string;
+                            gstRegistered: boolean;
+                            status: string;
+                            lotCount: number;
+                            totalEntitlement: number;
+                            portalUrl: string;
+                            version: number;
                         };
                     };
                 };
@@ -1607,6 +1917,7 @@ export interface paths {
                         "application/json": {
                             data?: components["schemas"]["Lot"][];
                             nextCursor?: string | null;
+                            hasMore?: boolean;
                         };
                     };
                 };
@@ -1684,6 +1995,7 @@ export interface paths {
                                 validTo?: string | null;
                                 sharePct?: number;
                                 ownershipType?: string;
+                                isPrimary?: boolean;
                             }[];
                         };
                     };
@@ -1721,7 +2033,38 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            lotId: string;
+                            /** Format: uuid */
+                            contactId: string;
+                            sharePct: number;
+                            ownershipType: string;
+                            isPrimary: boolean;
+                            /** Format: date */
+                            validFrom: string;
+                            /** Format: date */
+                            validTo: string | null;
+                            ended: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lotId: string;
+                                /** Format: uuid */
+                                contactId: string;
+                                sharePct: number;
+                                ownershipType: string;
+                                isPrimary: boolean;
+                                /** Format: date */
+                                validFrom: string;
+                                /** Format: date */
+                                validTo: string;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -1763,7 +2106,23 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            lotId: string;
+                            /** Format: uuid */
+                            contactId: string;
+                            sharePct: number;
+                            ownershipType: string;
+                            isPrimary: boolean;
+                            /** Format: date */
+                            validFrom: string;
+                            /** Format: date */
+                            validTo: string;
+                        };
+                    };
                 };
             };
         };
@@ -1808,7 +2167,12 @@ export interface paths {
                                 companyName?: string | null;
                                 email?: string | null;
                                 phone?: string | null;
+                                postalAddress?: Record<string, never> | null;
+                                roles?: unknown[];
+                                version?: number;
                             }[];
+                            nextCursor?: string | null;
+                            hasMore?: boolean;
                         };
                     };
                 };
@@ -1850,7 +2214,21 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            kind: string;
+                            firstName: string;
+                            lastName: string;
+                            companyName: string | null;
+                            email: string | null;
+                            phone: string | null;
+                            postalAddress: Record<string, never> | null;
+                            roles: string[];
+                            version: number;
+                        };
+                    };
                 };
             };
         };
@@ -1886,7 +2264,17 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            kind: string;
+                            firstName: string;
+                            lastName: string;
+                            companyName: string | null;
+                            email: string | null;
+                            phone: string | null;
+                            postalAddress: Record<string, never> | null;
+                            roles: unknown[];
+                            version: number;
                         };
                     };
                 };
@@ -1937,7 +2325,17 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            kind: string;
+                            firstName: string;
+                            lastName: string;
+                            companyName: string | null;
+                            email: string | null;
+                            phone: string;
+                            postalAddress: Record<string, never> | null;
+                            roles: unknown[];
+                            version: number;
                         };
                     };
                 };
@@ -2145,7 +2543,45 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Budget"];
+                        "application/json": {
+                            budget: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                schemeId: string;
+                                fiscalYear: number;
+                                version: number;
+                                status: string;
+                                /** Format: uuid */
+                                approvedBy: string;
+                                /** Format: date-time */
+                                approvedAt: string;
+                                lines: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    fund: string;
+                                    accountCode: string;
+                                    amount: {
+                                        amountCents: number;
+                                        currency: string;
+                                    };
+                                    note: null | string;
+                                }[];
+                                totals: {
+                                    admin: {
+                                        amountCents: number;
+                                        currency: string;
+                                    };
+                                    capital_works: {
+                                        amountCents: number;
+                                        currency: string;
+                                    };
+                                };
+                            };
+                            /** Format: uuid */
+                            scheduleId: string;
+                            items: number;
+                        };
                     };
                 };
                 409: components["responses"]["InvalidState"];
@@ -2182,20 +2618,31 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            instalments?: number;
-                            rows?: {
-                                /** Format: uuid */
-                                lotId?: string;
-                                lotNumber?: string;
-                                fundType?: string;
-                                instalment?: number;
-                                /** Format: date */
-                                dueDate?: string;
-                                amount?: components["schemas"]["Money"];
+                            /** Format: uuid */
+                            budgetId: string;
+                            frequency: string;
+                            /** Format: date */
+                            firstDueDate: string;
+                            funds: {
+                                fund: string;
+                                total: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                items: {
+                                    /** Format: uuid */
+                                    lotId: string;
+                                    instalment: number;
+                                    /** Format: date */
+                                    dueDate: string;
+                                    amountCents: number;
+                                    lotNumber: number;
+                                    amount: {
+                                        amountCents: number;
+                                        currency: string;
+                                    };
+                                }[];
                             }[];
-                            totals?: {
-                                [key: string]: components["schemas"]["Money"];
-                            };
                         };
                     };
                 };
@@ -2235,7 +2682,38 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            fiscalYear: number;
+                            version: number;
+                            status: string;
+                            /** Format: uuid */
+                            approvedBy: string;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                fund: string;
+                                accountCode: string;
+                                amount: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                note: string | null;
+                            }[];
+                            totals: {
+                                admin: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                capital_works: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                            };
                         };
                     };
                 };
@@ -2290,7 +2768,37 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            fiscalYear: number;
+                            version: number;
+                            status: string;
+                            approvedBy: string | null;
+                            /** Format: date-time */
+                            approvedAt: string | null;
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                fund: string;
+                                accountCode: string;
+                                amount: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                note: string | null;
+                            }[];
+                            totals: {
+                                admin: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                capital_works: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                            };
                         };
                     };
                 };
@@ -2427,7 +2935,24 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: uuid */
+                            buildingId: string | null;
+                            lotNumber: string;
+                            unitLabel: string | null;
+                            floorLabel: string | null;
+                            entitlement: number;
+                            lotType: string;
+                            crn: string;
+                            owners: {
+                                /** Format: uuid */
+                                contactId: string;
+                                name: string;
+                                sharePct: number;
+                            }[];
                         };
                     };
                 };
@@ -2469,7 +2994,24 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: uuid */
+                            buildingId: string | null;
+                            lotNumber: string;
+                            unitLabel: string;
+                            floorLabel: string | null;
+                            entitlement: number;
+                            lotType: string;
+                            crn: string;
+                            owners: {
+                                /** Format: uuid */
+                                contactId: string;
+                                name: string;
+                                sharePct: number;
+                            }[];
                         };
                     };
                 };
@@ -2506,7 +3048,18 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lotId: string;
+                                /** Format: uuid */
+                                contactId: string;
+                                /** Format: date */
+                                validFrom: string;
+                                /** Format: date */
+                                validTo: string | null;
+                            }[];
                         };
                     };
                 };
@@ -2545,7 +3098,16 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            lotId: string;
+                            /** Format: uuid */
+                            contactId: string;
+                            /** Format: date */
+                            validFrom: string;
+                            /** Format: date */
+                            validTo: string | null;
                         };
                     };
                 };
@@ -2598,7 +3160,16 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            lotId: string;
+                            status: string;
+                            instalments: {
+                                /** Format: date */
+                                dueDate: string;
+                                amountCents: number;
+                            }[];
                         };
                     };
                 };
@@ -2697,7 +3268,7 @@ export interface paths {
                             /** Format: uuid */
                             schemeId?: string;
                             /** Format: date */
-                            asAt?: string | null;
+                            asAt?: ((string | null) | null) | null;
                             accounts?: {
                                 code?: string;
                                 name?: string;
@@ -2745,7 +3316,17 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                bank: string;
+                                bsb: string;
+                                accountLast4: string;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -2792,7 +3373,21 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            statementId: string;
+                            /** Format: date */
+                            statementDate: string;
+                            lines: number;
+                            openingCents: number;
+                            closingCents: number;
+                            gap: number | null;
+                            matched: number;
+                            suggested: number;
+                            unmatched: number;
+                        };
+                    };
                 };
             };
         };
@@ -2830,7 +3425,21 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date */
+                                date: string;
+                                amountCents: number;
+                                description: string;
+                                reference: string;
+                                bankRef: string;
+                                status: string;
+                                matchedType: string | null;
+                                /** Format: uuid */
+                                matchedId: string | null;
+                                matchRule: string | null;
+                            }[];
                         };
                     };
                 };
@@ -2881,7 +3490,22 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            bankAccountId: string;
+                            /** Format: date */
+                            period: string;
+                            status: string;
+                            statementBalanceCents: number;
+                            ledgerMovementCents: number;
+                            outstandingDepositsCents: number;
+                            /** Format: date-time */
+                            lockedAt: string | null;
+                            bankMovementCents: number;
+                            openLines: number;
+                            excludedCents: number;
+                            differenceCents: number;
                         };
                     };
                 };
@@ -2928,7 +3552,23 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            date: string;
+                            amountCents: number;
+                            description: string;
+                            reference: string;
+                            bankRef: string;
+                            status: string;
+                            matchedType: string;
+                            /** Format: uuid */
+                            matchedId: string;
+                            matchRule: string;
+                        };
+                    };
                 };
                 409: components["responses"]["InvalidState"];
             };
@@ -2973,7 +3613,19 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            date: string;
+                            amountCents: number;
+                            description: string;
+                            reference: string;
+                            bankRef: string;
+                            status: string;
+                            matchedType: string | null;
+                            /** Format: uuid */
+                            matchedId: string | null;
+                            matchRule: string;
                         };
                     };
                 };
@@ -3065,7 +3717,14 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            schemeId: string;
+                            escalated: number;
+                            resolved: number;
+                        };
+                    };
                 };
             };
         };
@@ -3098,7 +3757,37 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                schemeId: string;
+                                /** Format: uuid */
+                                supplierId: string;
+                                invoiceNo: string;
+                                /** Format: date */
+                                invoiceDate: string;
+                                /** Format: date */
+                                dueDate: string | null;
+                                amountCents: number;
+                                gstCents: number;
+                                /** Format: uuid */
+                                fundId: string;
+                                /** Format: uuid */
+                                accountId: string;
+                                /** Format: uuid */
+                                workOrderId: string | null;
+                                /** Format: uuid */
+                                documentId: string | null;
+                                status: string;
+                                approvalRoute: string;
+                                /** Format: uuid */
+                                journalEntryId: string;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -3135,7 +3824,35 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: uuid */
+                            supplierId: string;
+                            invoiceNo: string;
+                            /** Format: date */
+                            invoiceDate: string;
+                            /** Format: date */
+                            dueDate: string | null;
+                            amountCents: number;
+                            gstCents: number;
+                            /** Format: uuid */
+                            fundId: string | null;
+                            /** Format: uuid */
+                            accountId: string | null;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: uuid */
+                            documentId: string | null;
+                            status: string;
+                            approvalRoute: Record<string, never> | null;
+                            /** Format: uuid */
+                            journalEntryId: string | null;
+                        };
+                    };
                 };
             };
         };
@@ -3171,7 +3888,12 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                type: string;
+                                name: string;
+                            }[];
                         };
                     };
                 };
@@ -3215,7 +3937,29 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            schemeId: string;
+                            schemeName: string;
+                            /** Format: date */
+                            asAt: string;
+                            lots: {
+                                /** Format: uuid */
+                                lotId: string;
+                                lotNumber: string;
+                                unitLabel: string | null;
+                                entitlement: number;
+                                owners: {
+                                    /** Format: uuid */
+                                    contactId: string;
+                                    name: string;
+                                    sharePct: number;
+                                }[];
+                                occupiers: {
+                                    /** Format: uuid */
+                                    contactId: string;
+                                    name: string;
+                                }[];
+                            }[];
                         };
                     };
                 };
@@ -3258,7 +4002,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: unknown[];
                         };
                     };
                 };
@@ -3300,7 +4044,12 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            name: string;
+                            address: Record<string, never> | null;
                         };
                     };
                 };
@@ -3344,7 +4093,11 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: date */
+                            month: string;
+                            status: string;
                         };
                     };
                 };
@@ -3384,7 +4137,14 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                type: string;
+                                fund: null | string;
+                            }[];
                         };
                     };
                 };
@@ -3421,7 +4181,11 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            type: string;
                         };
                     };
                 };
@@ -3462,7 +4226,17 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            schemeId: string;
+                            levels: {
+                                level: number;
+                                daysOverdue: number;
+                                minBalanceCents: number;
+                                feeCents: number;
+                                templateKey: string;
+                                action: string;
+                            }[];
+                            isDefault: boolean;
                         };
                     };
                 };
@@ -3503,7 +4277,16 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            schemeId: string;
+                            levels: {
+                                level: number;
+                                daysOverdue: number;
+                                minBalanceCents: number;
+                                feeCents: number;
+                                templateKey: string;
+                            }[];
+                            isDefault: boolean;
                         };
                     };
                 };
@@ -3550,7 +4333,14 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            status: string;
+                            holdReason: string;
+                        };
+                    };
                 };
             };
         };
@@ -3585,7 +4375,14 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            status: string;
+                            holdReason: string | null;
+                        };
+                    };
                 };
             };
         };
@@ -3622,7 +4419,16 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            caseId: string;
+                            externalId: string;
+                            status: string;
+                        };
+                    };
                 };
                 /** @description Case not at referral-eligible level */
                 409: {
@@ -3670,7 +4476,22 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            status: string;
+                            totalCents: number;
+                            count: number;
+                            items: {
+                                /** Format: uuid */
+                                invoiceId: string;
+                                status: string;
+                                bankPaymentId: string;
+                                failureReason: null | string;
+                            }[];
+                        };
+                    };
                 };
                 /** @description Includes non-approved invoice or non-compliant supplier */
                 422: {
@@ -3815,7 +4636,41 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            asAt: string;
+                            currency: string;
+                            kpis: {
+                                arrearsTotalCents: number;
+                                arrearsBuckets: {
+                                    days1to30: number;
+                                    days31to60: number;
+                                    days61to90: number;
+                                    days91plus: number;
+                                };
+                                paidInFullPct: number;
+                                paidLots: number;
+                                totalLots: number;
+                                trustCashCents: number;
+                                trustCashByFund: {
+                                    admin: number;
+                                    capitalWorks: number;
+                                    unassigned: number;
+                                };
+                                pendingInvoicesCount: number;
+                                pendingInvoicesCents: number;
+                                unreconciledBankCount: number;
+                            };
+                            topSchemesByArrears: {
+                                /** Format: uuid */
+                                schemeId: string;
+                                name: string;
+                                registrationNo: string;
+                                arrearsCents: number;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -3850,7 +4705,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/pdf": string;
+                    };
                 };
             };
         };
@@ -3891,10 +4748,77 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            schemeId: string;
+                            schemeName: string;
+                            registrationNo: string;
+                            address: string;
+                            /** Format: date */
+                            asAt: string;
+                            /** Format: date */
+                            printedAt: string;
+                            currency: string;
+                            excludeUnpresented: boolean;
+                            note: string;
+                            columns: string[];
+                            levyRows: {
+                                /** Format: uuid */
+                                lotId: string;
+                                lotNumber: string;
+                                unitLabel: string;
+                                buildingName: null | string;
+                                floorLabel: null | string;
+                                location: string;
+                                ownerName: string;
+                                /** @enum {string} */
+                                chargeGroup: "Levy" | "Sundry";
+                                debtorLevel: number;
+                                days1to30: number;
+                                days31to60: number;
+                                days61to90: number;
+                                days91plus: number;
+                                totalCents: number;
+                            }[];
+                            levyTotal: {
+                                days1to30: number;
+                                days31to60: number;
+                                days61to90: number;
+                                days91plus: number;
+                                totalCents: number;
+                            };
+                            sundryRows: {
+                                /** Format: uuid */
+                                lotId: string;
+                                lotNumber: string;
+                                unitLabel: string;
+                                buildingName: string;
+                                floorLabel: string;
+                                location: string;
+                                ownerName: string;
+                                /** @enum {string} */
+                                chargeGroup: "Levy" | "Sundry";
+                                debtorLevel: number;
+                                days1to30: number;
+                                days31to60: number;
+                                days61to90: number;
+                                days91plus: number;
+                                totalCents: number;
+                            }[];
+                            sundryTotal: {
+                                days1to30: number;
+                                days31to60: number;
+                                days61to90: number;
+                                days91plus: number;
+                                totalCents: number;
+                            };
+                            grandTotal: {
+                                days1to30: number;
+                                days31to60: number;
+                                days61to90: number;
+                                days91plus: number;
+                                totalCents: number;
+                            };
                         };
-                        "text/csv": string;
-                        "application/pdf": string;
                     };
                 };
                 404: components["responses"]["NotFound"];
@@ -3959,7 +4883,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
                         };
                     };
                 };
@@ -4011,7 +4936,10 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            reversalOf: string;
                         };
                     };
                 };
@@ -4065,7 +4993,31 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: uuid */
+                            supplierId: string;
+                            invoiceNo: string;
+                            /** Format: date */
+                            invoiceDate: string;
+                            /** Format: date */
+                            dueDate: string | null;
+                            amountCents: number;
+                            gstCents: number;
+                            /** Format: uuid */
+                            fundId: string;
+                            /** Format: uuid */
+                            accountId: string;
+                            /** Format: uuid */
+                            workOrderId: null | string;
+                            /** Format: uuid */
+                            documentId: string | null;
+                            status: string;
+                            approvalRoute: Record<string, never> | null;
+                            /** Format: uuid */
+                            journalEntryId: string | null;
                         };
                     };
                 };
@@ -4108,7 +5060,18 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            invoiceId: string;
+                            status: string;
+                            route: string;
+                            /** Format: uuid */
+                            approvalId: string | null;
+                            budgetRemaining: null | {
+                                fiscalYear: number;
+                                budgetCents: number;
+                                actualCents: number;
+                                remainingCents: number;
+                            };
                         };
                     };
                 };
@@ -4148,7 +5111,40 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: date */
+                            periodDueDate: string;
+                            status: string;
+                            stats: {
+                                lots: number;
+                                charges: number;
+                                notices: number;
+                                totalCents: number;
+                                ownersNotified: number;
+                                creditAppliedCents: number;
+                            };
+                            /** Format: date-time */
+                            startedAt: string;
+                            /** Format: date-time */
+                            finishedAt: string;
+                            notices: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lotId: string;
+                                lotNumber: string;
+                                crn: string;
+                                total: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                payLinkUrl: string;
+                                /** Format: uuid */
+                                documentId: string | null;
+                            }[];
                         };
                     };
                 };
@@ -4210,7 +5206,28 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: uuid */
+                            lotId: string;
+                            /** Format: uuid */
+                            debtorContactId: string | null;
+                            type: string;
+                            fund: string | null;
+                            description: string;
+                            amount: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            outstanding: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            /** Format: date */
+                            dueDate: string;
+                            status: string;
                         };
                     };
                 };
@@ -4252,7 +5269,19 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            bankAccountId: string;
+                            /** Format: date */
+                            period: string;
+                            status: string;
+                            statementBalanceCents: number;
+                            ledgerMovementCents: number;
+                            outstandingDepositsCents: number;
+                            /** Format: date-time */
+                            lockedAt: string;
+                            periodClosed: boolean;
                         };
                     };
                 };
@@ -4477,7 +5506,31 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            subjectType: string;
+                            /** Format: uuid */
+                            subjectId: string;
+                            title: string;
+                            amount: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            approverScope: {
+                                roles: string[];
+                                scopeType: string;
+                            };
+                            status: string;
+                            requestedBy: string | null;
+                            decidedBy: string | null;
+                            /** Format: date-time */
+                            decidedAt: string | null;
+                            comment: string | null;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            context: Record<string, never>;
                         };
                     };
                 };
@@ -4802,7 +5855,10 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            status: string;
+                            required: string[];
+                            missing: string[];
+                            expiringSoon: string[];
                         };
                     };
                 };
@@ -4938,6 +5994,7 @@ export interface paths {
                         "application/json": {
                             data?: components["schemas"]["Asset"][];
                             nextCursor?: string | null;
+                            hasMore?: boolean;
                         };
                     };
                 };
@@ -5000,7 +6057,35 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetTypeId: string;
+                            assetTypeName: string;
+                            code: string;
+                            name: string;
+                            make: string | null;
+                            model: string | null;
+                            serial: string | null;
+                            /** Format: date */
+                            installDate: string | null;
+                            /** Format: date */
+                            warrantyExpiry: string | null;
+                            condition: number | null;
+                            criticality: number | null;
+                            replacementCost: {
+                                amountCents: number;
+                                currency: string;
+                            } | null;
+                            usefulLifeYears: number;
+                            geo: Record<string, never> | null;
+                            status: string;
+                            underWarranty: boolean;
+                            remainingLifeYears: number | null;
                         };
                     };
                 };
@@ -5066,7 +6151,35 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetTypeId: string;
+                            assetTypeName: string;
+                            code: string;
+                            name: string;
+                            make: string | null;
+                            model: string | null;
+                            serial: string | null;
+                            /** Format: date */
+                            installDate: string | null;
+                            /** Format: date */
+                            warrantyExpiry: string | null;
+                            condition: number;
+                            criticality: number | null;
+                            replacementCost: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            usefulLifeYears: number;
+                            geo: Record<string, never> | null;
+                            status: string;
+                            underWarranty: boolean;
+                            remainingLifeYears: number | null;
                         };
                     };
                 };
@@ -5103,7 +6216,31 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            assetId: string;
+                            events: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                occurredAt: string;
+                                actorType: string;
+                                /** Format: uuid */
+                                actorId: string;
+                                action: string;
+                            }[];
+                            workOrders: {
+                                /** Format: uuid */
+                                id: string;
+                                number: string;
+                                status: string;
+                                priority: string;
+                                category: string;
+                                costCents: number;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                completedAt: string | null;
+                            }[];
                         };
                     };
                 };
@@ -5152,8 +6289,17 @@ export interface paths {
                                 code?: string | null;
                                 clientId?: string | null;
                                 flags?: string[];
+                                /** Format: uuid */
+                                regionId?: string;
+                                address?: Record<string, never> | null;
+                                geo?: Record<string, never> | null;
+                                /** Format: uuid */
+                                calendarId?: string | null;
+                                /** Format: uuid */
+                                slaPolicyId?: string | null;
                             }[];
                             nextCursor?: string | null;
+                            hasMore?: boolean;
                         };
                     };
                 };
@@ -5196,7 +6342,29 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: null | string;
+                            /** Format: uuid */
+                            regionId: null | string;
+                            /** Format: uuid */
+                            clientId: null | string;
+                            address: {
+                                line1?: string;
+                                state?: string;
+                                suburb?: string;
+                                postcode?: string;
+                            } | null;
+                            geo: null | {
+                                lat: number;
+                                lng: number;
+                            };
+                            flags: string[];
+                            /** Format: uuid */
+                            calendarId: string | null;
+                            /** Format: uuid */
+                            slaPolicyId: string | null;
                         };
                     };
                 };
@@ -5236,7 +6404,24 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: null | string;
+                            /** Format: uuid */
+                            regionId: string;
+                            /** Format: uuid */
+                            clientId: string;
+                            address: Record<string, never> | null;
+                            geo: null | {
+                                lat: number;
+                                lng: number;
+                            };
+                            flags: string[];
+                            /** Format: uuid */
+                            calendarId: string | null;
+                            /** Format: uuid */
+                            slaPolicyId: string | null;
                         };
                     };
                 };
@@ -5287,7 +6472,21 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                            /** Format: uuid */
+                            regionId: string;
+                            /** Format: uuid */
+                            clientId: string;
+                            address: Record<string, never> | null;
+                            geo: Record<string, never> | null;
+                            flags: unknown[];
+                            /** Format: uuid */
+                            calendarId: string | null;
+                            /** Format: uuid */
+                            slaPolicyId: string | null;
                         };
                     };
                 };
@@ -5324,7 +6523,18 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                /** Format: uuid */
+                                parentId: null | string;
+                                name: string;
+                                type: string;
+                                path: string;
+                                depth: number;
+                            }[];
                         };
                     };
                 };
@@ -5361,7 +6571,16 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            parentId: null | string;
+                            name: string;
+                            type: string;
+                            path: string;
+                            depth: number;
                         };
                     };
                 };
@@ -5399,7 +6618,59 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            from: string;
+                            /** Format: date */
+                            to: string;
+                            weeks: {
+                                weekIndex: number;
+                                /** Format: date */
+                                weekStart: string;
+                                /** Format: date */
+                                weekEnd: string;
+                                totalMinutes: number;
+                                totalHours: number;
+                                items: {
+                                    /** Format: uuid */
+                                    scheduleId: string;
+                                    /** Format: uuid */
+                                    planId: string;
+                                    planName: string;
+                                    /** Format: uuid */
+                                    propertyId: string;
+                                    /** Format: date */
+                                    dueDate: string;
+                                    status: string;
+                                    /** Format: uuid */
+                                    workOrderId: null | string;
+                                    durationMinutes: number;
+                                    priority: string;
+                                    trade: string | null;
+                                    isStatutory: boolean;
+                                }[];
+                            }[];
+                            items: {
+                                /** Format: uuid */
+                                scheduleId: string;
+                                /** Format: uuid */
+                                planId: string;
+                                planName: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                /** Format: date */
+                                dueDate: string;
+                                status: string;
+                                /** Format: uuid */
+                                workOrderId: null | string;
+                                durationMinutes: number;
+                                priority: string;
+                                trade: string | null;
+                                isStatutory: boolean;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -5434,7 +6705,32 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                targetType: string;
+                                /** Format: uuid */
+                                targetId: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                rrule: string;
+                                /** Format: date */
+                                startDate: string;
+                                leadDays: number;
+                                durationMinutes: number;
+                                checklist: string[];
+                                defaultAssignee: Record<string, never> | null;
+                                priority: string;
+                                trade: string | null;
+                                isStatutory: boolean;
+                                skipIfOpen: boolean;
+                                active: boolean;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -5482,7 +6778,34 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            targetType: string;
+                            /** Format: uuid */
+                            targetId: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            rrule: string;
+                            /** Format: date */
+                            startDate: string;
+                            leadDays: number;
+                            durationMinutes: number;
+                            checklist: string[];
+                            defaultAssignee: null | {
+                                type: string;
+                                /** Format: uuid */
+                                userId: string;
+                            };
+                            priority: string;
+                            trade: string | null;
+                            isStatutory: boolean;
+                            skipIfOpen: boolean;
+                            active: boolean;
+                        };
+                    };
                 };
             };
         };
@@ -5518,7 +6841,26 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            targetType: string;
+                            /** Format: uuid */
+                            targetId: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            rrule: string;
+                            /** Format: date */
+                            startDate: string;
+                            leadDays: number;
+                            durationMinutes: number;
+                            checklist: string[];
+                            defaultAssignee: Record<string, never> | null;
+                            priority: string;
+                            trade: string | null;
+                            isStatutory: boolean;
+                            skipIfOpen: boolean;
+                            active: boolean;
                         };
                     };
                 };
@@ -5562,7 +6904,11 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            planId: string;
+                            schedulesCreated: number;
+                            workOrdersCreated: number;
+                            skipped: number;
                         };
                     };
                 };
@@ -5597,7 +6943,24 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                scope: {
+                                    /** Format: uuid */
+                                    propertyId?: string;
+                                    tenant?: boolean;
+                                };
+                                startYear: number;
+                                horizonYears: number;
+                                escalationPct: number;
+                                status: string;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -5626,7 +6989,38 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            scope: {
+                                /** Format: uuid */
+                                propertyId?: string;
+                                tenant?: boolean;
+                            };
+                            startYear: number;
+                            horizonYears: number;
+                            escalationPct: number;
+                            status: string;
+                            yearlyCapex: {
+                                year: number;
+                                totalCents: number;
+                            }[];
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                assetId: string;
+                                assetName: string;
+                                assetCode: string;
+                                year: number;
+                                action: string;
+                                costCents: number;
+                                priority: number;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -5659,7 +7053,37 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            scope: {
+                                /** Format: uuid */
+                                propertyId: string;
+                            };
+                            startYear: number;
+                            horizonYears: number;
+                            escalationPct: number;
+                            status: string;
+                            yearlyCapex: {
+                                year: number;
+                                totalCents: number;
+                            }[];
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                assetId: string;
+                                assetName: string;
+                                assetCode: string;
+                                year: number;
+                                action: string;
+                                costCents: number;
+                                priority: number;
+                            }[];
+                        };
+                    };
                 };
                 404: components["responses"]["NotFound"];
             };
@@ -5697,7 +7121,37 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            scope: {
+                                /** Format: uuid */
+                                propertyId: string;
+                            };
+                            startYear: number;
+                            horizonYears: number;
+                            escalationPct: number;
+                            status: string;
+                            yearlyCapex: {
+                                year: number;
+                                totalCents: number;
+                            }[];
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                assetId: string;
+                                assetName: string;
+                                assetCode: string;
+                                year: number;
+                                action: string;
+                                costCents: number;
+                                priority: number;
+                            }[];
+                        };
+                    };
                 };
                 /** @description INVALID_STATE (plan is not draft) */
                 409: {
@@ -5740,7 +7194,38 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            scope: {
+                                /** Format: uuid */
+                                propertyId: string;
+                            };
+                            startYear: number;
+                            horizonYears: number;
+                            escalationPct: number;
+                            status: string;
+                            yearlyCapex: {
+                                year: number;
+                                totalCents: number;
+                            }[];
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                assetId: string;
+                                assetName: string;
+                                assetCode: string;
+                                year: number;
+                                action: string;
+                                costCents: number;
+                                priority: number;
+                            }[];
+                        };
+                        "text/csv": string;
+                    };
                 };
                 404: components["responses"]["NotFound"];
             };
@@ -5774,7 +7259,38 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                number: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                /** Format: uuid */
+                                locationId: string | null;
+                                /** Format: uuid */
+                                assetId: string | null;
+                                source: string;
+                                /** Format: uuid */
+                                requesterContactId: string | null;
+                                category: string;
+                                description: string;
+                                accessConsent: null | {
+                                    granted: boolean;
+                                    /** Format: date-time */
+                                    granted_at: string;
+                                };
+                                status: string;
+                                /** Format: uuid */
+                                workOrderId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                            nextCursor: string | null;
+                            hasMore: boolean;
+                        };
+                    };
                 };
             };
         };
@@ -5792,6 +7308,36 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description Existing (repeat of an earlier request) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            source: string;
+                            /** Format: uuid */
+                            requesterContactId: string | null;
+                            category: string;
+                            description: string;
+                            accessConsent: Record<string, never> | null;
+                            status: string;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
                 /** @description Created */
                 201: {
                     headers: {
@@ -5893,7 +7439,26 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            source: string;
+                            /** Format: uuid */
+                            requesterContactId: string | null;
+                            category: string;
+                            description: string;
+                            accessConsent: Record<string, never> | null;
+                            status: string;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
                         };
                     };
                 };
@@ -5942,7 +7507,26 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            source: string;
+                            /** Format: uuid */
+                            requesterContactId: string | null;
+                            category: string;
+                            description: string;
+                            accessConsent: Record<string, never> | null;
+                            status: string;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
                         };
                     };
                 };
@@ -5990,6 +7574,7 @@ export interface paths {
                         "application/json": {
                             data?: components["schemas"]["WorkOrder"][];
                             nextCursor?: string | null;
+                            hasMore?: boolean;
                         };
                     };
                 };
@@ -6150,7 +7735,55 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            type: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            priority: string;
+                            category: string;
+                            trade: string | null;
+                            description: string;
+                            /** Format: uuid */
+                            serviceRequestId: string | null;
+                            status: string;
+                            holdReason: string | null;
+                            /** Format: date-time */
+                            responseDueAt: string;
+                            /** Format: date-time */
+                            completeDueAt: string;
+                            slaState: string;
+                            sla: {
+                                /** Format: date-time */
+                                responseDueAt: string;
+                                /** Format: date-time */
+                                completeDueAt: string;
+                                /** Format: date-time */
+                                respondedAt: string | null;
+                                /** Format: date-time */
+                                completedAt: string | null;
+                                state: string;
+                                pausedMinutes: number;
+                            };
+                            nte: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            cost: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            underWarranty: boolean;
+                            checklist: unknown[];
+                            assignment: Record<string, never> | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            version: number;
                         };
                     };
                 };
@@ -6362,7 +7995,75 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            type: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            priority: string;
+                            category: string;
+                            trade: string | null;
+                            description: string;
+                            /** Format: uuid */
+                            serviceRequestId: null | string;
+                            status: string;
+                            holdReason: string | null;
+                            /** Format: date-time */
+                            responseDueAt: string;
+                            /** Format: date-time */
+                            completeDueAt: string;
+                            slaState: string;
+                            sla: {
+                                /** Format: date-time */
+                                responseDueAt: string;
+                                /** Format: date-time */
+                                completeDueAt: string;
+                                /** Format: date-time */
+                                respondedAt: string;
+                                /** Format: date-time */
+                                completedAt: string | null;
+                                state: string;
+                                pausedMinutes: number;
+                            };
+                            nte: Record<string, never> | null;
+                            cost: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            underWarranty: boolean;
+                            checklist: {
+                                /** Format: uuid */
+                                id: string;
+                                done: boolean;
+                                label: string;
+                                required: boolean;
+                            }[];
+                            assignment: {
+                                /** Format: uuid */
+                                id: string;
+                                assigneeType: string;
+                                assigneeName: string;
+                                /** Format: uuid */
+                                technicianId: string;
+                                /** Format: uuid */
+                                supplierId: string | null;
+                                supplierName: string | null;
+                                /** Format: date-time */
+                                scheduledStart: string | null;
+                                /** Format: date-time */
+                                scheduledEnd: string | null;
+                                status: string;
+                                /** Format: uuid */
+                                technicianUserId: string;
+                            };
+                            /** Format: date-time */
+                            createdAt: string;
+                            version: number;
                         };
                     };
                 };
@@ -6415,7 +8116,75 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            type: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            priority: string;
+                            category: string;
+                            trade: string | null;
+                            description: string;
+                            /** Format: uuid */
+                            serviceRequestId: string | null;
+                            status: string;
+                            holdReason: string | null;
+                            /** Format: date-time */
+                            responseDueAt: string;
+                            /** Format: date-time */
+                            completeDueAt: string;
+                            slaState: string;
+                            sla: {
+                                /** Format: date-time */
+                                responseDueAt: string;
+                                /** Format: date-time */
+                                completeDueAt: string;
+                                /** Format: date-time */
+                                respondedAt: string;
+                                /** Format: date-time */
+                                completedAt: string | null;
+                                state: string;
+                                pausedMinutes: number;
+                            };
+                            nte: Record<string, never> | null;
+                            cost: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            underWarranty: boolean;
+                            checklist: {
+                                /** Format: uuid */
+                                id: string;
+                                done: boolean;
+                                label: string;
+                                required: boolean;
+                            }[];
+                            assignment: {
+                                /** Format: uuid */
+                                id: string;
+                                assigneeType: string;
+                                assigneeName: string;
+                                /** Format: uuid */
+                                technicianId: string;
+                                /** Format: uuid */
+                                supplierId: string | null;
+                                supplierName: string | null;
+                                /** Format: date-time */
+                                scheduledStart: string | null;
+                                /** Format: date-time */
+                                scheduledEnd: string | null;
+                                status: string;
+                                /** Format: uuid */
+                                technicianUserId: string;
+                            };
+                            /** Format: date-time */
+                            createdAt: string;
+                            version: number;
                         };
                     };
                 };
@@ -6464,7 +8233,10 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            minutes: number;
+                            rateCents: number;
                         };
                     };
                 };
@@ -6515,7 +8287,11 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            qty: number;
+                            unitCostCents: number;
                         };
                     };
                 };
@@ -6568,7 +8344,98 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            workOrder: {
+                                /** Format: uuid */
+                                id: string;
+                                number: string;
+                                type: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                /** Format: uuid */
+                                locationId: string | null;
+                                /** Format: uuid */
+                                assetId: string | null;
+                                priority: string;
+                                category: string;
+                                trade: string | null;
+                                description: string;
+                                /** Format: uuid */
+                                serviceRequestId: string | null;
+                                status: string;
+                                holdReason: string | null;
+                                /** Format: date-time */
+                                responseDueAt: string;
+                                /** Format: date-time */
+                                completeDueAt: string;
+                                slaState: string;
+                                sla: {
+                                    /** Format: date-time */
+                                    responseDueAt: string;
+                                    /** Format: date-time */
+                                    completeDueAt: string;
+                                    /** Format: date-time */
+                                    respondedAt: string | null;
+                                    /** Format: date-time */
+                                    completedAt: string | null;
+                                    state: string;
+                                    pausedMinutes: number;
+                                };
+                                nte: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                cost: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                underWarranty: boolean;
+                                checklist: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    done: boolean;
+                                    label: string;
+                                    required: boolean;
+                                }[];
+                                assignment: Record<string, never> | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                version: number;
+                            };
+                            approval: {
+                                /** Format: uuid */
+                                id: string;
+                                subjectType: string;
+                                /** Format: uuid */
+                                subjectId: string;
+                                title: string;
+                                amount: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                approverScope: {
+                                    roles: string[];
+                                    /** Format: uuid */
+                                    scopeId: string;
+                                    scopeType: string;
+                                };
+                                status: string;
+                                /** Format: uuid */
+                                requestedBy: string;
+                                decidedBy: string | null;
+                                /** Format: date-time */
+                                decidedAt: string | null;
+                                comment: string | null;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                context: {
+                                    reason: null | string;
+                                    nteCents: number;
+                                    workOrderNumber: string;
+                                    statusBeforeApproval: string;
+                                };
+                            };
                         };
                     };
                 };
@@ -6622,7 +8489,13 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            documentId: string;
+                            kind: string;
+                            /** Format: date-time */
+                            capturedAt: string;
                         };
                     };
                 };
@@ -6703,7 +8576,67 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                number: string;
+                                type: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                /** Format: uuid */
+                                locationId: string | null;
+                                /** Format: uuid */
+                                assetId: string | null;
+                                priority: string;
+                                category: string;
+                                trade: string | null;
+                                description: string;
+                                /** Format: uuid */
+                                serviceRequestId: string | null;
+                                status: string;
+                                holdReason: string | null;
+                                /** Format: date-time */
+                                responseDueAt: string;
+                                /** Format: date-time */
+                                completeDueAt: string;
+                                slaState: string;
+                                sla: {
+                                    /** Format: date-time */
+                                    responseDueAt: string;
+                                    /** Format: date-time */
+                                    completeDueAt: string;
+                                    /** Format: date-time */
+                                    respondedAt: null | string;
+                                    /** Format: date-time */
+                                    completedAt: null | string;
+                                    state: string;
+                                    pausedMinutes: number;
+                                };
+                                nte: null | {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                cost: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                underWarranty: boolean;
+                                checklist: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    done: boolean;
+                                    label: string;
+                                    required: boolean;
+                                }[];
+                                assignment: {
+                                    assigneeName: string;
+                                } | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                version: number;
+                            }[];
+                            nextCursor: string | null;
+                            hasMore: boolean;
                         };
                     };
                 };
@@ -6742,7 +8675,46 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            asAt: string;
+                            openTotal: number;
+                            openByStatus: {
+                                new?: number;
+                                awaiting_approval?: number;
+                            };
+                            unassignedCount: number;
+                            awaitingApprovalCount: number;
+                            sla: {
+                                atRiskCount: number;
+                                breachedCount: number;
+                                alerts: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    number: string;
+                                    priority: string;
+                                    status: string;
+                                    slaState: string;
+                                    description: string;
+                                }[];
+                            };
+                            todayPlanned: {
+                                total: number;
+                                done: number;
+                            };
+                            complianceAlerts: {
+                                activeSuppliers: number;
+                                nonCompliantCount: number;
+                                suppliers: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    status: string;
+                                }[];
+                            } | null;
+                        };
+                    };
                 };
             };
         };
@@ -6779,7 +8751,28 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            currency: string;
+                            kpis: {
+                                totalWorkOrders: number;
+                                completedCount: number;
+                                slaCompletionPct: number;
+                                responseSlaPct: number;
+                                ppmCompliancePct: number;
+                                meanTimeToCompleteHours: number;
+                                totalCostCents: number;
+                                assetFailuresCount: number;
+                            };
+                            costByProperty: {
+                                /** Format: uuid */
+                                propertyId: string;
+                                propertyName: string;
+                                costCents: number;
+                                woCount: number;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -6815,7 +8808,11 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         };
                     };
                 };
@@ -6846,7 +8843,9 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
                         };
                     };
                 };
@@ -6884,7 +8883,11 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
                         };
                     };
                 };
@@ -6915,7 +8918,9 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
                         };
                     };
                 };
@@ -6955,7 +8960,16 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            parentId: string | null;
+                            name: string;
+                            type: string;
+                            path: string;
+                            depth: number;
                         };
                     };
                 };
@@ -6994,7 +9008,16 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            parentId: string | null;
+                            name: string;
+                            type: string;
+                            path: string;
+                            depth: number;
                         };
                     };
                 };
@@ -7029,7 +9052,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                category: string;
+                                defaultUsefulLifeYears: number;
+                                defaultReplacementCostCents: number | null;
+                                attributeSchema: Record<string, never>;
+                            }[];
                         };
                     };
                 };
@@ -7066,7 +9097,13 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            category: string;
+                            defaultUsefulLifeYears: number;
+                            defaultReplacementCostCents: null | number;
+                            attributeSchema: Record<string, never>;
                         };
                     };
                 };
@@ -7106,13 +9143,27 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Server-sent events stream (text/event-stream) of tokens, tool_call, citation, action_proposal, done */
+                /** @description Created */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/event-stream": string;
+                        "application/json": {
+                            message: {
+                                /** Format: uuid */
+                                id: string;
+                                role: string;
+                                content: string;
+                            };
+                            provider: string;
+                            model: string;
+                            fallbackUsed: boolean;
+                            attempts: {
+                                provider: string;
+                                outcome: string;
+                            }[];
+                        };
                     };
                 };
                 /** @description AI_BUDGET_EXCEEDED or rate limit */
@@ -7156,7 +9207,17 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            messages: {
+                                /** Format: uuid */
+                                id: string;
+                                role: string;
+                                content: string;
+                                model: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
                         };
                     };
                 };
@@ -7210,7 +9271,20 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            tool: string;
+                            status: string;
+                            durationMs: number;
+                            summary: {
+                                schemeCount: number;
+                                schemes: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    registrationNo: string;
+                                }[];
+                                openArrearsCount: number;
+                                openArrearsCents: number;
+                            };
                         };
                     };
                 };
@@ -7263,7 +9337,17 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            conversationId: string;
+                            action: string;
+                            args: {
+                                title: string;
+                            };
+                            status: string;
+                            /** Format: date-time */
+                            expiresAt: string;
                         };
                     };
                 };
@@ -7314,7 +9398,18 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            product: string;
+                            messages: {
+                                /** Format: uuid */
+                                id: string;
+                                role: string;
+                                content: string;
+                                model: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
                         };
                     };
                 };
@@ -7398,7 +9493,19 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                conversationId: string;
+                                action: string;
+                                args: {
+                                    title: string;
+                                };
+                                status: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                            }[];
                         };
                     };
                 };
@@ -7441,7 +9548,13 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            status: string;
+                            result: {
+                                /** Format: uuid */
+                                taskId: string;
+                            };
                         };
                     };
                 };
@@ -7483,7 +9596,9 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            status: string;
                         };
                     };
                 };
@@ -7521,7 +9636,13 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            items: {
+                                /** Format: date */
+                                month: string;
+                                inputTokens: number;
+                                outputTokens: number;
+                                costMicroUsd: number;
+                            }[];
                         };
                     };
                 };
@@ -7583,14 +9704,68 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            source: string;
+                            /** Format: uuid */
+                            requesterContactId: string | null;
+                            category: string;
+                            description: string;
+                            accessConsent: {
+                                granted: boolean;
+                                /** Format: date-time */
+                                granted_at: string;
+                            };
+                            status: string;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
                 };
                 /** @description Created */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            source: string;
+                            /** Format: uuid */
+                            requesterContactId: string | null;
+                            category: string;
+                            description: string;
+                            accessConsent: {
+                                granted: boolean;
+                                /** Format: date-time */
+                                granted_at: string;
+                            };
+                            status: string;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
                 };
             };
         };
@@ -7728,7 +9903,26 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                description: string | null;
+                                /** Format: uuid */
+                                assigneeUserId: string;
+                                /** Format: date-time */
+                                dueAt: string | null;
+                                priority: string;
+                                status: string;
+                                entityType: string | null;
+                                /** Format: uuid */
+                                entityId: string | null;
+                                source: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                completedAt: string | null;
+                            }[];
                         };
                     };
                 };
@@ -7770,7 +9964,24 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            description: string | null;
+                            /** Format: uuid */
+                            assigneeUserId: string | null;
+                            /** Format: date-time */
+                            dueAt: string | null;
+                            priority: string;
+                            status: string;
+                            entityType: string | null;
+                            /** Format: uuid */
+                            entityId: string | null;
+                            source: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            completedAt: string | null;
                         };
                     };
                 };
@@ -7831,7 +10042,24 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            description: string | null;
+                            /** Format: uuid */
+                            assigneeUserId: string;
+                            /** Format: date-time */
+                            dueAt: string | null;
+                            priority: string;
+                            status: string;
+                            entityType: string | null;
+                            /** Format: uuid */
+                            entityId: string | null;
+                            source: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            completedAt: string;
                         };
                     };
                 };
@@ -7868,7 +10096,24 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            scheme: string;
+                            lotNumber: string;
+                            crn: string;
+                            charges: {
+                                /** Format: uuid */
+                                id: string;
+                                description: string;
+                                /** Format: date */
+                                dueDate: string;
+                                outstanding: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                            }[];
+                            total: {
+                                amountCents: number;
+                                currency: string;
+                            };
                         };
                     };
                 };
@@ -7917,7 +10162,12 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            [key: string]: unknown;
+                            checkoutSessionId: string;
+                            url: string;
+                            amount: {
+                                amountCents: number;
+                                currency: string;
+                            };
                         };
                     };
                 };
@@ -7977,11 +10227,13 @@ export interface components {
                 id?: string;
                 name?: string;
                 products?: string[];
+                slug?: string;
             };
             roles?: {
                 role?: string;
                 scopeType?: string;
                 scopeId?: string | null;
+                approvalLimitCents?: number | null;
             }[];
             permissions?: string[];
             /** Format: uuid */
@@ -8057,13 +10309,31 @@ export interface components {
                 accountNo: string;
             };
         };
-        Scheme: components["schemas"]["SchemeCreate"] & {
+        Scheme: {
+            name: string;
+            registrationNo: string;
+            /** @example AU-QLD */
+            jurisdiction: string;
+            address: components["schemas"]["Address"];
+            fyStartMonth?: number;
+            /** @enum {string} */
+            levyFrequency: "monthly" | "quarterly" | "half_yearly" | "annual";
+            /** Format: date */
+            firstDueDate: string;
+            gstRegistered?: boolean;
+            trustAccount?: {
+                bank: string;
+                bsb: string;
+                accountNo: string;
+            };
+        } & {
             /** Format: uuid */
-            id?: string;
-            status?: string;
-            lotCount?: number;
-            totalEntitlement?: number;
-            portalUrl?: string;
+            id: string;
+            status: string;
+            lotCount: number;
+            totalEntitlement: number;
+            portalUrl: string;
+            version: number;
         };
         Address: {
             line1?: string;
@@ -8083,7 +10353,16 @@ export interface components {
             /** @enum {string} */
             lotType?: "residential" | "commercial" | "parking" | "storage";
         };
-        Lot: components["schemas"]["LotCreate"] & {
+        Lot: {
+            lotNumber: string;
+            unitLabel?: string | null;
+            floorLabel?: string | null;
+            /** Format: uuid */
+            buildingId?: string | null;
+            entitlement: number;
+            /** @enum {string} */
+            lotType?: "residential" | "commercial" | "parking" | "storage";
+        } & {
             /** Format: uuid */
             id?: string;
             crn?: string;
@@ -8094,6 +10373,8 @@ export interface components {
             }[];
             balance?: components["schemas"]["Money"];
             arrearsLevel?: number;
+            /** Format: uuid */
+            schemeId?: string;
         };
         Budget: {
             /** Format: uuid */
@@ -8103,8 +10384,32 @@ export interface components {
             version?: number;
             status?: string;
             totals?: {
+                admin?: {
+                    amountCents: number;
+                    currency: string;
+                };
+                capital_works?: {
+                    amountCents: number;
+                    currency: string;
+                };
+            } & {
                 [key: string]: components["schemas"]["Money"];
             };
+            /** Format: uuid */
+            approvedBy?: string | null;
+            /** Format: date-time */
+            approvedAt?: string | null;
+            lines?: {
+                /** Format: uuid */
+                id: string;
+                fund: string;
+                accountCode: string;
+                amount: {
+                    amountCents: number;
+                    currency: string;
+                };
+                note: string | null;
+            }[];
         };
         LevyRun: {
             /** Format: uuid */
@@ -8115,7 +10420,33 @@ export interface components {
             stats?: {
                 notices?: number;
                 total?: components["schemas"]["Money"];
+                lots?: number;
+                charges?: number;
+                totalCents?: number;
+                ownersNotified?: number;
+                creditAppliedCents?: number;
             };
+            /** Format: uuid */
+            schemeId?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            notices?: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                lotId: string;
+                lotNumber: string;
+                crn: string;
+                total: {
+                    amountCents: number;
+                    currency: string;
+                };
+                payLinkUrl: string;
+                /** Format: uuid */
+                documentId: string | null;
+            }[];
         };
         LotLedger: {
             lotId?: string;
@@ -8126,12 +10457,16 @@ export interface components {
                 date?: string;
                 /** @enum {string} */
                 type?: "levy" | "sundry" | "penalty" | "fee" | "discount" | "receipt" | "reversal";
-                fund?: string;
+                fund?: string | null;
                 description?: string;
                 debit?: components["schemas"]["Money"];
                 credit?: components["schemas"]["Money"];
                 runningBalance?: components["schemas"]["Money"];
             }[];
+            /** Format: date */
+            from?: null | string;
+            /** Format: date */
+            to?: null | string;
         };
         Payment: {
             /** Format: uuid */
@@ -8143,6 +10478,19 @@ export interface components {
                 amount?: components["schemas"]["Money"];
             }[];
             creditRemaining?: components["schemas"]["Money"];
+            /** Format: uuid */
+            schemeId?: string;
+            /** Format: uuid */
+            lotId?: string;
+            method?: string;
+            provider?: string | null;
+            providerRef?: string | null;
+            /** Format: date-time */
+            receivedAt?: string;
+            credit?: {
+                amountCents: number;
+                currency: string;
+            };
         };
         ApiClient: {
             /** Format: uuid */
@@ -8158,20 +10506,20 @@ export interface components {
         };
         Supplier: {
             /** Format: uuid */
-            id?: string;
-            name?: string;
-            taxId?: string | null;
-            trades?: string[];
-            email?: string | null;
-            phone?: string | null;
-            address?: Record<string, never> | null;
-            status?: string;
+            id: string;
+            name: string;
+            taxId: string | null;
+            trades: string[];
+            email: string | null;
+            phone: string | null;
+            address: Record<string, never> | null;
+            status: string;
             /** @enum {string} */
-            complianceStatus?: "compliant" | "expiring" | "non_compliant";
-            bankAccount?: {
-                last4?: string;
+            complianceStatus: "compliant" | "expiring" | "non_compliant";
+            bankAccount: {
+                last4: string;
                 /** Format: date-time */
-                changedAt?: string | null;
+                changedAt: string | null;
             } | null;
         };
         ComplianceRecord: {
@@ -8233,7 +10581,27 @@ export interface components {
             /** Format: uuid */
             documentId?: string;
         };
-        SupplierInvoice: components["schemas"]["SupplierInvoiceCreate"] & {
+        SupplierInvoice: {
+            /** Format: uuid */
+            schemeId: string;
+            /** Format: uuid */
+            supplierId: string;
+            invoiceNo: string;
+            /** Format: date */
+            invoiceDate: string;
+            /** Format: date */
+            dueDate?: string;
+            amount: components["schemas"]["Money"];
+            gst?: components["schemas"]["Money"];
+            /** Format: uuid */
+            fundId?: string;
+            /** Format: uuid */
+            accountId?: string;
+            /** Format: uuid */
+            workOrderId?: string;
+            /** Format: uuid */
+            documentId?: string;
+        } & {
             /** Format: uuid */
             id?: string;
             status?: string;
@@ -8249,6 +10617,42 @@ export interface components {
             decidedBy?: string | null;
             /** Format: date-time */
             decidedAt?: string | null;
+            title?: string;
+            approverScope?: {
+                roles: string[];
+                /** Format: uuid */
+                scopeId: string;
+                scopeType: string;
+            };
+            /** Format: uuid */
+            requestedBy?: null | string;
+            comment?: string | null;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            context?: {
+                reason?: string;
+                nteCents?: number;
+                workOrderNumber?: string;
+                statusBeforeApproval?: string;
+                route?: string;
+                /** Format: uuid */
+                schemeId?: string;
+                invoiceNo?: string;
+                /** Format: uuid */
+                documentId?: string | null;
+                /** Format: uuid */
+                supplierId?: string;
+                /** Format: date */
+                invoiceDate?: string;
+                budgetRemaining?: null | {
+                    fiscalYear: number;
+                    actualCents: number;
+                    budgetCents: number;
+                    remainingCents: number;
+                };
+            };
         };
         AssetCreate: {
             /** Format: uuid */
@@ -8279,12 +10683,41 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        Asset: components["schemas"]["AssetCreate"] & {
+        Asset: {
+            /** Format: uuid */
+            propertyId: string;
+            /** Format: uuid */
+            locationId?: string | null;
+            /** Format: uuid */
+            assetTypeId: string;
+            code: string;
+            name: string;
+            make?: string | null;
+            model?: string | null;
+            serial?: string | null;
+            /** Format: date */
+            installDate?: string | null;
+            /** Format: date */
+            warrantyExpiry?: string | null;
+            condition?: number | null;
+            criticality?: number | null;
+            replacementCost?: components["schemas"]["Money"] | null;
+            geo?: {
+                lat?: number;
+                lng?: number;
+                accuracyM?: number;
+            } | null;
+            usefulLifeYears?: number;
+            attributes?: {
+                [key: string]: unknown;
+            };
+        } & {
             /** Format: uuid */
             id?: string;
             status?: string;
             underWarranty?: boolean;
-            remainingLifeYears?: number;
+            remainingLifeYears?: number | null;
+            assetTypeName?: string;
         };
         ServiceRequestCreate: {
             /** Format: uuid */
@@ -8308,12 +10741,35 @@ export interface components {
                 externalId: string;
             };
         };
-        ServiceRequest: components["schemas"]["ServiceRequestCreate"] & {
+        ServiceRequest: {
+            /** Format: uuid */
+            propertyId: string;
+            /** Format: uuid */
+            locationId?: string | null;
+            category: string;
+            description: string;
+            accessConsent?: {
+                granted?: boolean;
+                window?: string;
+            } | null;
+            /** Format: uuid */
+            assetId?: string | null;
+            /** @enum {string} */
+            source?: "staff" | "portal" | "email" | "api";
+            /** Format: uuid */
+            requesterContactId?: string | null;
+            external?: {
+                provider: string;
+                externalId: string;
+            };
+        } & {
             /** Format: uuid */
             id?: string;
             number?: string;
             status?: string;
             workOrderId?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
         };
         WorkOrder: {
             /** Format: uuid */
@@ -8334,12 +10790,24 @@ export interface components {
             /** @enum {string} */
             slaState?: "ok" | "at_risk" | "breached" | "met";
             underWarranty?: boolean;
-            nte?: components["schemas"]["Money"];
+            nte?: components["schemas"]["Money"] | null;
             assignment?: {
                 assigneeType?: string;
                 assigneeName?: string;
                 /** Format: date-time */
-                scheduledStart?: string;
+                scheduledStart?: string | null;
+                /** Format: uuid */
+                id?: string;
+                /** Format: uuid */
+                technicianId?: string;
+                /** Format: uuid */
+                supplierId?: string | null;
+                supplierName?: string | null;
+                /** Format: date-time */
+                scheduledEnd?: string | null;
+                status?: string;
+                /** Format: uuid */
+                technicianUserId?: string;
             } | null;
             version?: number;
             category?: string;
@@ -8398,6 +10866,7 @@ export interface components {
             note?: string | null;
             /** Format: date-time */
             occurredAt?: string;
+            geo?: Record<string, never> | null;
         };
         HealthResponse: {
             /** @enum {string} */

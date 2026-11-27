@@ -230,7 +230,7 @@ export function SchemeDetailPage() {
     queryFn: async () => {
       const { data, error } = await api.GET('/strata/schemes/{id}', { params: { path: { id: schemeId } } });
       if (error || !data) throw problemOf(error);
-      return data as unknown as SchemeOption;
+      return data satisfies SchemeOption;
     },
   });
 

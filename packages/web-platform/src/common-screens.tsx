@@ -192,7 +192,7 @@ interface SupplierRow {
   phone?: string | null;
   status: string;
   complianceStatus: 'compliant' | 'expiring' | 'non_compliant';
-  bankAccount?: { last4: string; changedAt?: string } | null;
+  bankAccount?: { last4: string; changedAt: string | null } | null;
 }
 
 /** GET /suppliers/{id}/compliance-records item (recordDto). */
@@ -515,7 +515,7 @@ export function SuppliersPage() {
     queryFn: async () => {
       const { data, error } = await api.GET('/suppliers/{id}', { params: { path: { id: selectedId! } } });
       if (error || !data) throw problemOf(error);
-      return data as unknown as SupplierRow;
+      return data satisfies SupplierRow;
     },
   });
 
@@ -523,7 +523,7 @@ export function SuppliersPage() {
     const q = { limit: req.limit, ...(req.cursor ? { cursor: req.cursor } : {}), ...(req.sort ? { sort: req.sort } : {}), ...(query ? { q: query } : {}), ...(compliance ? { complianceStatus: compliance } : {}) };
     const { data, error } = await api.GET('/suppliers', { params: { query: q as never } });
     if (error || !data) throw problemOf(error);
-    const page = data as unknown as { data?: SupplierRow[]; nextCursor?: string | null };
+    const page = data satisfies { data?: SupplierRow[]; nextCursor?: string | null };
     return { data: page.data ?? [], nextCursor: page.nextCursor ?? null };
   };
 

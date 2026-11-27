@@ -88,7 +88,7 @@ export function OpsCentrePage() {
         params: { query: { ...(propertyId ? { propertyId } : {}), ...(priority ? { priority } : {}) } },
       });
       if (error || !data) throw problemOf(error);
-      return data as unknown as OpsCentreData;
+      return data satisfies OpsCentreData;
     },
   });
 
@@ -232,7 +232,7 @@ export function FmAnalyticsPage() {
     queryFn: async () => {
       const { data, error } = await api.GET('/fm/analytics', { params: { query: propertyId ? { propertyId } : {} } });
       if (error || !data) throw problemOf(error);
-      return data as unknown as FmAnalyticsData;
+      return data satisfies FmAnalyticsData;
     },
   });
 
