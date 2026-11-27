@@ -6,7 +6,7 @@ import { mapUnique } from '../core/db-errors';
 import { AppError, Errors } from '../core/errors';
 import { type Db, type Tx, currentContext } from '../core/request-context';
 import { ChangeRecorder } from '../events/outbox.service';
-import { CLIENT_SCOPE_PERMISSIONS } from './rbac/rbac';
+import { CLIENT_SCOPE_PERMISSIONS, canGrant } from './rbac/rbac';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -47,6 +47,10 @@ export class IdentityFlowsService {
   }
 
   async createInvite(input: CreateInviteInput) {
+    // S1: platform roles are never granted from inside a tenant, and only a tenant-wide user manager may invite.
+    const principal = currentContext()?.principal;
+    const refused = input.roles.filter((r) => !canGrant(principal, r.role));
+    if (refused.length) throw Errors.forbidden(`You cannot grant: ${refused.map((r) => r.role).join(', ')}`);
     const id = randomUUID();
     const rawToken = randomBytes(32).toString('base64url');
     const tokenHash = sha256(rawToken);
@@ -113,15 +117,30 @@ export class IdentityFlowsService {
 
     return this.tenantTx.run(
       async (tx) => {
-        let user = await tx.selectFrom('platform.users').select(['id', 'email', 'name']).where('email', '=', invite.email).executeTakeFirst();
+        // S5: claim the invite first, in this transaction. The row lock makes a concurrent accept wait, then match
+        // nothing, so an invite grants its roles exactly once. Rolled back if anything below fails.
+        const claimed = await tx
+          .updateTable('platform.user_invites')
+          .set({ accepted_at: new Date() })
+          .where('id', '=', invite.id)
+          .where('accepted_at', 'is', null)
+          .where('expires_at', '>', new Date())
+          .returning('id')
+          .executeTakeFirst();
+        if (!claimed) throw new AppError(409, 'INVALID_STATE', { detail: 'Invite has already been accepted' });
+
+        let user = await tx.selectFrom('platform.users').select(['id', 'email', 'name', 'status']).where('email', '=', invite.email).executeTakeFirst();
         if (!user) {
           const userId = randomUUID();
           user = await tx
             .insertInto('platform.users')
             .values({ id: userId, email: invite.email, name: invite.name, status: 'active' })
-            .returning(['id', 'email', 'name'])
+            .returning(['id', 'email', 'name', 'status'])
             .executeTakeFirstOrThrow();
-        } else {
+        } else if (user.status === 'disabled') {
+          // A platform-disabled account stays disabled; a tenant invite cannot re-enable it (S5).
+          throw new AppError(409, 'INVALID_STATE', { detail: 'This account is disabled. Contact support.' });
+        } else if (user.status === 'invited') {
           await tx.updateTable('platform.users').set({ status: 'active' }).where('id', '=', user.id).execute();
         }
 
@@ -158,7 +177,6 @@ export class IdentityFlowsService {
             .execute();
         }
 
-        await tx.updateTable('platform.user_invites').set({ accepted_at: new Date() }).where('id', '=', invite.id).execute();
         await this.changes.record(
           tx,
           { actorType: 'system', action: 'identity.invite.accept', entityType: 'user_invite', entityId: invite.id, after: { userId: user.id, membershipId: membership.id } },
