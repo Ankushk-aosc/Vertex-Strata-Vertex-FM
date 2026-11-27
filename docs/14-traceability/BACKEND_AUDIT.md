@@ -13,7 +13,8 @@ Paths: `FE-S` = `apps/vertex-strata/src`, `FE-F` = `apps/vertex-fm/src`, `API` =
 | S1, S2, S3, S5 | PR #38 (SEC-01) | `test/db/fm-reach.test.ts`, `identity-tenancy.test.ts`, `src/auth/rbac/grant.test.ts`; each new DB test fails on the earlier code |
 | B1–B10 | PR #39 (FIX-01) | Frontend tests on real API shapes; `fm-reach.test.ts` (property picker), `strata-register.test.ts` (contactName) |
 | B11, B12 | UX-04 | Shared Approvals and Suppliers & compliance screens in `packages/web-platform/src/common-screens.tsx`, routed in both apps; `apps/vertex-fm/src/common-screens.test.tsx` |
-| S4 | SEC-02 | `src/config.test.ts` "BACKEND_AUDIT S4" (provider URLs, mock hosts, plain SMTP, dev secrets, ALLOW_MOCK_PROVIDERS, unset NODE_ENV) and `channels.test.ts` (AUTH PLAIN, failed login, smtps opens TLS) |
+| B13, B14 | FIX-03 | `test/db/invites-tenant-audit.test.ts` (B14 test fails on the earlier code), `src/auth/invite-token.test.ts`, accept-page tests in `packages/web-platform/src/platform.test.tsx` |
+| S4 | PR #42 (SEC-02) | `src/config.test.ts` "BACKEND_AUDIT S4" (provider URLs, mock hosts, plain SMTP, dev secrets, ALLOW_MOCK_PROVIDERS, unset NODE_ENV) and `channels.test.ts` (AUTH PLAIN, failed login, smtps opens TLS) |
 | M1 | PR #40 (FIX-02) | `strata-finance.test.ts` and `strata-reports.test.ts` "BACKEND_AUDIT M1" tests; each fails without the change |
 
 M1 notes:
@@ -21,7 +22,7 @@ M1 notes:
 - The Receipts screen keeps one key per receipt being entered, so a double-click or retry of the same receipt reuses it. The referral dialog keeps one key per dialog.
 - `POST /pay/{token}/checkout` is left without it on purpose. It is public, so it has no principal for the key's scope, and it writes nothing: it only opens a provider checkout session. The payment is recorded from the provider's `payment.succeeded` webhook, which is replay-protected, and `strata.payments` is unique on `(tenant_id, provider, provider_ref)`, so one provider payment can never be recorded twice.
 
-Still open: S6, S7; B13, B14; M2–M16; C1–C6 (supplier and compliance routes now in OPENAPI); T2, T5–T8.
+Still open: S6, S7; M2–M16; C1–C6 (supplier and compliance routes now in OPENAPI); T2, T5–T8.
 
 ## Summary
 

@@ -1,11 +1,14 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { DB, TenantTransaction } from '../core/database';
 import { mapUnique } from '../core/db-errors';
 import { AppError, Errors } from '../core/errors';
 import { type Db, type Tx, currentContext } from '../core/request-context';
+import type { AppConfig } from '../config';
+import { APP_CONFIG } from '../core/config.module';
 import { ChangeRecorder } from '../events/outbox.service';
+import { inviteToken } from './invite-token';
 import { CLIENT_SCOPE_PERMISSIONS, canGrant } from './rbac/rbac';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -40,6 +43,7 @@ export class IdentityFlowsService {
     @Inject(DB) private readonly db: Db,
     private readonly tenantTx: TenantTransaction,
     private readonly changes: ChangeRecorder,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   private get tx(): Tx {
@@ -52,7 +56,8 @@ export class IdentityFlowsService {
     const refused = input.roles.filter((r) => !canGrant(principal, r.role));
     if (refused.length) throw Errors.forbidden(`You cannot grant: ${refused.map((r) => r.role).join(', ')}`);
     const id = randomUUID();
-    const rawToken = randomBytes(32).toString('base64url');
+    // Derived from the id, so the worker can rebuild it for the email without storing it (invite-token.ts, B13).
+    const rawToken = inviteToken(this.config.LOCAL_MASTER_KEY, id);
     const tokenHash = sha256(rawToken);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     const actorId = currentContext()?.principal?.actorId ?? null;

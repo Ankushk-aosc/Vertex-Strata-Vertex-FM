@@ -84,101 +84,103 @@ export class TenantsService {
   async create(input: CreateTenantInput) {
     const id = randomUUID();
     const status = input.status ?? 'active';
-    const row = await mapUnique(
-      () =>
-        this.db
-          .insertInto('platform.tenants')
-          .values({
-            id,
-            name: input.name,
-            slug: input.slug,
-            products: input.products,
-            timezone: input.timezone ?? 'Australia/Brisbane',
-            currency: input.currency ?? 'AUD',
-            locale: input.locale ?? 'en-AU',
-            jurisdiction: input.jurisdiction ?? 'AU-QLD',
-            settings: JSON.stringify(input.settings ?? {}),
-            status,
-          })
-          .returningAll()
-          .executeTakeFirstOrThrow(),
-      [{ match: 'slug', code: 'CONFLICT', detail: `Tenant slug "${input.slug}" already exists` }],
-    );
+    // The tenant row and its audit entry commit together, or neither does (BACKEND_AUDIT B14).
+    return this.tenantTx.run(async (tx) => {
+      const row = await mapUnique(
+        () =>
+          tx
+            .insertInto('platform.tenants')
+            .values({
+              id,
+              name: input.name,
+              slug: input.slug,
+              products: input.products,
+              timezone: input.timezone ?? 'Australia/Brisbane',
+              currency: input.currency ?? 'AUD',
+              locale: input.locale ?? 'en-AU',
+              jurisdiction: input.jurisdiction ?? 'AU-QLD',
+              settings: JSON.stringify(input.settings ?? {}),
+              status,
+            })
+            .returningAll()
+            .executeTakeFirstOrThrow(),
+        [{ match: 'slug', code: 'CONFLICT', detail: `Tenant slug "${input.slug}" already exists` }],
+      );
 
-    const dto = tenantDto(row);
-    await this.tenantTx.run(
-      (tx) => this.changes.record(tx, { action: 'platform.tenant.create', entityType: 'tenant', entityId: id, after: dto }, { type: 'platform.tenant.created', subject: { type: 'tenant', id }, data: { slug: dto.slug, status: dto.status } }),
-      { tenantId: id },
-    );
-    return dto;
+      const dto = tenantDto(row);
+      await this.changes.record(tx, { action: 'platform.tenant.create', entityType: 'tenant', entityId: id, after: dto }, { type: 'platform.tenant.created', subject: { type: 'tenant', id }, data: { slug: dto.slug, status: dto.status } });
+      return dto;
+    }, { tenantId: id });
   }
 
   async update(id: string, input: UpdateTenantInput) {
-    const existing = await this.db.selectFrom('platform.tenants').selectAll().where('id', '=', id).executeTakeFirst();
-    if (!existing) throw Errors.notFound('Tenant not found');
+    const found = await this.db.selectFrom('platform.tenants').select('id').where('id', '=', id).executeTakeFirst();
+    if (!found) throw Errors.notFound('Tenant not found');
 
     if (input.settings && 'sso' in input.settings && !currentContext()?.principal?.mfaVerified) {
       throw new AppError(403, 'STEP_UP_MFA_REQUIRED', { detail: 'Fresh MFA verification is required to change SSO configuration' });
     }
 
-    const nextSettings = input.settings ? { ...(existing.settings ?? {}), ...input.settings } : existing.settings;
-    const row = await this.db
-      .updateTable('platform.tenants')
-      .set({
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.products !== undefined ? { products: input.products } : {}),
-        ...(input.timezone !== undefined ? { timezone: input.timezone } : {}),
-        ...(input.currency !== undefined ? { currency: input.currency } : {}),
-        ...(input.locale !== undefined ? { locale: input.locale } : {}),
-        ...(input.jurisdiction !== undefined ? { jurisdiction: input.jurisdiction } : {}),
-        ...(input.settings !== undefined ? { settings: JSON.stringify(nextSettings) } : {}),
-        updated_at: new Date(),
-      })
-      .where('id', '=', id)
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    // Read (locked), write and audit in one transaction: the change and its audit entry commit together (B14),
+    // and two concurrent updates cannot both merge settings from the same stale copy.
+    return this.tenantTx.run(async (tx) => {
+      const existing = await tx.selectFrom('platform.tenants').selectAll().where('id', '=', id).forUpdate().executeTakeFirstOrThrow();
+      const nextSettings = input.settings ? { ...(existing.settings ?? {}), ...input.settings } : existing.settings;
+      const row = await tx
+        .updateTable('platform.tenants')
+        .set({
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.products !== undefined ? { products: input.products } : {}),
+          ...(input.timezone !== undefined ? { timezone: input.timezone } : {}),
+          ...(input.currency !== undefined ? { currency: input.currency } : {}),
+          ...(input.locale !== undefined ? { locale: input.locale } : {}),
+          ...(input.jurisdiction !== undefined ? { jurisdiction: input.jurisdiction } : {}),
+          ...(input.settings !== undefined ? { settings: JSON.stringify(nextSettings) } : {}),
+          updated_at: new Date(),
+        })
+        .where('id', '=', id)
+        .returningAll()
+        .executeTakeFirstOrThrow();
 
-    const dto = tenantDto(row);
-    await this.tenantTx.run(
-      (tx) => this.changes.record(tx, { action: 'platform.tenant.update', entityType: 'tenant', entityId: id, before: tenantDto(existing), after: dto }, { type: 'platform.tenant.updated', subject: { type: 'tenant', id }, data: { id } }),
-      { tenantId: id },
-    );
-    return dto;
+      const dto = tenantDto(row);
+      await this.changes.record(tx, { action: 'platform.tenant.update', entityType: 'tenant', entityId: id, before: tenantDto(existing), after: dto }, { type: 'platform.tenant.updated', subject: { type: 'tenant', id }, data: { id } });
+      return dto;
+    }, { tenantId: id });
   }
 
   async transition(id: string, to: TenantStatus, reason?: string) {
-    const existing = await this.db.selectFrom('platform.tenants').selectAll().where('id', '=', id).executeTakeFirst();
-    if (!existing) throw Errors.notFound('Tenant not found');
+    const found = await this.db.selectFrom('platform.tenants').select('id').where('id', '=', id).executeTakeFirst();
+    if (!found) throw Errors.notFound('Tenant not found');
 
-    const from = existing.status as TenantStatus;
-    if (!TENANT_TRANSITIONS[from]?.includes(to)) {
-      throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: `Cannot transition tenant from ${from} to ${to}` });
-    }
+    // Locked read, transition and audit in one transaction (B14); concurrent transitions are serialised.
+    return this.tenantTx.run(async (tx) => {
+      const existing = await tx.selectFrom('platform.tenants').selectAll().where('id', '=', id).forUpdate().executeTakeFirstOrThrow();
+      const from = existing.status as TenantStatus;
+      if (!TENANT_TRANSITIONS[from]?.includes(to)) {
+        throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: `Cannot transition tenant from ${from} to ${to}` });
+      }
 
-    const settings = { ...(existing.settings ?? {}) } as Record<string, unknown>;
-    if (to === 'offboarding') {
-      const purgeAfter = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-      settings.offboarding = { requestedAt: new Date().toISOString(), purgeAfter, reason: reason ?? null };
-    }
+      const settings = { ...(existing.settings ?? {}) } as Record<string, unknown>;
+      if (to === 'offboarding') {
+        const purgeAfter = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        settings.offboarding = { requestedAt: new Date().toISOString(), purgeAfter, reason: reason ?? null };
+      }
 
-    const row = await this.db
-      .updateTable('platform.tenants')
-      .set({ status: to, settings: JSON.stringify(settings), updated_at: new Date() })
-      .where('id', '=', id)
-      .returningAll()
-      .executeTakeFirstOrThrow();
+      const row = await tx
+        .updateTable('platform.tenants')
+        .set({ status: to, settings: JSON.stringify(settings), updated_at: new Date() })
+        .where('id', '=', id)
+        .returningAll()
+        .executeTakeFirstOrThrow();
 
-    const dto = tenantDto(row);
-    await this.tenantTx.run(
-      (tx) =>
-        this.changes.record(
-          tx,
-          { action: 'platform.tenant.transition', entityType: 'tenant', entityId: id, before: { status: from }, after: { status: to, reason: reason ?? null } },
-          { type: 'platform.tenant.transitioned', subject: { type: 'tenant', id }, data: { from, to } },
-        ),
-      { tenantId: id },
-    );
-    return dto;
+      const dto = tenantDto(row);
+      await this.changes.record(
+        tx,
+        { action: 'platform.tenant.transition', entityType: 'tenant', entityId: id, before: { status: from }, after: { status: to, reason: reason ?? null } },
+        { type: 'platform.tenant.transitioned', subject: { type: 'tenant', id }, data: { from, to } },
+      );
+      return dto;
+    }, { tenantId: id });
   }
 
   async exportSummary(id: string) {
