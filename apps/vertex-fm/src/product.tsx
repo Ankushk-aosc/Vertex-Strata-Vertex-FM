@@ -3,9 +3,11 @@
  * (FM_APP_URL, e.g. https://fm.<domain>). Everything shared — sign-in, tenant context, the shell, shared
  * suppliers/approvals/settings — comes from @vertex/web-platform; nothing Strata-specific lives in this app.
  * FM screens and the technician PWA (VX-064) are added here under /app/fm/*, /field and /fm-portal.
- * Built so far: /app/fm/work-orders on the real API (VX-043). The other menu areas are placeholders.
+ * Built on the real API: ops centre, requests, work orders, 52-week planner, PPM plans, assets, lifecycle
+ * planning, properties and analytics. Dispatch, /field and /fm-portal are still placeholders.
  */
 import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
+import { AssetPlansPage, AssetsPage, MaintenancePlansPage, PlannerPage, PropertiesPage, RequestsPage } from './fm-screens';
 import { FmAnalyticsPage, OpsCentrePage } from './ops-analytics';
 import { WorkOrdersPage } from './work-orders';
 
@@ -33,7 +35,13 @@ export const fmProduct: ProductDefinition = {
   routes: (parents) => ({
     app: [
       appPage(parents, '/fm/ops', OpsCentrePage),
+      appPage(parents, '/fm/requests', RequestsPage),
       appPage(parents, '/fm/work-orders', WorkOrdersPage),
+      appPage(parents, '/fm/planner', PlannerPage),
+      appPage(parents, '/fm/maintenance-plans', MaintenancePlansPage),
+      appPage(parents, '/fm/assets', AssetsPage),
+      appPage(parents, '/fm/asset-plans', AssetPlansPage),
+      appPage(parents, '/fm/properties', PropertiesPage),
       appPage(parents, '/fm/analytics', FmAnalyticsPage),
     ],
     root: [

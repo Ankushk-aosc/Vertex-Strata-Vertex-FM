@@ -477,14 +477,21 @@ paths:
       responses:
         '201': {description: Created and allocated, content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}}
         '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/schemes/{id}/bank-accounts:
+    get:
+      tags: [Strata]
+      x-permission: strata.bank.reconcile
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: "The scheme's trust bank accounts (id, bank, bsb, accountLast4)"}
   /strata/bank-accounts/{id}/statements:
     post:
       tags: [Strata]
       x-permission: strata.bank.reconcile
       parameters: [{$ref: '#/components/parameters/Id'}]
-      requestBody: {content: {application/json: {schema: {type: object, required: [documentId, format], properties: {documentId: {type: string, format: uuid}, format: {type: string, enum: [csv_generic, camt053]}}}}}}
+      requestBody: {content: {application/json: {schema: {type: object, required: [format, content], properties: {format: {type: string, enum: [csv]}, content: {type: string, minLength: 10, maxLength: 5000000}, statementDate: {type: string, format: date}}}}}}
       responses:
-        '202': {description: Import + auto-match job started}
+        '201': {description: Statement imported and auto-matched (CSV only; camt.053 not built)}
   /strata/bank-transactions/{id}/match:
     post:
       tags: [Strata]
@@ -527,6 +534,19 @@ paths:
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
         '200': {description: Evaluated}
+  /strata/schemes/{id}/invoices:
+    get:
+      tags: [Strata]
+      x-permission: strata.invoice.code
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Supplier invoices}
+    post:
+      tags: [Strata]
+      x-permission: strata.invoice.code
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '201': {description: Supplier invoice created}
   /strata/arrears-cases/{id}/hold:
     post:
       tags: [Strata]
@@ -706,7 +726,44 @@ paths:
         - $ref: '#/components/parameters/Limit'
       responses:
         '200': {description: OK (VX-041), content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, code: {type: [string, 'null']}, clientId: {type: [string, 'null']}, flags: {type: array, items: {type: string}}}}}, nextCursor: {type: [string, 'null']}}}}}}
+  /fm/planner/52-week:
+    get:
+      tags: [FM]
+      x-permission: fm.maintenanceplan.manage
+      parameters:
+        - {name: propertyId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 52-week PPM planner}
+  /fm/maintenance-plans:
+    get:
+      tags: [FM]
+      x-permission: fm.maintenanceplan.manage
+      parameters:
+        - {name: propertyId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Maintenance plans}
+    post:
+      tags: [FM]
+      x-permission: fm.maintenanceplan.manage
+      responses:
+        '201': {description: Maintenance plan created}
+  /fm/asset-plans:
+    get:
+      tags: [FM]
+      x-permission: fm.assetplan.manage
+      responses:
+        '200': {description: 10-year asset lifecycle plans}
+    post:
+      tags: [FM]
+      x-permission: fm.assetplan.manage
+      responses:
+        '201': {description: Asset plan created}
   /fm/service-requests:
+    get:
+      tags: [FM]
+      x-permission: fm.request.triage
+      responses:
+        '200': {description: Service requests}
     post:
       tags: [FM]
       x-permission: fm.request.create
