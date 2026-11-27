@@ -9,6 +9,7 @@ import { ApprovalsPage } from './approvals';
 import { AgedDebtorsPage, StrataDashboardPage } from './dashboard';
 import { ArrearsPage, LeviesPage } from './levies-arrears';
 import { OwnersPage, SchemeDetailPage, SchemesPage } from './schemes';
+import { BankingPage, InvoicesPage, ReceiptsPage } from './strata-screens';
 
 export const strataProduct: ProductDefinition = {
   product: 'strata',
@@ -41,7 +42,10 @@ export const strataProduct: ProductDefinition = {
       appPage(parents, '/strata/schemes/$schemeId', SchemeDetailPage),
       appPage(parents, '/strata/owners', OwnersPage),
       appPage(parents, '/strata/levies', LeviesPage),
+      appPage(parents, '/strata/receipts', ReceiptsPage),
+      appPage(parents, '/strata/banking', BankingPage),
       appPage(parents, '/strata/arrears', ArrearsPage),
+      appPage(parents, '/strata/invoices', InvoicesPage),
       appPage(parents, '/strata/reports', AgedDebtorsPage),
       appPage(parents, '/common/approvals', ApprovalsPage),
     ],
