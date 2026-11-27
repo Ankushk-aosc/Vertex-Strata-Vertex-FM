@@ -54,7 +54,7 @@ function AssignRow({ wo, suppliers }: { wo: WorkOrderItem; suppliers: SupplierIt
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="flex flex-col">
           Contractor
-          <select className="rounded border border-slate-300 bg-white px-2 py-1" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+          <select className="vx-input py-1.5" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
             {suppliers.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -65,13 +65,13 @@ function AssignRow({ wo, suppliers }: { wo: WorkOrderItem; suppliers: SupplierIt
         </label>
         <label className="flex flex-col">
           Start
-          <input type="datetime-local" className="rounded border border-slate-300 px-2 py-1" value={start} onChange={(e) => setStart(e.target.value)} />
+          <input type="datetime-local" className="vx-input py-1.5" value={start} onChange={(e) => setStart(e.target.value)} />
         </label>
         <label className="flex flex-col">
           End
-          <input type="datetime-local" className="rounded border border-slate-300 px-2 py-1" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <input type="datetime-local" className="vx-input py-1.5" value={end} onChange={(e) => setEnd(e.target.value)} />
         </label>
-        <button type="button" className="rounded bg-slate-900 px-3 py-1.5 text-white" disabled={!supplierId || assign.isPending} onClick={() => assign.mutate()}>
+        <button type="button" className="vx-btn vx-btn-primary" disabled={!supplierId || assign.isPending} onClick={() => assign.mutate()}>
           {assign.isPending ? 'Assigning...' : `Assign ${wo.number}`}
         </button>
       </div>

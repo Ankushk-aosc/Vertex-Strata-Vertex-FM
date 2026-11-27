@@ -107,3 +107,39 @@ describe('FM staff screens (ported from PR #16)', () => {
     }
   });
 });
+
+describe('UX-03: planner workload heatmap', () => {
+  it('draws one cell per API week bucket, labelled with its date and visit count, and filters by a property chosen from the list', async () => {
+    const weeks = Array.from({ length: 52 }, (_, i) => ({
+      weekIndex: i,
+      weekStart: i === 0 ? '2026-11-27' : `w${i}`,
+      weekEnd: `e${i}`,
+      items: i === 0 ? [{ scheduleId: 'sc1', planName: 'Fire panel test', dueDate: '2026-11-28', status: 'scheduled', priority: 'P2' }] : [],
+      totalHours: i === 0 ? 1.5 : 0,
+    }));
+    const queries: string[] = [];
+    const api = jsonFetch((req) => {
+      const url = new URL(req.url);
+      const path = url.pathname.replace('/api/v1', '');
+      if (path === '/me') return me();
+      if (path === '/fm/work-orders/property-options') return ok({ data: [{ id: 'p1', name: 'Harbour View' }] });
+      if (path === '/fm/planner/52-week') {
+        queries.push(url.search);
+        return ok({ from: '2026-11-27', to: '2027-11-25', weeks, items: weeks[0]!.items });
+      }
+      return ok({ data: [] });
+    });
+    const { container } = renderProduct(fmProduct, '/app/fm/planner', session(), api);
+    const grid = await screen.findByRole('list', { name: 'Planned visits per week' });
+    const cells = grid.querySelectorAll('li');
+    expect(cells).toHaveLength(52);
+    expect(cells[0]!.getAttribute('aria-label')).toBe('Week of 2026-11-27: 1 visit, 1.5 h');
+    expect(cells[1]!.getAttribute('aria-label')).toBe('Week of w1: 0 visits');
+    expect(screen.getByText('Fire panel test')).toBeTruthy();
+    await noSerious(container);
+
+    await screen.findByRole('option', { name: 'Harbour View' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by property' }), { target: { value: 'p1' } });
+    await waitFor(() => expect(queries.at(-1)).toBe('?propertyId=p1'));
+  });
+});
