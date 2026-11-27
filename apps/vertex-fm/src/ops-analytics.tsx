@@ -25,11 +25,12 @@ interface OpsCentreData {
     alerts: Array<{ id: string; number: string; priority: string; status: string; slaState: string; description: string }>;
   };
   todayPlanned: { total: number; done: number };
+  /** null when the caller may not see suppliers (no supplier.manage / supplier.compliance.verify). */
   complianceAlerts: {
     activeSuppliers: number;
     nonCompliantCount: number;
     suppliers: Array<{ id: string; name: string; status: string }>;
-  };
+  } | null;
 }
 
 interface FmAnalyticsData {
@@ -189,6 +190,7 @@ export function OpsCentrePage() {
         </Panel>
       </div>
 
+      {d.complianceAlerts && (
       <Panel title={`Supplier compliance alerts (${d.complianceAlerts.nonCompliantCount})`}>
         {d.complianceAlerts.suppliers.length === 0 ? (
           <EmptyState title="All active suppliers compliant" help="No compliance gaps detected." icon={<CheckCircle2 className="h-5 w-5" />} />
@@ -207,6 +209,7 @@ export function OpsCentrePage() {
         )}
         <p className="mt-3 text-xs text-muted">{d.complianceAlerts.activeSuppliers} active suppliers checked</p>
       </Panel>
+      )}
     </div>
   );
 }
