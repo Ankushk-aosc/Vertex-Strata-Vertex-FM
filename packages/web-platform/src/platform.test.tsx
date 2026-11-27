@@ -2,7 +2,7 @@
  * Shared platform behaviour used by both product apps (VX-060): sign-in and deep links, licence and permission
  * aware menu, product-licence gate, link to the other product, runtime config, API client.
  */
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from './api';
@@ -58,6 +58,37 @@ describe('product shell', () => {
     expect(await screen.findByRole('heading', { name: 'Vertex Strata is not enabled' })).toBeTruthy();
     expect(screen.queryByRole('complementary', { name: 'Main navigation' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Go to Vertex FM' }).getAttribute('href')).toBe('https://fm.vertex.test/app');
+  });
+
+  it('UI_CONSOLIDATION: skip link, breadcrumb for the current page, and a mobile menu that opens and closes with Escape', async () => {
+    renderProduct(TEST_PRODUCT, '/app/strata/arrears', fakeAuth({ accessToken: 'tok', expired: false }), meApi(meFixture(['strata'], PERMS)));
+    await screen.findByRole('complementary', { name: 'Main navigation' });
+    expect(screen.getByRole('link', { name: 'Skip to main content' }).getAttribute('href')).toBe('#main-content');
+    expect(document.getElementById('main-content')).toBeTruthy();
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(crumbs).getByText('Arrears').getAttribute('aria-current')).toBe('page');
+    expect(within(crumbs).getByText('Strata')).toBeTruthy();
+
+    const open = screen.getByRole('button', { name: 'Open menu' });
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    expect(open.getAttribute('aria-controls')).toBe('main-navigation');
+    fireEvent.click(open);
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(open.getAttribute('aria-expanded')).toBe('false'));
+  });
+
+  it('shows the unread count as a badge and in the accessible status, and sign-out stays a button', async () => {
+    const fetchImpl = jsonFetch((req) => {
+      const url = req.url.replace('https://api.vertex.test/api/v1', '');
+      if (url === '/me') return ok(meFixture(['strata'], PERMS));
+      if (url === '/notifications/unread-count') return ok({ unread: 3 });
+      return ok({});
+    });
+    renderProduct(TEST_PRODUCT, '/app', fakeAuth({ accessToken: 'tok', expired: false }), fetchImpl);
+    const status = await screen.findByRole('status', { name: 'Notifications: 3 unread' });
+    expect(status.textContent).toBe('3');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
   it('calls the API at the configured API_BASE_URL (a different origin from the app)', async () => {

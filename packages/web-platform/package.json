@@ -24,6 +24,7 @@
     "@tanstack/react-router": "1.87.0",
     "@vertex/contracts": "workspace:*",
     "@vertex/shared-ui": "workspace:*",
+    "lucide-react": "0.475.0",
     "oidc-client-ts": "3.1.0",
     "openapi-fetch": "0.13.3"
   },

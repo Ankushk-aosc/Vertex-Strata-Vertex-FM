@@ -14,6 +14,8 @@ import {
   EmptyState,
   EntityHeader,
   ErrorState,
+  KPIRow,
+  KPITile,
   LedgerTable,
   MoneyInput,
   MoneyText,
@@ -218,6 +220,9 @@ describe('accessibility (axe)', () => {
         <PhotoCapture onCapture={() => undefined} />
         <MoneyInput aria-label="Amount" valueCents={1000} onChangeCents={() => undefined} />
         <Skeleton />
+        <KPIRow label="Key figures">
+          <KPITile label="Arrears" value="$12,400.00" note="Over 30 days" tone="warning" icon={<span>!</span>} />
+        </KPIRow>
         <EmptyState title="No schemes yet" action={<button type="button">Create scheme</button>} />
         <ErrorState problem={{ title: 'Bank import failed', status: 503, traceId: '0123456789abcdef' }} onRetry={() => undefined} />
         <ConfirmDialog open title="Lock reconciliation" description="This cannot be undone." confirmWord="LOCK" onConfirm={() => undefined} onCancel={() => undefined} />
@@ -228,5 +233,15 @@ describe('accessibility (axe)', () => {
     const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
     const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  });
+});
+
+describe('KPITile (UI_CONSOLIDATION)', () => {
+  it('shows the label, the value it is given and the note that explains the tone', () => {
+    render(<KPITile label="Open work orders" value={42} note="3 at risk" tone="warning" />);
+    expect(screen.getByText('Open work orders')).toBeTruthy();
+    expect(screen.getByText('42')).toBeTruthy();
+    expect(screen.getByText('3 at risk')).toBeTruthy();
+    expect(screen.getByText('42').closest('[data-tone]')?.getAttribute('data-tone')).toBe('warning');
   });
 });
