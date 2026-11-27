@@ -1,9 +1,9 @@
 /**
  * FM staff screens (VX-064) wired to real APIs:
  * Requests/Triage (SCR-209), 52-week Planner (SCR-208), PPM Plans, Assets (SCR-204),
- * Asset Lifecycle Plans (SCR-206), Properties (SCR-202).
+ * Asset Lifecycle Plans (SCR-206) with plan detail, publish and CAPEX export (VX-047), Properties (SCR-202).
  */
-import { EmptyState, ErrorState, NotFoundState, PageTitle, Skeleton } from '@vertex/shared-ui';
+import { EmptyState, ErrorState, NotFoundState, PageTitle, Skeleton, formatMoney } from '@vertex/shared-ui';
 import { useApi, useMutation, useQuery, useQueryClient } from '@vertex/web-platform';
 import { type ReactNode, useState } from 'react';
 
@@ -190,8 +190,103 @@ function AssetsScreen() {
   );
 }
 
+interface AssetPlanDetail {
+  id: string;
+  name: string;
+  status: string;
+  yearlyCapex: Array<{ year: number; totalCents: number }>;
+  lines: Array<{ id: string; assetName: string | null; assetCode: string | null; year: number; action: string; costCents: number; priority: number }>;
+}
+
+/** Saves text as a file in the browser (the CAPEX export). */
+function saveFile(name: string, type: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function AssetPlanDetailPanel({ id }: { id: string }) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const plan = useQuery({
+    queryKey: ['fm', 'asset-plans', id],
+    queryFn: async () => {
+      const { data, error } = await api.GET('/fm/asset-plans/{id}', { params: { path: { id } } });
+      if (error || !data) throw problemOf(error);
+      return data as unknown as AssetPlanDetail;
+    },
+  });
+  const publish = useMutation({
+    mutationFn: async () => {
+      const { error } = await api.POST('/fm/asset-plans/{id}/publish', { params: { path: { id } } });
+      if (error) throw problemOf(error);
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['fm', 'asset-plans'] }),
+  });
+  // CAPEX export (VX-047): the API builds the CSV or JSON; the browser saves it.
+  const exportPlan = useMutation({
+    mutationFn: async (format: 'csv' | 'json') => {
+      const { data, error } = await api.GET('/fm/asset-plans/{id}/export', { params: { path: { id }, query: { format } }, parseAs: 'text' });
+      if (error || typeof data !== 'string') throw problemOf(error);
+      saveFile(`asset-plan-${id}.${format}`, format === 'csv' ? 'text/csv' : 'application/json', data);
+      return format;
+    },
+  });
+
+  if (plan.isPending) return <Skeleton label="Loading plan" />;
+  if (plan.isError) return <ErrorState problem={plan.error as never} onRetry={() => void plan.refetch()} />;
+  const p = plan.data;
+  return (
+    <section aria-labelledby="plan-heading" className="space-y-4 rounded-md border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="plan-heading" className="text-base font-semibold">
+          {p.name} ({p.status})
+        </h2>
+        <div className="flex gap-2">
+          {p.status === 'draft' && (
+            <button type="button" className="rounded bg-slate-900 px-3 py-1 text-sm text-white" disabled={publish.isPending} onClick={() => publish.mutate()}>
+              Publish
+            </button>
+          )}
+          <button type="button" className="rounded border border-slate-300 px-3 py-1 text-sm" disabled={exportPlan.isPending} onClick={() => exportPlan.mutate('csv')}>
+            Export CSV
+          </button>
+          <button type="button" className="rounded border border-slate-300 px-3 py-1 text-sm" disabled={exportPlan.isPending} onClick={() => exportPlan.mutate('json')}>
+            Export JSON
+          </button>
+        </div>
+      </div>
+      {publish.isError && <p role="alert" className="text-xs text-rose-700">{problemOf(publish.error).detail ?? 'Publish failed'}</p>}
+      {exportPlan.isError && <p role="alert" className="text-xs text-rose-700">{problemOf(exportPlan.error).detail ?? 'Export failed'}</p>}
+      {exportPlan.isSuccess && <p className="text-xs text-emerald-700">Exported {exportPlan.data.toUpperCase()}.</p>}
+      <table className="w-full text-left text-sm">
+        <caption className="text-left text-sm font-medium text-slate-700">Yearly CAPEX</caption>
+        <thead><tr className="border-b border-slate-200 text-slate-500"><th className="py-2">Year</th><th className="py-2 text-right">Total</th></tr></thead>
+        <tbody>
+          {p.yearlyCapex.map((y) => <tr key={y.year} className="border-b border-slate-100"><td className="py-2">{y.year}</td><td className="py-2 text-right">{formatMoney(y.totalCents, 'AUD')}</td></tr>)}
+        </tbody>
+      </table>
+      {p.lines.length === 0 ? <EmptyState title="No plan lines" /> : (
+        <table className="w-full text-left text-sm">
+          <caption className="text-left text-sm font-medium text-slate-700">Plan lines</caption>
+          <thead><tr className="border-b border-slate-200 text-slate-500"><th className="py-2">Year</th><th className="py-2">Asset</th><th className="py-2">Action</th><th className="py-2">Priority</th><th className="py-2 text-right">Cost</th></tr></thead>
+          <tbody>
+            {p.lines.map((l) => <tr key={l.id} className="border-b border-slate-100"><td className="py-2">{l.year}</td><td className="py-2">{l.assetName ?? l.assetCode ?? '—'}</td><td className="py-2">{l.action}</td><td className="py-2">{l.priority}</td><td className="py-2 text-right">{formatMoney(l.costCents, 'AUD')}</td></tr>)}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
 function AssetPlansScreen() {
   const api = useApi();
+  const [openId, setOpenId] = useState('');
   const plans = useQuery({
     queryKey: ['fm', 'asset-plans'],
     queryFn: async () => {
@@ -212,11 +307,21 @@ function AssetPlansScreen() {
           <table className="w-full text-left text-sm">
             <thead><tr className="border-b border-slate-200 text-slate-500"><th className="py-2">Name</th><th className="py-2">Start year</th><th className="py-2">Horizon</th><th className="py-2">Status</th></tr></thead>
             <tbody>
-              {plans.data.map((p) => <tr key={p.id} className="border-b border-slate-100"><td className="py-2">{p.name}</td><td className="py-2">{p.startYear}</td><td className="py-2">{p.horizonYears} yrs</td><td className="py-2">{p.status}</td></tr>)}
+              {plans.data.map((p) => (
+                <tr key={p.id} className="border-b border-slate-100">
+                  <td className="py-2">
+                    <button type="button" className="text-left text-blue-700 underline" onClick={() => setOpenId(p.id)}>{p.name}</button>
+                  </td>
+                  <td className="py-2">{p.startYear}</td>
+                  <td className="py-2">{p.horizonYears} yrs</td>
+                  <td className="py-2">{p.status}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         )}
       </div>
+      {openId && <AssetPlanDetailPanel key={openId} id={openId} />}
     </div>
   );
 }

@@ -4,10 +4,12 @@
  * suppliers/approvals/settings — comes from @vertex/web-platform; nothing Strata-specific lives in this app.
  * FM screens and the technician PWA (VX-064) are added here under /app/fm/*, /field and /fm-portal.
  * Built on the real API: ops centre, requests, work orders, 52-week planner, PPM plans, assets, lifecycle
- * planning, properties and analytics. Dispatch, /field and /fm-portal are still placeholders.
+ * planning (with CAPEX export), properties, analytics and dispatch (contractor assignment). /field and /fm-portal
+ * are still placeholders.
  */
 import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
 import { AssetPlansPage, AssetsPage, MaintenancePlansPage, PlannerPage, PropertiesPage, RequestsPage } from './fm-screens';
+import { DispatchPage } from './dispatch';
 import { FmAnalyticsPage, OpsCentrePage } from './ops-analytics';
 import { WorkOrdersPage } from './work-orders';
 
@@ -37,6 +39,7 @@ export const fmProduct: ProductDefinition = {
       appPage(parents, '/fm/ops', OpsCentrePage),
       appPage(parents, '/fm/requests', RequestsPage),
       appPage(parents, '/fm/work-orders', WorkOrdersPage),
+      appPage(parents, '/fm/dispatch', DispatchPage),
       appPage(parents, '/fm/planner', PlannerPage),
       appPage(parents, '/fm/maintenance-plans', MaintenancePlansPage),
       appPage(parents, '/fm/assets', AssetsPage),

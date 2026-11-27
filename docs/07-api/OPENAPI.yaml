@@ -702,6 +702,18 @@ paths:
         '200': {description: Decided, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalRequest'}}}}
         '403': {description: APPROVAL_LIMIT_EXCEEDED}
         '409': {$ref: '#/components/responses/InvalidState'}
+  /suppliers:
+    get:
+      tags: [Common]
+      x-permission: supplier.manage
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [active, inactive]}}
+        - {name: complianceStatus, in: query, schema: {type: string}}
+        - {name: q, in: query, schema: {type: string}}
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': {description: "Suppliers (id, name, trades, status, complianceStatus, ...)"}
   /suppliers/{id}/compliance-records:
     post:
       tags: [Common]
@@ -781,6 +793,33 @@ paths:
       x-permission: fm.assetplan.manage
       responses:
         '201': {description: Asset plan created}
+  /fm/asset-plans/{id}:
+    get:
+      tags: [FM]
+      x-permission: fm.assetplan.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: "Plan with yearlyCapex [{year, totalCents}] and lines [{id, assetId, assetName, assetCode, year, action, costCents, priority}]"}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /fm/asset-plans/{id}/publish:
+    post:
+      tags: [FM]
+      x-permission: fm.assetplan.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '201': {description: Published plan}
+        '409': {description: INVALID_STATE (plan is not draft)}
+  /fm/asset-plans/{id}/export:
+    get:
+      tags: [FM]
+      summary: CAPEX export (VX-047)
+      x-permission: fm.assetplan.manage
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - {name: format, in: query, schema: {type: string, enum: [csv, json]}}
+      responses:
+        '200': {description: "CSV (text/csv, header year,asset_id,asset_code,asset_name,action,cost_cents,priority) or the plan as JSON"}
+        '404': {$ref: '#/components/responses/NotFound'}
   /fm/service-requests:
     get:
       tags: [FM]
