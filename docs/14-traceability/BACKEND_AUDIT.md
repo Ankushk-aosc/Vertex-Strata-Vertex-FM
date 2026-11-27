@@ -1,0 +1,122 @@
+# Frontend-driven backend audit
+
+Audit result, 2026-11-27. Branch audited: `integration/main-candidate` @ `e7eda8b` (after the UI consolidation, PRs #34–#36).
+
+Method: every route each Strata and FM screen calls was traced through the controller, its `@Permission`, `docs/07-api/OPENAPI.yaml`, the migrations (RLS) and the tests; then the shared platform, security, API contract, integrations and CI were checked. Read-only: code reading and `git grep`, no servers or DB runs. Every item cites `file:line`. Items marked **(verified)** were re-read by hand after the automated pass; the rest come from that pass and should be re-checked when fixed.
+
+Paths: `FE-S` = `apps/vertex-strata/src`, `FE-F` = `apps/vertex-fm/src`, `API` = `apps/api/src`, `OA` = `docs/07-api/OPENAPI.yaml`, `CAT` = `apps/api/src/auth/rbac/catalog.generated.ts`.
+
+## Summary
+
+| Severity | Count | Meaning |
+|---|---|---|
+| Security | 7 | Could expose data across tenants or within a tenant, or bypass auth |
+| Broken | 14 | A screen shows wrong data or fails at runtime |
+| Missing | 16 | Needed by the product or a screen, not built |
+| Contract | 6 | OpenAPI drift or missing schemas |
+| Test | 8 | A behaviour that matters has no test |
+
+What is solid:
+- **Tenant isolation at the database.** Every tenant table has RLS enabled **and forced** with a tenant policy (`apps/api/migrations/0001_baseline.sql:445-477`), the migration fails if one is missed (`:517-532`), and `test/db/baseline.test.ts:55-72` re-checks it.
+- **Tenant pinning.** Requests pin their tenant in a transaction (`API/core/database.ts:46-60`); there is no raw `pool.query`.
+- **Route permissions.** Every route has `@Permission` or `@Public`, enforced by a test (`API/auth/rbac/route-coverage.ts:46`, `rbac.test.ts:109-119`).
+- **Tokens and audit.** JWTs are checked for issuer, audience, expiry and RS256 (`jwt-verifier.ts:86-100`). The audit hash chain is verified daily (`invariants.job.ts:123`).
+
+The biggest problems are not in isolation but in **authorisation inside a tenant**, **frontend/API shape mismatches hidden by tests that mock invented shapes**, and **production defaults that still point at mocks**.
+
+## Security
+
+| # | Finding | Evidence | Fix |
+|---|---|---|---|
+| S1 | **Privilege escalation (verified, first half).** A tenant admin can invite a user with the `platform_admin` role. The invite schema allows it, the route needs only `platform.user.manage` (which `tenant_admin` holds), and the service writes whatever roles are listed with no "may the inviter grant this?" check. The automated pass reports that `platform_admin` can then list, update (including SSO), suspend and export any tenant; not traced by hand. | `API/auth/identity-flows.controller.ts:13,62-63`; `identity-flows.service.ts:145-153`; `CAT:117`; `tenants.controller.ts:44-76` | Remove `platform_admin` from the invite schema; only let an inviter grant roles at or below their own, within their own tenant; test it. |
+| S2 | **FM dashboards ignore reach (verified).** Ops Centre and Analytics apply no `scopeOf`/`scopeWhere`. Technicians and contractors (own) and `fm_client` (scope) see tenant-wide counts, SLA alert descriptions and non-compliant supplier names. | `API/fm/analytics/fm-analytics.service.ts:34-55,86-93` vs `work-orders.service.ts:219-225` | Apply the same reach filter as work orders. |
+| S3 | **PPM and lifecycle ignore reach.** `fm_client`'s "read, published" grant is not enforced: clients see draft plans and a Publish button that returns 403. | `API/fm/ppm/ppm.service.ts:68-72,233-241`; `lifecycle.service.ts:58-60,140-142`; `CAT:803-806`; `FE-F/fm-screens.tsx:338` | Reach filter, plus status filter for clients; hide Publish without permission. |
+| S4 | **Production defaults to mocks and weak transport.** Provider URLs default to `apps/mocks` (`localhost:4010`) even when `NODE_ENV=production`; SMTP has no AUTH or STARTTLS; the production check for `dev-only-*` values skips `PAYLINK_SIGNING_KEY` and `RESIDENT_APP_WEBHOOK_SECRET`; `NODE_ENV` defaults to `development`. | `API/config.ts:58,105-121,146-153`; `channels.ts:3` | Refuse mock URLs and missing secrets in production; require TLS for SMTP. |
+| S5 | **Invite accept race and reactivation.** The `accepted_at` check is outside the write transaction and the update has no `accepted_at IS NULL` guard, so two concurrent accepts both grant roles. Accepting also reactivates a globally disabled user. | `identity-flows.service.ts:106-111,125` | Guarded single update in the transaction; do not change global user status. |
+| S6 | **No API-side staff MFA.** MFA is enforced only for SSO configuration; staff TOTP relies on Keycloak required actions on seeded users. | `tenants.service.ts:120`; `infra/keycloak/vertex-realm.json:195+` | Require an `amr`/`acr` claim for staff and money routes (needs a product decision). |
+| S7 | **API client id can be claimed.** A tenant admin can register any `kcClientId` without proving they own it. | `identity-flows.service.ts:179-195` | Bind registration to a client created by the platform, or verify ownership. |
+
+## Broken: screens that show wrong data or fail
+
+The frontend tests mock the same wrong shapes as the screens (`FE-S/staff-screens.test.tsx:84,95,133,144,168-169`), so CI is green while these fail against the real API.
+
+| # | Screen | Finding | Evidence |
+|---|---|---|---|
+| B1 | Strata Arrears | **Always shows "No arrears cases" (verified).** The API returns `items`; the screen reads `data`. It also expects `principalCents`, `ownerName`, `onHold`; the API returns `balanceCents`, `holdReason`, no owner name. | `FE-S/levies-arrears.tsx:341` vs `API/strata/arrears/arrears.service.ts:168-169` |
+| B2 | Strata Levies | **Schedule rows show "#undefined" and "$NaN" (verified).** The API nests `instalments[]` with `total.amountCents`; the screen reads flat `instalment/dueDate/fund/totalCents`. OA documents the flat shape too. | `FE-S/levies-arrears.tsx:288-293` vs `API/strata/finance/finance.service.ts:277`; OA:421 |
+| B3 | Strata Levies | Budget totals always $0: screen reads `totalAdminCents`; API returns `totals.admin.amountCents`. | `FE-S/levies-arrears.tsx:194-195`; `finance.service.ts:51` |
+| B4 | Strata Owners | **Creating an owner without an email fails with 422 (verified).** The form sends `email: ''`; the API requires a valid email when the field is present. | `FE-S/schemes.tsx:512`; `API/platform/contacts/contacts.controller.ts:29` |
+| B5 | Strata Approvals | Amount always "—": screen reads `amountCents`; API returns `amount.amountCents`. | `FE-S/approvals.tsx:97`; `common/approvals/approvals.service.ts:51` |
+| B6 | Strata Schemes | Owners show as UUIDs: ownership response has no `contactName` and contacts have no `displayName`, though OA promises both. | `register.service.ts:104-113`; `contacts.controller.ts:50-61`; OA:362,387 |
+| B7 | Strata Invoices | `committee_member` sees the menu item (has `invoice.approve`) but the list route needs `invoice.code` → 403. | `invoices.controller.ts:38`; `CAT:546+` |
+| B8 | Strata Levies, Receipts, Ledger | Menu and route permissions differ: levy schedules need `ledger.read`; Receipts' lot list needs `lot.read`; Ledger with `journal.post` only shows NotFound. | `finance.controller.ts:104`; `FE-S/ledger.tsx:237` |
+| B9 | Strata pickers | Lists capped at 25 with no paging: scheme pickers and lots on Receipts, Scheme detail and Ledger. | `API/core/list-query.ts:58`; `FE-S/shared.tsx:56` |
+| B10 | FM Ops Centre, Analytics, Planner | **Property dropdown 403s for read-only roles (verified).** It needs `fm.workorder.manage`; auditors, clients, technicians, contractors and tenant admins get a silent 403. | `API/fm/work/work-orders.controller.ts:147-148`; `FE-F/ops-analytics.tsx` |
+| B11 | FM Approvals | Menu item leads to "not built yet", so clients cannot decide the variations that block work orders. The backend exists and is tested. | `packages/web-platform/src/menu.ts:36`; `approvals.service.ts:41`; `approvals.test.ts:96` |
+| B12 | Both apps: Suppliers | Menu item leads to "not built yet"; 10 supplier routes exist. | `suppliers.controller.ts:39-102` |
+| B13 | Invites | Nobody receives an invite in production: no email consumer for `identity.invite.created`, and the token is withheld. | `identity-flows.service.ts:81` |
+| B14 | Tenant admin | Tenant updates and transitions can commit without their audit row (written outside the audit transaction). | `tenants.service.ts:125,142,164,172` |
+
+## Missing
+
+| # | Area | What is missing | Evidence |
+|---|---|---|---|
+| M1 | Money safety | **`POST /strata/payments` has no `@Idempotent()` (verified)**: the screen sends a key that is ignored, so a retried receipt can post twice. Also missing on `POST /strata/charges`, `POST /pay/:token/checkout`, arrears `refer`. | `finance.controller.ts:133,140,219`; `arrears.controller.ts:82`; `docs/07-api/IDEMPOTENCY.md:3` |
+| M2 | Strata Works | Controller and service over existing `quote_requests`, `quotes`, `work_orders` tables. | `0001_baseline.sql:345-347` |
+| M3 | Strata Meetings | Meetings, motions, proxies, votes API. | `0001_baseline.sql:358-364` |
+| M4 | Strata Comms | Campaigns, recipients, wall posts API with test-send. | same |
+| M5 | Strata insurance & compliance, term deposits | Insurance/compliance routes over existing tables; term deposits have no tables. | `0001_baseline.sql:365-366`; `docs/03-strata/STRATA_CAPABILITY_MATRIX.md:39` |
+| M6 | Owner portal, pay page | `/portal/*` API does not exist; the pay-link API exists but has no page. | `finance.controller.ts:211-233` |
+| M7 | Payment batches | No list, view or approve route; a batch goes straight to `submitted` with no second approver. | `invoices.service.ts:341` |
+| M8 | Reports | Only `aged-debtors` is implemented; 9 other keys in OA would 404. | `strata-reports.controller.ts:32`; OA:647-658 |
+| M9 | FM dispatch | No technician list endpoint, so in-house dispatch is impossible. | `FE-F/dispatch.tsx:4-5,115` |
+| M10 | FM field app and client portal | `POST /fm/me/sync` and `GET /fm/planner` are in OA with no controller; `/field` and `/fm-portal` have no client endpoints. | OA:744,903 |
+| M11 | FM admin | No API for SLA policies, business calendars or inspections (tables exist); no CRM history. | `0001_baseline.sql:374-375,414-415` |
+| M12 | FM work-order detail | Only verify, close and cancel; no hold, variation, edit or assignment in the UI (APIs exist). | `FE-F/work-orders.tsx:26-30` |
+| M13 | Resident app | Photos, unit and requester are validated then dropped. | `API/fm/work/resident-apps.controller.ts:15-16,35-40,77-83` |
+| M14 | Settings | No API for imports, the audit-event list, member and role management, or tenant-admin settings. | OA:267,296,306 |
+| M15 | Shared screens | No UI for notifications centre, documents, search, tasks, suppliers (APIs exist). | `shell.tsx:211` |
+| M16 | Integrations | No real payment, bank, collections or SMS adapter; webhooks accept `provider==='mock'` only. LLM has a real adapter when `ANTHROPIC_API_KEY` is set (D-15). | `webhooks.controller.ts:56`; `ai.gateway.ts:94-95` |
+
+## Contract
+
+| # | Finding | Evidence |
+|---|---|---|
+| C1 | 90 controller routes (of 173) are not in OPENAPI.yaml, so the generated client cannot call them (AI, suppliers, FM register, work-order subroutes, documents, notifications, tasks, Strata journals, charges, reconciliations, `/pay/*`). | controllers vs OA |
+| C2 | 16 OA paths have no controller (`/audit-events`, `/imports`, `/strata/arrears`, motions, campaigns, `/portal/*`, `/fm/planner`, `/fm/me/sync`, …). | OA |
+| C3 | 51 success responses are a bare `description` with no schema (dashboard, reports, ops-centre, analytics, planner, invoices, bank, suppliers, identity, tenants), which forces `as unknown as` casts in the screens. | OA:67-222, 509-525, 566-639, 716-929 |
+| C4 | Wrong shapes documented: levy schedules (flat), arrears (`data`), ownership `contactName`, contacts `displayName`, levy-runs `202`, payments `receivedAt`, transitions enum and missing `x-permission`, approvals comment limit 1000 vs 2000. | OA:421,546-594,362,387,454,476,894-898,700 |
+| C5 | No CI drift gate: `generated:check` only compares YAML to generated TS; no oasdiff or route-vs-spec test (plan S12). | `package.json:27`; `EXECUTION_PLAN.md` S12 |
+| C6 | Lifecycle plan money is hard-coded to AUD and the plan DTO carries no currency. | `FE-F/fm-screens.tsx` (lifecycle) |
+
+## Test
+
+| # | Gap | Evidence |
+|---|---|---|
+| T1 | Frontend tests mock invented response shapes, hiding B1–B6. Mocks should come from the API's real responses or OA schemas. | `FE-S/staff-screens.test.tsx:84-169` |
+| T2 | Isolation tests are generated A→B for GET only; no B→A and no cross-tenant PATCH/POST/DELETE. | `test/db/isolation.test.ts:71-120` |
+| T3 | No test that an inviter cannot grant a role above their own (S1). | — |
+| T4 | No reach tests for ops-centre, analytics, planner, asset plans (S2, S3). | — |
+| T5 | No API test for property-options, or that read-only roles can use it (B10). | — |
+| T6 | No test that menu gates match route permissions (B7, B8). | — |
+| T7 | Mark-duplicate, materials, bank exclude and resident-app dropped fields are untested. | — |
+| T8 | Semgrep, OSV, Trivy and E2E are not in CI (plan S9, S11). | `.github/workflows` |
+
+## Smaller findings
+
+- CAPEX CSV export escapes only `asset_name`, with no guard against spreadsheet formula injection (`API/fm/lifecycle/lifecycle.service.ts:187-192`).
+- Work-order transitions check the verify permission tenant-wide while the work order is loaded with read reach (`work-orders.service.ts:610`). Low confidence.
+- `platform.users` has no RLS by design (`0001_baseline.sql:36,460`); any code holding `DB` can read every user's email and phone.
+- `POST /identity/home-realm` reveals which email domains use SSO (acceptable, noted).
+
+## Proposed fix order
+
+| Order | Scope | Items |
+|---|---|---|
+| 1 | Security: authorisation | S1 (invite role check), S2, S3 (reach on FM dashboards, PPM, lifecycle), S5, with tests T3, T4 |
+| 2 | Broken screens | B1–B6 shape fixes in the screens, B10 property-options permission, B7–B8 menu/route alignment; rewrite the mocks from real responses (T1); add OA schemas for these routes (C3, C4) |
+| 3 | Money safety | M1 `@Idempotent()` on payments, charges, pay checkout, refer |
+| 4 | Production config | S4 (refuse mock URLs and missing secrets in production; SMTP TLS) |
+| 5 | Missing screens with existing APIs | B11 FM approvals, B12 suppliers, M12, M15, M6 pay page |
+| 6 | Contract gate | C1–C2, C5 (oasdiff or route-vs-spec test) |
+| 7 | New backend | M2–M5, M7–M11, M13–M14, M16 (some need product decisions) |
