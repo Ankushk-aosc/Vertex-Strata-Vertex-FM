@@ -23,7 +23,7 @@ let today: string;
 let main: { schemeId: string; lots: Record<string, string> };
 let other: { schemeId: string; lots: Record<string, string> };
 
-const mgr = (method: 'GET' | 'POST', url: string, body?: unknown) => h.call(method, url, { role: 'strata_manager', body });
+const mgr = (method: 'GET' | 'POST', url: string, body?: unknown) => h.call(method, url, { role: 'strata_manager', body, headers: method === 'POST' ? { 'idempotency-key': randomUUID() } : undefined });
 const q = async <T = Record<string, unknown>>(text: string, params: unknown[] = []) => (await asTenant(h.db, t0, text, params)).rows as T[];
 const addDays = (isoDate: string, n: number) => new Date(Date.parse(`${isoDate}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -72,7 +72,7 @@ beforeAll(async () => {
   }
   await penalty(main.schemeId, main.lots['10']!, 4_321, addDays(today, -70));
   // A part payment on lot 2 settles its oldest charges first, through the ledger.
-  const pay = await h.call('POST', '/strata/payments', { role: 'strata_accountant', body: { schemeId: main.schemeId, lotId: main.lots['2'], amount: { amountCents: 30_000 } } });
+  const pay = await h.call('POST', '/strata/payments', { role: 'strata_accountant', headers: { 'idempotency-key': randomUUID() }, body: { schemeId: main.schemeId, lotId: main.lots['2'], amount: { amountCents: 30_000 } } });
   expect(pay.statusCode, pay.body).toBe(201);
   // A pending invoice and two unreconciled bank lines for KPI-ST-09/10.
   const sup = (await h.call('POST', '/suppliers', { role: 'fm_manager', body: { name: 'KPI Supplier', trades: [] } })).json();
@@ -229,5 +229,22 @@ describe('scheme scope and tenant isolation', () => {
     const otherTenant = (await h.call('GET', '/strata/dashboard', { role: 'strata_manager', tenant: 1 })).json();
     expect(otherTenant.kpis).toMatchObject({ totalLots: 0, arrearsTotalCents: 0, trustCashCents: 0 });
     expect(otherTenant.topSchemesByArrears).toEqual([]);
+  });
+});
+
+describe('BACKEND_AUDIT M1: a sundry charge retried with the same Idempotency-Key is created once', () => {
+  it('refuses a charge without a key and creates one charge for a retried key', async () => {
+    const own = await seedScheme('M1 Idempotency', ['1']);
+    const body = { schemeId: own.schemeId, lotId: own.lots['1'], description: 'M1 key replacement', amount: { amountCents: 4_500 }, dueDate: addDays(today, 14) };
+    const post = (key?: string) => h.call('POST', '/strata/charges', { role: 'strata_manager', body, headers: key ? { 'idempotency-key': key } : undefined });
+    expect((await post()).statusCode).toBe(400);
+    const key = `chg-${randomUUID()}`;
+    const first = await post(key);
+    expect(first.statusCode).toBe(201);
+    const retry = await post(key);
+    expect(retry.statusCode).toBe(201);
+    expect(retry.headers['idempotent-replayed']).toBe('true');
+    const n = (await asTenant(h.db, h.tenants[0]!, "SELECT count(*)::int AS n FROM strata.charges WHERE lot_id = $1 AND description = 'M1 key replacement'", [own.lots['1']])).rows[0].n;
+    expect(n).toBe(1);
   });
 });

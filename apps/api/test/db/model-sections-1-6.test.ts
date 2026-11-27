@@ -165,7 +165,7 @@ describe('VX-025 Strata Arrears Engine', () => {
     expect(holdRes.statusCode).toBe(201);
     expect(holdRes.json().status).toBe('on_hold');
 
-    const referWhileHeld = await h.call('POST', `/strata/arrears-cases/${c.id}/refer`, { role: 'strata_manager' });
+    const referWhileHeld = await h.call('POST', `/strata/arrears-cases/${c.id}/refer`, { role: 'strata_manager', headers: { 'idempotency-key': randomUUID() } });
     expect(referWhileHeld.statusCode).toBe(409);
 
     const releaseRes = await h.call('POST', `/strata/arrears-cases/${c.id}/release`, { role: 'strata_manager' });

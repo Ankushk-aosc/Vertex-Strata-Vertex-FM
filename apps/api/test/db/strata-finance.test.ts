@@ -27,7 +27,7 @@ let budgetId: string;
 let email: MockInstance<ChannelSenders['email']>;
 
 type Method = 'GET' | 'POST' | 'PUT';
-const acc = (method: Method, url: string, body?: unknown, role = 'strata_accountant') => h.call(method, url, { role, body });
+const acc = (method: Method, url: string, body?: unknown, role = 'strata_accountant') => h.call(method, url, { role, body, headers: method === 'POST' ? { 'idempotency-key': randomUUID() } : undefined });
 const mgr = (method: Method, url: string, body?: unknown) => acc(method, url, body, 'strata_manager');
 
 async function lotLedger(lotId: string) {
@@ -213,5 +213,38 @@ describe('bank reconciliation (VX-024)', () => {
     expect((await other(`/strata/budgets/${budgetId}`, 'strata_manager')).statusCode).toBe(404);
     expect((await other(`/strata/bank-accounts/${bankAccountId}/transactions`, 'strata_accountant')).statusCode).toBe(404);
     expect((await other(`/strata/schemes/${scheme.id}/levy-schedules`, 'strata_accountant')).statusCode).toBe(404);
+  });
+});
+
+describe('BACKEND_AUDIT M1: money-moving POSTs need an Idempotency-Key and run once', () => {
+  const post = (url: string, body: unknown, key?: string) =>
+    h.call('POST', url, { role: 'strata_accountant', body, headers: key ? { 'idempotency-key': key } : undefined });
+  const nextMonth = `${addDays(`${today.slice(0, 7)}-01`, 45).slice(0, 7)}-05`;
+  const count = async (sql: string, params: unknown[]) => (await asTenant(h.db, h.tenants[0]!, sql, params)).rows[0].n as number;
+
+  it('a receipt without a key is refused, a retry with the same key posts once and replays, and a reused key with another body is refused', async () => {
+    const lot = lots[3]!;
+    // Dated next month: the reconciliation tests above lock the current period, which refuses postings (409).
+    const body = { schemeId: scheme.id, lotId: lot.id, amount: { amountCents: 7_77 }, receivedAt: nextMonth };
+    expect((await post('/strata/payments', body)).statusCode).toBe(400);
+
+    const key = `rcpt-${randomUUID()}`;
+    const first = await post('/strata/payments', body, key);
+    const retry = await post('/strata/payments', body, key);
+    expect(first.statusCode).toBe(201);
+    expect(retry.statusCode).toBe(201);
+    expect(retry.headers['idempotent-replayed']).toBe('true');
+    expect(retry.json().id).toBe(first.json().id);
+    expect(await count('SELECT count(*)::int AS n FROM strata.payments WHERE lot_id = $1 AND amount_cents = 777', [lot.id])).toBe(1);
+
+    const reused = await post('/strata/payments', { ...body, amount: { amountCents: 8_88 } }, key);
+    expect(reused.statusCode).toBe(409);
+    expect(reused.json().code).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect(await count('SELECT count(*)::int AS n FROM strata.payments WHERE lot_id = $1 AND amount_cents = 888', [lot.id])).toBe(0);
+  });
+
+  it('an arrears referral without a key is refused before anything is sent', async () => {
+    const res = await h.call('POST', `/strata/arrears-cases/${randomUUID()}/refer`, { role: 'strata_manager' });
+    expect(res.statusCode).toBe(400);
   });
 });

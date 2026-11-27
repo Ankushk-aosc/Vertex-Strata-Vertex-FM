@@ -5,6 +5,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put } from '@nestjs/
 import { z } from 'zod';
 import { Permission } from '../../auth/rbac/rbac';
 import { TenantTransaction } from '../../core/database';
+import { Idempotent } from '../../core/idempotency';
 import { ZodPipe } from '../../core/validation';
 import { ArrearsService } from './arrears.service';
 
@@ -81,6 +82,7 @@ export class ArrearsController {
 
   @Post('arrears-cases/:id/refer')
   @Permission('strata.arrears.refer')
+  @Idempotent()
   refer(@Param('id', ParseUUIDPipe) id: string) {
     return this.tenantTx.run(() => this.arrears.referToCollections(id));
   }

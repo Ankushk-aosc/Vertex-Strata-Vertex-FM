@@ -22,7 +22,7 @@ let collections: Server;
 const referralsReceived: Array<Record<string, unknown>> = [];
 
 const addDays = (isoDate: string, n: number) => new Date(Date.parse(`${isoDate}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const mgr = (method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => h.call(method, url, { role: 'strata_manager', body });
+const mgr = (method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => h.call(method, url, { role: 'strata_manager', body, headers: method === 'POST' ? { 'idempotency-key': randomUUID() } : undefined });
 const q = (text: string, params: unknown[] = []) => asTenant(h.db, t0, text, params);
 
 /** A scheme with one lot owned by a contact with an email address. */
@@ -218,7 +218,7 @@ describe('scheme scope and tenant isolation', () => {
     const c = await caseOf(s.lotId);
     const other = (await mgr('POST', '/strata/schemes', { name: 'Elsewhere', registrationNo: `SP-${Math.floor(10000 + Math.random() * 89999)}`, jurisdiction: 'AU-QLD', address: {}, levyFrequency: 'quarterly', firstDueDate: '2026-01-01' })).json();
     const scoped = await h.identity([{ role: 'strata_manager', scopeType: 'scheme', scopeId: other.id }]);
-    const as = (method: 'GET' | 'POST', url: string, body?: unknown) => h.call(method, url, { token: scoped.token, body });
+    const as = (method: 'GET' | 'POST', url: string, body?: unknown) => h.call(method, url, { token: scoped.token, body, headers: method === 'POST' ? { 'idempotency-key': randomUUID() } : undefined });
     expect((await as('GET', `/strata/schemes/${s.schemeId}/arrears-cases`)).statusCode).toBe(404);
     expect((await as('POST', `/strata/schemes/${s.schemeId}/arrears/evaluate`)).statusCode).toBe(404);
     expect((await as('POST', `/strata/arrears-cases/${c.id}/hold`, {})).statusCode).toBe(404);
