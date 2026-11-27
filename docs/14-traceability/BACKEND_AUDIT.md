@@ -21,6 +21,7 @@ Paths: `FE-S` = `apps/vertex-strata/src`, `FE-F` = `apps/vertex-fm/src`, `API` =
 | C3, C4 (responses) | C-03 | `test/support/response-contract.ts` (every 2xx JSON response in the DB suite is validated against OPENAPI.yaml), `test/db/contract-coverage.test.ts`, the C3 rule in `src/core/contract-check.ts` (unit tests); `contract.test.ts` fails on the earlier spec |
 | C6 | C-06 | `test/db/lifecycle-currency.test.ts` (fails on the earlier code), `dispatch-capex.test.tsx` (plan shown in NZD), `strata-screens.test.tsx` "BACKEND_AUDIT C6" |
 | M2 | M-02 | `test/db/strata-works.test.ts` (flow, BR-ST-17, committee approve and reject, BR-SUP-01, invoice auto-approval, contractor and tenant isolation), `src/strata/works/works.rules.test.ts`, `apps/vertex-strata/src/works.test.tsx`; isolation.test.ts TEN-01 now covers quote requests and strata works orders |
+| M3 | M-03 | `test/db/strata-meetings.test.ts` (lifecycle, notice period, quorum, owner and proxy votes, BR-ST-19 tallies, secret ballot audit, staff-recorded votes, scheme and tenant isolation), `src/strata/meetings/meetings.rules.test.ts`, `apps/vertex-strata/src/meetings.test.tsx`; isolation.test.ts TEN-01 covers meetings and motions |
 
 M1 notes:
 - `POST /strata/payments` and `POST /strata/charges` now require `Idempotency-Key` (kept 168 h), and `POST /strata/arrears-cases/{id}/refer` requires it too (24 h).
@@ -56,7 +57,15 @@ M-02 notes:
 - Default used, not signed off: the $5,000 multiple-quotes threshold and "any one committee member" for committee acceptance.
 - Not built: suppliers submitting their own quotes (no `supplier.quote.submit` permission in RBAC.md; staff record received quotes), supplier invitation emails, escalation to a Vertex FM work order, and moving a works order to `invoiced` automatically when its invoice is coded (staff mark it).
 
-Still open: S6; M3–M16; T2, T5–T8.
+M-03 notes (voting rules are D-05, product owner's decision: documented defaults used, not signed off):
+- Staff (strata.meeting.manage): meetings (AGM, EGM, committee), motions while a draft, proxies before opening, attendance, and draft → notice_issued → open → closed → minutes_published, or cancelled before it opens. Migration 0017 constrains the states, adds the times and a new forced-RLS table, strata.meeting_attendance.
+- Notice needs a motion and the notice period: 21 days AGM, 7 committee (MEETINGS_AND_VOTING.md), 21 for EGM (INFERRED: not stated), per scheme in settings.meetings.noticeDays. Opening needs quorum: lots present or by proxy ≥ the meeting's %, default 25. Closing tallies BR-ST-19: ordinary/committee > 50 % of votes cast, special ≥ 75 %, unanimous none against; votes cast = for + against (abstentions not counted: INFERRED).
+- Voters (strata.vote.cast): the lot's first nominated owner on the record date, or its proxy when one is lodged (the owner is then told PROXY_HOLDS_VOTE). One vote per lot, changeable until close (last wins, audited); weight 1 or the lot entitlement. Staff can record a lot's vote (channel staff).
+- Secret ballot: the audit records that a vote was cast, never its choice; no API returns another lot's choice.
+- Screen: Strata → Meetings (staff). The owner ballot is API-only until the owner portal (M6).
+- Not built: the optional unfinancial-lot exclusion (BR-ST-18 jurisdiction flag), notice emails, agenda and minutes documents, inbound results from external voting providers.
+
+Still open: S6; M4–M16; T2, T5–T8.
 
 ## Summary
 

@@ -45,4 +45,7 @@ export async function seedFixtures(h: Harness, tenant: number, into: Record<stri
   into.quoteRequest = (await ok(c('POST', `/strata/schemes/${into.scheme}/quote-requests`, { title: `${label} gate repair`, scope: 'Repair the front gate', supplierIds: [into.supplier] }, 'strata_manager'))).id;
   const quoteId = (await ok(c('POST', `/strata/quote-requests/${into.quoteRequest}/quotes`, { supplierId: into.supplier, amountCents: 40_000 }, 'strata_manager'))).id;
   into.strataWorkOrder = (await ok(c('POST', `/strata/quotes/${quoteId}/accept`, {}, 'strata_manager'))).workOrder.id;
+  // Strata Meetings (M3): a draft AGM with one motion.
+  into.meeting = (await ok(c('POST', `/strata/schemes/${into.scheme}/meetings`, { type: 'agm', scheduledAt: new Date(Date.now() + 30 * 86_400_000).toISOString(), mode: 'onsite' }, 'strata_manager'))).id;
+  into.motion = (await ok(c('POST', `/strata/meetings/${into.meeting}/motions`, { title: `${label} budget`, resolutionType: 'ordinary' }, 'strata_manager'))).id;
 }
