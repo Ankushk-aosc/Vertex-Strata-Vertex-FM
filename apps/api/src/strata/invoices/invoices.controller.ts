@@ -21,7 +21,12 @@ const createSchema = z
     dueDate: date.optional(),
     amountCents: z.number().int().positive(),
     gstCents: z.number().int().min(0).optional(),
+    subtotalCents: z.number().int().min(0).optional(),
+    discountCents: z.number().int().min(0).optional(),
+    currency: z.string().length(3).optional(),
     documentId: z.string().uuid().optional(),
+    aiExtractionId: z.string().uuid().optional(),
+    processingStatus: z.string().optional(),
   })
   .strict();
 

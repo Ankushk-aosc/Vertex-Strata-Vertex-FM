@@ -289,6 +289,41 @@ function createState() {
 export const LLM_FIXTURES: Array<{ match: RegExp; text: string }> = [
   { match: /pet|dog|cat/, text: 'By-law 12 allows one pet with committee approval [By-laws 2024 · p.7].' },
   { match: /arrears|overdue/, text: 'Three lots are in arrears; the largest balance is lot 11.' },
+  {
+    match: /mismatch/,
+    text: JSON.stringify({
+      supplierName: 'Apex Plumbing Pty Ltd',
+      abn: '51824753556',
+      invoiceNo: 'INV-2026-MISMATCH',
+      invoiceDate: '2026-11-20',
+      dueDate: '2026-12-04',
+      amountCents: 125000,
+      gstCents: 10000,
+      subtotalCents: 100000,
+      discountCents: 0,
+      currency: 'AUD',
+      suggestedAccountCode: '5200',
+      lineItems: [{ description: 'Pipe repair with totals mismatch', amountCents: 100000, gstCents: 10000 }],
+    }),
+  },
+  {
+    match: /invoice|tax invoice|australian business number|abn/i,
+    text: JSON.stringify({
+      supplierName: 'Apex Plumbing Pty Ltd',
+      abn: '51824753556',
+      invoiceNo: 'INV-2026-001',
+      invoiceDate: '2026-11-20',
+      dueDate: '2026-12-04',
+      amountCents: 110000,
+      gstCents: 10000,
+      subtotalCents: 100000,
+      discountCents: 0,
+      currency: 'AUD',
+      suggestedAccountCode: '5200',
+      lineItems: [{ description: 'Emergency pipe repair', amountCents: 100000, gstCents: 10000 }],
+      bankDetails: { bsb: '064-000', accountNo: '12345678' },
+    }),
+  },
   { match: /.*/, text: 'This is a scripted mock-llm response.' },
 ];
 

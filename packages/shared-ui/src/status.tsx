@@ -20,7 +20,9 @@ const STATUS_FAMILY: Record<string, StatusFamily> = {
   active: 'active', assigned: 'active', accepted: 'active', in_progress: 'active', issued: 'active', submitted: 'active', live: 'active',
   on_hold: 'warning', expiring: 'warning', at_risk: 'warning', awaiting_approval: 'warning', part_paid: 'warning', overdue: 'warning',
   completed: 'done', verified: 'done', closed: 'done', paid: 'done', compliant: 'done', clean: 'done', approved: 'done', locked: 'done', published: 'done',
+  confirmed: 'done', posted: 'done',
   cancelled: 'error', rejected: 'error', failed: 'error', breached: 'error', non_compliant: 'error', infected: 'error', declined: 'error', expired: 'error',
+  validation_failed: 'error', review_required: 'warning', uploaded: 'active', processing: 'active', extracted: 'active',
 };
 
 export const statusFamily = (status: string): StatusFamily => STATUS_FAMILY[status] ?? 'draft';

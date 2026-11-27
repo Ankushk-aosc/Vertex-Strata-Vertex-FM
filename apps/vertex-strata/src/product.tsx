@@ -6,6 +6,7 @@
  */
 import { type ProductDefinition, appPage, placeholderArea } from '@vertex/web-platform';
 import { AgedDebtorsPage, StrataDashboardPage } from './dashboard';
+import { InvoicesPage } from './invoices';
 
 export const strataProduct: ProductDefinition = {
   product: 'strata',
@@ -34,6 +35,7 @@ export const strataProduct: ProductDefinition = {
     app: [
       appPage(parents, '/strata/dashboard', StrataDashboardPage),
       appPage(parents, '/strata/reports', AgedDebtorsPage),
+      appPage(parents, '/strata/invoices', InvoicesPage),
     ],
     root: [
       // Owner portal PWA (VX-065) and the public pay-link page (no session; the token authorises).

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @vertex/api --filter @vertex/strata-app --filter @vertex/fm-app --filter @vertex/mocks run dev",
+    "clean:ports": "powershell -Command \"try { Get-NetTCPConnection -LocalPort 5173, 5174, 4010, 3000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue } } catch {}; exit 0\"",
     "dev:strata": "pnpm --filter @vertex/strata-app run dev",
     "dev:fm": "pnpm --filter @vertex/fm-app run dev",
     "build:strata": "pnpm --filter @vertex/strata-app... run build",

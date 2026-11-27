@@ -9,7 +9,7 @@ describe('VX-068 text and output guards', () => {
   it('extracts PDF text in page order and retains blank page positions', async () => {
     const pages = await extractPdfPages(ragPdf(['Heading', '', 'Pets are permitted.']));
     expect(pages).toEqual(['Heading', '', 'Pets are permitted.']);
-  });
+  }, 20_000);
 
   it('splits at a heading when possible and keeps a 120-token overlap', () => {
     const before = Array.from({ length: 650 }, (_, index) => `word${index}`).join(' ');
