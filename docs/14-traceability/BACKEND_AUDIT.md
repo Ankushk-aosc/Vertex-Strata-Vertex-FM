@@ -18,6 +18,7 @@ Paths: `FE-S` = `apps/vertex-strata/src`, `FE-F` = `apps/vertex-fm/src`, `API` =
 | S4 | PR #42 (SEC-02) | `src/config.test.ts` "BACKEND_AUDIT S4" (provider URLs, mock hosts, plain SMTP, dev secrets, ALLOW_MOCK_PROVIDERS, unset NODE_ENV) and `channels.test.ts` (AUTH PLAIN, failed login, smtps opens TLS) |
 | M1 | PR #40 (FIX-02) | `strata-finance.test.ts` and `strata-reports.test.ts` "BACKEND_AUDIT M1" tests; each fails without the change |
 | C1, C2, C5; C4 (requests) | C-01 | `test/db/contract.test.ts` (fails on the earlier spec: 83 routes missing) and `src/core/contract-check.test.ts` |
+| C3, C4 (responses) | C-03 | `test/support/response-contract.ts` (every 2xx JSON response in the DB suite is validated against OPENAPI.yaml), `test/db/contract-coverage.test.ts`, the C3 rule in `src/core/contract-check.ts` (unit tests); `contract.test.ts` fails on the earlier spec |
 
 M1 notes:
 - `POST /strata/payments` and `POST /strata/charges` now require `Idempotency-Key` (kept 168 h), and `POST /strata/arrears-cases/{id}/refer` requires it too (24 h).
@@ -28,9 +29,17 @@ C-01 notes:
 - The contract gate (`test/db/contract.test.ts`, in the DB suite that CI runs) compares the live routes with OPENAPI.yaml: every route documented, every operation built unless `x-planned: true`, `x-permission` equal to @Permission (`public` for @Public), the route's success status documented, the Idempotency-Key header documented for @Idempotent routes, and the top-level fields and required set of each ZodPipe-validated body and query documented. A failure names the operation and what to fix.
 - C1: the 83 undocumented routes are in the spec, with their Zod request and query fields. C2: 9 designed-only operations are marked `x-planned` (audit events, imports, motion votes, campaigns, the two portal operations, FM offline sync, AI drafts); 5 superseded ones are removed (`/strata/arrears`, `/strata/arrears/{id}/referrals`, `/strata/supplier-invoices`, `/fm/planner`, `/ai/action-proposals/{id}/confirm`); reports and webhooks now use their real paths (`GET /strata/reports/aged-debtors`, `POST /integrations/{kind}/{provider}/webhook` with the real `X-Signature-Timestamp` header).
 - C4, request side: 14 request bodies corrected (for example receipts no longer claim `method`/`receivedAt` are required, bank-transaction match takes `lotId` only, invoices, maintenance plans and lifecycle plans now document their bodies), 21 missing `x-permission` values added, success statuses corrected (arrears actions and AI messages are 201; levy runs are 201 new / 200 existing, and use the due date as their natural key, so they take no Idempotency-Key; the screen no longer sends one).
-- Still open from this group: C3 and the response side of C4. The 81 new operations document their responses as a generic object, and the 51 bare responses remain, so response shapes are not yet gated. C6 (AUD hard-coded) is unchanged.
+- Still open from this group: C6 (AUD hard-coded) is unchanged.
 
-Still open: S6; M2–M16; C3, C4 (responses), C6; T2, T5–T8.
+C-03 notes:
+- Every 2xx response except 204 now documents its body: a real JSON schema, or its media type (PDF, CSV). The contract gate fails on a missing or generic schema.
+- The DB suite validates every real 2xx JSON response against the documented schema for that operation and status (Ajv, OpenAPI 3.1 / JSON Schema 2020-12). A mismatch fails the test file and names the operation, the JSON path and the problem. Objects stay open, so adding a field is not a break; a wrong type, a missing required field or an unexpected null is.
+- Schemas were drafted from the responses the DB suite records (`CONTRACT_RECORD=<dir>`), then corrected from the DTO code: fields only ever seen as null were typed by name and made nullable; arrays only ever seen empty got their item shape from the mapper; percentages, averages, `sharePct`, `escalationPct` and `qty` are `number`, not `integer`; `chargeGroup` is `Levy | Sundry`.
+- `test/db/contract-coverage.test.ts` calls the 30 JSON operations no other DB test reached, so every documented JSON response but one is checked against real output. The exception is `POST /me/tenant-switch`: its success path updates the Keycloak user and the DB suite has no Keycloak, so its schema is hand-written and UNVERIFIED at runtime.
+- Wrong shapes found and corrected: `GET /search` returns `items` (spec said `data`); budget approve returns `{budget, scheduleId, items}`; levy preview returns `{budgetId, frequency, firstDueDate, funds}`; AI messages return JSON (spec said an event stream); a repeat service request returns 200; 22 fields the API returns as null were documented as non-null (lots, assets, service requests, work orders, ledger lines); 70 returned fields were missing. Response components no longer share the request `*Create` schemas, so response fixes cannot loosen a request.
+- Screens: the 9 `as unknown as` casts on API data are now `satisfies`, so each screen type is checked against the generated response type (Supplier `bankAccount.changedAt` can be null).
+
+Still open: S6; M2–M16; C6; T2, T5–T8.
 
 ## Summary
 

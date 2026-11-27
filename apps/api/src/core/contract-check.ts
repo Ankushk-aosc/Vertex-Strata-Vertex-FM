@@ -8,7 +8,10 @@
  *  - the operation documents the route's default success status (@HttpCode, else 201 for POST, 200 otherwise), and
  *    an @Idempotent route documents the Idempotency-Key header;
  *  - a body or query validated by a whole-object ZodPipe has the same top-level fields, and the same required set,
- *    as the documented request body / query parameters (C4: the shapes the screens are typed from).
+ *    as the documented request body / query parameters (C4: the shapes the screens are typed from);
+ *  - every 2xx response except 204 documents its body: a real JSON schema (not a generic object) or a non-JSON
+ *    media type (C3). The DB suite then validates every real JSON response against that schema
+ *    (test/support/response-contract.ts).
  * Pure: the DB-suite test feeds it the live routes (listRoutes) and the parsed spec.
  */
 
@@ -101,6 +104,25 @@ function schemaFields(spec: Spec, schema: SpecSchema | undefined, depth = 0): { 
 
 const list = (s: Iterable<string>) => [...s].sort().join(',');
 
+/** A schema that says nothing about the body: absent, `{}`, or an object with no properties and open extras. */
+const isGeneric = (s: (SpecSchema & { type?: unknown; additionalProperties?: unknown; items?: unknown; oneOf?: unknown }) | undefined) =>
+  !s || (!s.$ref && !s.allOf && !s.oneOf && !s.items && !s.properties && (s.type === undefined || s.type === 'object') && (s.additionalProperties === undefined || s.additionalProperties === true));
+
+/** C3: each 2xx response other than 204 documents its body (a real JSON schema, or a non-JSON media type). */
+function responseGaps(op: SpecOperation): string[] {
+  const out: string[] = [];
+  for (const [code, res] of Object.entries(op.responses ?? {})) {
+    if (!/^2\d\d$/.test(code) || code === '204') continue;
+    const content = (res as { content?: Record<string, { schema?: SpecSchema }> } | undefined)?.content;
+    if (!content || !Object.keys(content).length) {
+      out.push(`${code} response documents no body`);
+      continue;
+    }
+    if ('application/json' in content && isGeneric(content['application/json']?.schema)) out.push(`${code} response JSON schema is a generic object`);
+  }
+  return out;
+}
+
 /** Compares code fields with spec fields: same names, same required set. */
 function fieldDrift(where: string, code: { properties: string[]; required: string[] }, spec: { properties: Set<string>; required: Set<string> }): string[] {
   const out: string[] = [];
@@ -139,6 +161,7 @@ export function diffContract(routes: RouteLike[], spec: Spec): ContractDiff {
     const codes = Object.keys(op.responses ?? {});
     if (r.status !== undefined && !codes.includes(String(r.status))) shapeMismatches.push(`${key}  success status ${r.status} not documented (spec has ${codes.join(', ') || 'none'})`);
     if (r.idempotent && !documentsIdempotencyKey([...(op.parameters ?? []), ...shared])) shapeMismatches.push(`${key}  @Idempotent but the Idempotency-Key header is not documented`);
+    for (const problem of responseGaps(op)) shapeMismatches.push(`${key}  ${problem}`);
     if (r.body) {
       const schema = op.requestBody?.content?.['application/json']?.schema;
       if (!schema) shapeMismatches.push(`${key}  request body not documented`);

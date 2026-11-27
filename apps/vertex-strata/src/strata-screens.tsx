@@ -147,7 +147,7 @@ function BankingScreen() {
       });
       if (error) throw problemOf(error);
       // The spec does not describe this response body yet (GAP-03); the API returns these counts.
-      return data as unknown as { lines?: number; matched?: number; suggested?: number; unmatched?: number };
+      return data satisfies { lines?: number; matched?: number; suggested?: number; unmatched?: number };
     },
   });
 

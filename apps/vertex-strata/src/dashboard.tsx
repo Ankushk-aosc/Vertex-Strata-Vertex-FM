@@ -101,7 +101,7 @@ export function StrataDashboardPage() {
     queryFn: async () => {
       const { data, error } = await api.GET('/strata/dashboard', { params: { query: schemeId ? { schemeId } : {} } });
       if (error || !data) throw problemOf(error);
-      return data as unknown as DashboardData;
+      return data satisfies DashboardData;
     },
   });
 
@@ -246,7 +246,7 @@ export function AgedDebtorsPage() {
         params: { query: { schemeId: activeSchemeId, excludeUnpresented, format: 'json' } },
       });
       if (error || !data) throw problemOf(error);
-      return data as unknown as AgedDebtorsReport;
+      return data satisfies AgedDebtorsReport;
     },
   });
 

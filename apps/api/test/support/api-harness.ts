@@ -8,6 +8,7 @@ import { AppModule } from '../../src/app.module';
 import { createApp } from '../../src/bootstrap';
 import { connectAsApp } from '../db/helpers';
 import { LogCapture } from './log-capture';
+import { assertResponseContract, attachResponseContract } from './response-contract';
 import { type TestIssuer, addMembership, asTenant, createActiveTenant, createIdentity, startTestIssuer } from './test-issuer';
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -37,6 +38,7 @@ export async function startHarness(options: { tenants?: number; module?: any } =
   process.env.OIDC_JWKS_URL = issuer.jwksUrl;
   const logs = new LogCapture();
   const app = await createApp({ module: options.module ?? AppModule, logDestination: logs });
+  attachResponseContract(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 
@@ -87,6 +89,7 @@ export async function startHarness(options: { tenants?: number; module?: any } =
       await app.close();
       await issuer.close();
       await db.end();
+      assertResponseContract();
     },
   };
 }

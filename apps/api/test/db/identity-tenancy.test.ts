@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { KeycloakAdmin } from '../../src/auth/keycloak-admin';
 import { createApp } from '../../src/bootstrap';
 import { LogCapture } from '../support/log-capture';
+import { assertResponseContract, attachResponseContract } from '../support/response-contract';
 import { type TestIdentity, type TestIssuer, asTenant, createActiveTenant, createIdentity, startTestIssuer } from '../support/test-issuer';
 import { connectAsApp } from './helpers';
 
@@ -64,6 +65,7 @@ beforeAll(async () => {
   process.env.OIDC_JWKS_URL = issuer.jwksUrl;
   process.env.AUTH_ROLE_CACHE_SECONDS = '0';
   app = await createApp({ logDestination: new LogCapture() });
+  attachResponseContract(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   // Logout revokes sessions through Keycloak's admin API. CI runs no Keycloak, and an empty
@@ -75,6 +77,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app?.close();
+  assertResponseContract();
   for (const t of createdTenants) {
     await asTenant(db, t, 'DELETE FROM platform.sessions_audit').catch(() => undefined);
     await asTenant(db, t, 'DELETE FROM platform.user_invites').catch(() => undefined);

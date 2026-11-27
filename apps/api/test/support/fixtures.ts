@@ -1,0 +1,41 @@
+/**
+ * One of every main entity in a harness tenant (scheme, lots, contact, ownership, FM register, asset, supplier, request,
+ * work order and approval, budget through levy run, bank account, AI conversation, plans, document). Used by the
+ * tenant-isolation tests and the response-contract coverage test. Ids land in `into`, keyed by kind.
+ */
+import type { Harness } from './api-harness';
+
+export async function seedFixtures(h: Harness, tenant: number, into: Record<string, string>, label: string) {
+  const c = (method: 'POST' | 'PUT', url: string, body: unknown, role = 'tenant_admin') => h.call(method, url, { role, tenant, body });
+  const ok = async (p: ReturnType<typeof c>) => {
+    const r = await p;
+    if (r.statusCode >= 300) throw new Error(`${r.statusCode} ${r.body}`);
+    return r.json();
+  };
+  into.scheme = (await ok(c('POST', '/strata/schemes', { name: `${label} Harbour View`, registrationNo: 'CTS 50123', jurisdiction: 'AU-QLD', address: {}, levyFrequency: 'quarterly', firstDueDate: '2026-07-01' }))).id;
+  into.lot = (await ok(c('POST', `/strata/schemes/${into.scheme}/lots`, { lotNumber: '1', entitlement: 10 }))).id;
+  into.lot2 = (await ok(c('POST', `/strata/schemes/${into.scheme}/lots`, { lotNumber: '2', entitlement: 10 }))).id;
+  into.contact = (await ok(c('POST', '/contacts', { kind: 'person', firstName: label, lastName: 'Owner' }))).id;
+  into.ownership = (await ok(c('POST', `/strata/lots/${into.lot}/ownerships`, { contactId: into.contact, validFrom: '2020-01-01' }))).id;
+  into.region = (await ok(c('POST', '/fm/regions', { name: `${label} Metro` }))).id;
+  into.client = (await ok(c('POST', '/fm/clients', { name: `${label} Acme` }))).id;
+  into.property = (await ok(c('POST', '/fm/properties', { name: `${label} Site`, regionId: into.region, clientId: into.client }))).id;
+  into.location = (await ok(c('POST', `/fm/properties/${into.property}/locations`, { name: 'Building', type: 'building' }))).id;
+  into.assetType = (await ok(c('POST', '/fm/asset-types', { name: `${label} Pump`, category: 'Hydraulics', defaultUsefulLifeYears: 15 }, 'fm_manager'))).id;
+  into.asset = (await ok(c('POST', '/fm/assets', { propertyId: into.property, assetTypeId: into.assetType, code: `${label}-A1`, name: 'Pump' }, 'fm_manager'))).id;
+  into.supplier = (await ok(c('POST', '/suppliers', { name: `${label} Electrical`, trades: ['electrical'] }))).id;
+  into.request = (await ok(c('POST', '/fm/service-requests', { propertyId: into.property, category: 'plumbing', description: `${label} leak` }, 'fm_coordinator'))).id;
+  into.workOrder = (await ok(c('POST', '/fm/work-orders', { propertyId: into.property, priority: 'P3', category: 'plumbing', description: `${label} job`, nte: { amountCents: 10_000 } }, 'fm_coordinator'))).id;
+  into.approval = (await ok(c('POST', `/fm/work-orders/${into.workOrder}/approval-requests`, { costEstimate: { amountCents: 20_000 } }, 'fm_coordinator'))).approval.id;
+  into.budget = (await ok(c('POST', `/strata/schemes/${into.scheme}/budgets`, { fiscalYear: 2027, lines: [{ fund: 'admin', accountCode: '5100', amountCents: 400_000 }] }, 'strata_manager'))).id;
+  await ok(c('POST', `/strata/budgets/${into.budget}/propose`, {}, 'strata_manager'));
+  await ok(c('POST', `/strata/budgets/${into.budget}/approve`, {}, 'strata_manager'));
+  const levyRunRes = await ok(c('POST', `/strata/schemes/${into.scheme}/levy-runs`, { periodDueDate: '2026-07-01' }, 'strata_manager'));
+  into.levyRun = levyRunRes.id;
+  into.levyNotice = levyRunRes.notices[0].id;
+  into.bankAccount = (await h.call('GET', `/strata/schemes/${into.scheme}/bank-accounts`, { role: 'strata_accountant', tenant })).json().data[0].id;
+  into.conversation = (await ok(c('POST', '/ai/conversations', { product: 'strata' }, 'strata_manager'))).id;
+  into.assetPlan = (await ok(c('POST', '/fm/asset-plans', { name: `${label} 10yr`, startYear: 2026, propertyId: into.property }, 'fm_manager'))).id;
+  into.maintenancePlan = (await ok(c('POST', '/fm/maintenance-plans', { name: `${label} Monthly Pump`, targetType: 'asset', targetId: into.asset, propertyId: into.property, rrule: 'FREQ=MONTHLY;INTERVAL=1' }, 'fm_manager'))).id;
+  into.document = (await ok(c('POST', '/documents', { title: `${label} by-laws`, kind: 'by_law', mime: 'application/pdf', sizeBytes: 10, sha256: 'a'.repeat(64), links: [{ entityType: 'scheme', entityId: into.scheme }] }))).document.id;
+}

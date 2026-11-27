@@ -34,6 +34,6 @@ describe('API contract (OPENAPI.yaml) matches the registered routes', () => {
     expect(diff.undocumented, 'routes missing from OPENAPI.yaml').toEqual([]);
     expect(diff.unimplemented, 'OPENAPI.yaml operations with no route (mark designed-only ones x-planned: true)').toEqual([]);
     expect(diff.permissionMismatches, 'x-permission must equal the route’s @Permission (`public` for @Public)').toEqual([]);
-    expect(diff.shapeMismatches, 'document the success status, the Idempotency-Key header (@Idempotent), and the validated body/query fields').toEqual([]);
+    expect(diff.shapeMismatches, 'document the success status and its response body, the Idempotency-Key header (@Idempotent), and the validated body/query fields').toEqual([]);
   });
 });
