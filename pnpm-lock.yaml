@@ -130,6 +130,9 @@ importers:
       '@vertex/web-platform':
         specifier: workspace:*
         version: link:../../packages/web-platform
+      lucide-react:
+        specifier: 0.475.0
+        version: 0.475.0(react@18.3.1)
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -185,6 +188,9 @@ importers:
       '@vertex/web-platform':
         specifier: workspace:*
         version: link:../../packages/web-platform
+      lucide-react:
+        specifier: 0.475.0
+        version: 0.475.0(react@18.3.1)
       react:
         specifier: ^18.3.1
         version: 18.3.1

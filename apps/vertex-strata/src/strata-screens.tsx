@@ -33,7 +33,7 @@ function useSchemeOptions() {
 
 function SchemePicker({ schemes, value, onChange }: { schemes: SchemeItem[]; value: string; onChange: (id: string) => void }) {
   return (
-    <select aria-label="Select scheme" className="rounded border border-slate-300 bg-white px-2 py-1 text-sm" value={value} onChange={(e) => onChange(e.target.value)}>
+    <select aria-label="Select scheme" className="vx-input" value={value} onChange={(e) => onChange(e.target.value)}>
       {schemes.map((s) => (
         <option key={s.id} value={s.id}>
           {s.name} ({s.registrationNo})
@@ -92,7 +92,7 @@ function ReceiptsScreen() {
         <form onSubmit={(e) => receipt.mutate(e)} className="max-w-md space-y-4 rounded-md border border-slate-200 bg-white p-4">
           <label className="block text-sm">
             Lot
-            <select className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-sm" value={activeLot} onChange={(e) => setLotId(e.target.value)}>
+            <select className="vx-input mt-1 w-full" value={activeLot} onChange={(e) => setLotId(e.target.value)}>
               {lots.data.map((l) => (
                 <option key={l.id} value={l.id}>
                   Lot {l.lotNumber}
@@ -103,9 +103,9 @@ function ReceiptsScreen() {
           </label>
           <label className="block text-sm">
             Amount (AUD)
-            <input required type="number" min="0.01" step="0.01" className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-sm" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <input required type="number" min="0.01" step="0.01" className="vx-input mt-1 w-full" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
-          <button type="submit" className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white" disabled={receipt.isPending}>
+          <button type="submit" className="vx-btn vx-btn-primary" disabled={receipt.isPending}>
             {receipt.isPending ? 'Saving...' : 'Record receipt'}
           </button>
           {receipt.isError && <p role="alert" className="text-xs text-rose-700">{problemOf(receipt.error).detail ?? 'Failed to record receipt'}</p>}
@@ -164,7 +164,7 @@ function BankingScreen() {
         <form onSubmit={(e) => importStmt.mutate(e)} className="max-w-xl space-y-4 rounded-md border border-slate-200 bg-white p-4">
           <label className="block text-sm">
             Bank account
-            <select className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-sm" value={activeAccount} onChange={(e) => setAccountId(e.target.value)}>
+            <select className="vx-input mt-1 w-full" value={activeAccount} onChange={(e) => setAccountId(e.target.value)}>
               {accounts.data.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.bank} {a.bsb} ••••{a.accountLast4}
@@ -174,9 +174,9 @@ function BankingScreen() {
           </label>
           <label className="block text-sm">
             CSV statement (header: {STATEMENT_CSV_HEADER})
-            <textarea rows={6} className="mt-1 w-full rounded border border-slate-300 px-2 py-1 font-mono text-xs" value={csv} onChange={(e) => setCsv(e.target.value)} />
+            <textarea rows={6} className="vx-input mt-1 w-full font-mono text-xs" value={csv} onChange={(e) => setCsv(e.target.value)} />
           </label>
-          <button type="submit" className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white" disabled={importStmt.isPending}>
+          <button type="submit" className="vx-btn vx-btn-primary" disabled={importStmt.isPending}>
             {importStmt.isPending ? 'Importing...' : 'Import CSV statement'}
           </button>
           {importStmt.isError && <p role="alert" className="text-xs text-rose-700">{problemOf(importStmt.error).detail ?? 'Import failed'}</p>}
@@ -218,13 +218,13 @@ function InvoicesScreen() {
         <SchemePicker schemes={schemes.data ?? []} value={activeId} onChange={setSelected} />
       </div>
       {invoices.isPending ? <Skeleton label="Loading invoices" /> : invoices.isError ? <ErrorState problem={invoices.error as never} onRetry={() => void invoices.refetch()} /> : (
-        <div className="rounded-md border border-slate-200 bg-white p-4">
+        <div className="vx-card p-5">
           {invoices.data.length === 0 ? (
             <EmptyState title="No supplier invoices" />
           ) : (
-            <table className="w-full text-left text-sm">
+            <table className="vx-table">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
+                <tr>
                   <th className="py-2">Invoice #</th>
                   <th className="py-2">Date</th>
                   <th className="py-2">Status</th>
@@ -233,7 +233,7 @@ function InvoicesScreen() {
               </thead>
               <tbody>
                 {invoices.data.map((i) => (
-                  <tr key={i.id} className="border-b border-slate-100">
+                  <tr key={i.id}>
                     <td className="py-2">{i.invoiceNo}</td>
                     <td className="py-2">{i.invoiceDate}</td>
                     <td className="py-2">{i.status}</td>

@@ -40,14 +40,14 @@ function TrialBalancePanel({ schemeId }: { schemeId: string }) {
   });
 
   return (
-    <section aria-labelledby="tb-heading" className="space-y-3 rounded-md border border-slate-200 bg-white p-4">
+    <section aria-labelledby="tb-heading" className="vx-card space-y-3 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="tb-heading" className="text-base font-semibold">
+        <h2 id="tb-heading" className="text-base font-semibold text-heading">
           Trial balance
         </h2>
         <label className="inline-flex items-center gap-2 text-sm">
           As at
-          <input type="date" className="rounded border border-slate-300 px-2 py-1 text-sm" value={asAt} onChange={(e) => setAsAt(e.target.value)} />
+          <input type="date" className="vx-input" value={asAt} onChange={(e) => setAsAt(e.target.value)} />
         </label>
       </div>
       {tb.isPending ? (
@@ -58,9 +58,9 @@ function TrialBalancePanel({ schemeId }: { schemeId: string }) {
         <EmptyState title="No accounts in this scheme" />
       ) : (
         <>
-          <table className="w-full text-left text-sm">
+          <table className="vx-table">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
+              <tr>
                 <th className={cell}>Code</th>
                 <th className={cell}>Account</th>
                 <th className={cell}>Type</th>
@@ -70,7 +70,7 @@ function TrialBalancePanel({ schemeId }: { schemeId: string }) {
             </thead>
             <tbody>
               {tb.data.accounts.map((a) => (
-                <tr key={a.code} className="border-b border-slate-100">
+                <tr key={a.code}>
                   <td className={cell}>{a.code}</td>
                   <td className={cell}>{a.name}</td>
                   <td className={cell}>{a.type}</td>
@@ -124,8 +124,8 @@ function LotLedgerPanel({ schemeId }: { schemeId: string }) {
   });
 
   return (
-    <section aria-labelledby="lot-ledger-heading" className="space-y-3 rounded-md border border-slate-200 bg-white p-4">
-      <h2 id="lot-ledger-heading" className="text-base font-semibold">
+    <section aria-labelledby="lot-ledger-heading" className="vx-card space-y-3 p-5">
+      <h2 id="lot-ledger-heading" className="text-base font-semibold text-heading">
         Lot ledger
       </h2>
       {lots.isPending ? (
@@ -139,7 +139,7 @@ function LotLedgerPanel({ schemeId }: { schemeId: string }) {
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <label className="inline-flex items-center gap-2">
               Lot
-              <select className="rounded border border-slate-300 bg-white px-2 py-1 text-sm" value={activeLot} onChange={(e) => setLotId(e.target.value)}>
+              <select className="vx-input" value={activeLot} onChange={(e) => setLotId(e.target.value)}>
                 {lots.data.map((l) => (
                   <option key={l.id} value={l.id}>
                     Lot {l.lotNumber}
@@ -150,11 +150,11 @@ function LotLedgerPanel({ schemeId }: { schemeId: string }) {
             </label>
             <label className="inline-flex items-center gap-2">
               From
-              <input type="date" className="rounded border border-slate-300 px-2 py-1 text-sm" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <input type="date" className="vx-input" value={from} onChange={(e) => setFrom(e.target.value)} />
             </label>
             <label className="inline-flex items-center gap-2">
               To
-              <input type="date" className="rounded border border-slate-300 px-2 py-1 text-sm" value={to} onChange={(e) => setTo(e.target.value)} />
+              <input type="date" className="vx-input" value={to} onChange={(e) => setTo(e.target.value)} />
             </label>
           </div>
           {ledger.isPending ? (
@@ -167,9 +167,9 @@ function LotLedgerPanel({ schemeId }: { schemeId: string }) {
               {ledger.data.lines.length === 0 ? (
                 <EmptyState title="No ledger lines in this period" />
               ) : (
-                <table className="w-full text-left text-sm">
+                <table className="vx-table">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-500">
+                    <tr>
                       <th className={cell}>Date</th>
                       <th className={cell}>Type</th>
                       <th className={cell}>Fund</th>
@@ -181,7 +181,7 @@ function LotLedgerPanel({ schemeId }: { schemeId: string }) {
                   </thead>
                   <tbody>
                     {ledger.data.lines.map((l, i) => (
-                      <tr key={`${l.date}-${i}`} className="border-b border-slate-100">
+                      <tr key={`${l.date}-${i}`}>
                         <td className={cell}>{l.date}</td>
                         <td className={cell}>{l.type}</td>
                         <td className={cell}>{l.fund ?? ''}</td>

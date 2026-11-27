@@ -156,7 +156,7 @@ export function LeviesPage() {
         </div>
 
         {actionErr && (
-          <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+          <p role="alert" className="vx-alert-error">
             {actionErr}
           </p>
         )}
@@ -167,7 +167,7 @@ export function LeviesPage() {
           <>
             {perms.has('strata.budget.edit') && (
               <section className="space-y-3">
-                <h2 className="text-lg font-medium">Budgets</h2>
+                <h2 className="text-lg font-semibold text-heading">Budgets</h2>
                 {budgets.isPending ? (
                   <Skeleton label="Loading budgets" />
                 ) : budgets.isError ? (
@@ -175,9 +175,9 @@ export function LeviesPage() {
                 ) : budgets.data.length === 0 ? (
                   <EmptyState title="No budgets for this scheme" help="Create a draft budget below." />
                 ) : (
-                  <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-                    <table className="min-w-full divide-y divide-slate-200 text-sm">
-                      <thead className="bg-slate-50 text-left text-xs font-medium uppercase text-slate-600">
+                  <div className="vx-table-wrap">
+                    <table className="vx-table">
+                      <thead>
                         <tr>
                           <th className="px-4 py-2">Fiscal Year</th>
                           <th className="px-4 py-2">Status</th>
@@ -186,7 +186,7 @@ export function LeviesPage() {
                           <th className="px-4 py-2">Actions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody>
                         {budgets.data.map((b) => (
                           <tr key={b.id}>
                             <td className="px-4 py-2 font-medium">FY {b.fiscalYear}</td>
@@ -224,17 +224,17 @@ export function LeviesPage() {
                   <div className="w-full text-sm font-medium">New draft budget</div>
                   <label className="text-sm">
                     Fiscal year
-                    <input name="fiscalYear" type="number" defaultValue={2026} required className="mt-1 block w-28 rounded border border-slate-300 px-2.5 py-1.5" />
+                    <input name="fiscalYear" type="number" defaultValue={2026} required className="vx-input mt-1 block w-28" />
                   </label>
                   <label className="text-sm">
                     Admin fund ($)
-                    <input name="adminDollars" type="number" min={0} step="0.01" defaultValue={10000} required className="mt-1 block w-32 rounded border border-slate-300 px-2.5 py-1.5" />
+                    <input name="adminDollars" type="number" min={0} step="0.01" defaultValue={10000} required className="vx-input mt-1 block w-32" />
                   </label>
                   <label className="text-sm">
                     Capital works ($)
-                    <input name="capitalDollars" type="number" min={0} step="0.01" defaultValue={5000} required className="mt-1 block w-32 rounded border border-slate-300 px-2.5 py-1.5" />
+                    <input name="capitalDollars" type="number" min={0} step="0.01" defaultValue={5000} required className="vx-input mt-1 block w-32" />
                   </label>
-                  <button type="submit" disabled={createBudget.isPending} className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+                  <button type="submit" disabled={createBudget.isPending} className="vx-btn vx-btn-primary">
                     Create budget
                   </button>
                 </form>
@@ -243,7 +243,7 @@ export function LeviesPage() {
 
             <section className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-medium">Levy schedule & runs</h2>
+                <h2 className="text-lg font-semibold text-heading">Levy schedule & runs</h2>
                 {perms.has('strata.levy.issue') && (
                   <div className="flex items-center gap-2">
                     <label className="text-sm">
@@ -274,9 +274,9 @@ export function LeviesPage() {
               ) : schedules.data.length === 0 ? (
                 <EmptyState title="No levy schedules yet" help="Approve a budget to generate levy instalments." />
               ) : (
-                <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-                  <table className="min-w-full divide-y divide-slate-200 text-sm">
-                    <thead className="bg-slate-50 text-left text-xs font-medium uppercase text-slate-600">
+                <div className="vx-table-wrap">
+                  <table className="vx-table">
+                    <thead>
                       <tr>
                         <th className="px-4 py-2">Instalment</th>
                         <th className="px-4 py-2">Due Date</th>
@@ -284,7 +284,7 @@ export function LeviesPage() {
                         <th className="px-4 py-2 text-right">Total</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody>
                       {schedules.data.map((s) => (
                         <tr key={s.id}>
                           <td className="px-4 py-2 font-medium">#{s.instalment}</td>
@@ -411,7 +411,7 @@ export function ArrearsPage() {
         </div>
 
         {err && (
-          <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+          <p role="alert" className="vx-alert-error">
             {err}
           </p>
         )}
@@ -425,9 +425,9 @@ export function ArrearsPage() {
         ) : cases.data.length === 0 ? (
           <EmptyState title="No arrears cases" help="All lots in this scheme are up to date." />
         ) : (
-          <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-medium uppercase text-slate-600">
+          <div className="vx-table-wrap">
+            <table className="vx-table">
+              <thead>
                 <tr>
                   <th className="px-4 py-2">Lot</th>
                   <th className="px-4 py-2">Owner</th>
@@ -437,7 +437,7 @@ export function ArrearsPage() {
                   <th className="px-4 py-2">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {cases.data.map((c) => (
                   <tr key={c.id}>
                     <td className="px-4 py-2 font-medium">{c.lotNumber ? `Lot ${c.lotNumber}` : c.lotId}</td>

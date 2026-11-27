@@ -102,5 +102,5 @@ The ZIPs contain a real person's name, photo (`ishika-avatar.png`) and email in 
 | Step | Scope | Status |
 |---|---|---|
 | UX-01 | Design tokens, bundled font, icons, shared shell, login, home and system pages, shared-ui restyle | PARTIAL: built and tested (typecheck, lint, all package tests, both app builds); not yet checked in a running browser |
-| UX-02 | Strata screens restyle, KPI tiles and charts on real data | NOT STARTED |
+| UX-02 | Strata screens restyle, KPI tiles and charts on real data | PARTIAL: dashboard (hero, KPI tiles, arrears-ageing bars, top schemes, needs-attention), Aged Debtors (total tiles, API CSV/PDF download), and shared vx-* buttons, inputs, tables, cards on every Strata screen. Built and tested; not yet checked in a running browser. Charts are CSS bars, not Recharts: the data is a few categorical amounts and the API returns no history, so no trend chart. |
 | UX-03 | FM screens restyle, KPI tiles, charts and planner heatmap on real data | NOT STARTED |

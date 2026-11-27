@@ -86,8 +86,8 @@ function NewSchemeForm({ onCreated, onCancel }: { onCreated: () => void; onCance
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-md border border-slate-200 bg-white p-4">
-      <h2 className="text-lg font-medium">New scheme</h2>
+    <form onSubmit={submit} className="vx-card space-y-3 p-5">
+      <h2 className="text-lg font-semibold text-heading">New scheme</h2>
       {error && (
         <p role="alert" className="text-sm text-red-700">
           {error}
@@ -96,19 +96,19 @@ function NewSchemeForm({ onCreated, onCancel }: { onCreated: () => void; onCance
       <div className="grid gap-3 md:grid-cols-3">
         <label className="text-sm">
           Name
-          <input name="name" required className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" />
+          <input name="name" required className="vx-input mt-1 w-full" />
         </label>
         <label className="text-sm">
           Registration No
-          <input name="registrationNo" required placeholder="SP-12345" className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" />
+          <input name="registrationNo" required placeholder="SP-12345" className="vx-input mt-1 w-full" />
         </label>
         <label className="text-sm">
           Jurisdiction
-          <input name="jurisdiction" defaultValue="AU-QLD" required className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" />
+          <input name="jurisdiction" defaultValue="AU-QLD" required className="vx-input mt-1 w-full" />
         </label>
         <label className="text-sm">
           Levy frequency
-          <select name="levyFrequency" defaultValue="quarterly" className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5">
+          <select name="levyFrequency" defaultValue="quarterly" className="vx-input mt-1 w-full">
             <option value="monthly">Monthly</option>
             <option value="quarterly">Quarterly</option>
             <option value="half_yearly">Half-yearly</option>
@@ -117,30 +117,30 @@ function NewSchemeForm({ onCreated, onCancel }: { onCreated: () => void; onCance
         </label>
         <label className="text-sm">
           First due date
-          <input name="firstDueDate" type="date" required defaultValue="2026-07-01" className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" />
+          <input name="firstDueDate" type="date" required defaultValue="2026-07-01" className="vx-input mt-1 w-full" />
         </label>
         <label className="text-sm">
           Street address
-          <input name="line1" placeholder="10 Harbour St" className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" />
+          <input name="line1" placeholder="10 Harbour St" className="vx-input mt-1 w-full" />
         </label>
         <label className="text-sm">
           Suburb
-          <input name="suburb" className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" />
+          <input name="suburb" className="vx-input mt-1 w-full" />
         </label>
         <label className="text-sm">
           State
-          <input name="state" defaultValue="QLD" className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" />
+          <input name="state" defaultValue="QLD" className="vx-input mt-1 w-full" />
         </label>
         <label className="text-sm">
           Postcode
-          <input name="postcode" defaultValue="4000" className="mt-1 w-full rounded border border-slate-300 px-2.5 py-1.5" />
+          <input name="postcode" defaultValue="4000" className="vx-input mt-1 w-full" />
         </label>
       </div>
       <div className="flex gap-2">
-        <button type="submit" disabled={busy} className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+        <button type="submit" disabled={busy} className="vx-btn vx-btn-primary">
           {busy ? 'Creating…' : 'Create scheme'}
         </button>
-        <button type="button" onClick={onCancel} className="rounded border border-slate-300 px-3 py-1.5 text-sm">
+        <button type="button" onClick={onCancel} className="vx-btn vx-btn-secondary">
           Cancel
         </button>
       </div>
@@ -329,7 +329,7 @@ export function SchemeDetailPage() {
       </div>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-medium">Lots</h2>
+        <h2 className="text-lg font-semibold text-heading">Lots</h2>
         {!perms.has('strata.lot.read') ? (
           <EmptyState title="Lots access restricted" help="You do not have permission to view lots." />
         ) : lots.isPending ? (
@@ -339,9 +339,9 @@ export function SchemeDetailPage() {
         ) : lots.data.length === 0 ? (
           <EmptyState title="No lots in this scheme" help="Add a lot below to assign owners and apportion levies." />
         ) : (
-          <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-medium uppercase text-slate-600">
+          <div className="vx-table-wrap">
+            <table className="vx-table">
+              <thead>
                 <tr>
                   <th className="px-4 py-2">Lot</th>
                   <th className="px-4 py-2">Unit</th>
@@ -351,7 +351,7 @@ export function SchemeDetailPage() {
                   <th className="px-4 py-2">Owners</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {lots.data.map((l) => (
                   <tr key={l.id} className={selectedLot?.id === l.id ? 'bg-slate-50' : ''}>
                     <td className="px-4 py-2 font-medium">Lot {l.lotNumber}</td>
@@ -383,26 +383,26 @@ export function SchemeDetailPage() {
             {lotErr && <p role="alert" className="w-full text-sm text-red-700">{lotErr}</p>}
             <label className="text-sm">
               Lot number
-              <input name="lotNumber" required className="mt-1 block w-28 rounded border border-slate-300 px-2.5 py-1.5" />
+              <input name="lotNumber" required className="vx-input mt-1 block w-28" />
             </label>
             <label className="text-sm">
               Unit label
-              <input name="unitLabel" placeholder="Unit 1" className="mt-1 block w-36 rounded border border-slate-300 px-2.5 py-1.5" />
+              <input name="unitLabel" placeholder="Unit 1" className="vx-input mt-1 block w-36" />
             </label>
             <label className="text-sm">
               Entitlement
-              <input name="entitlement" type="number" min={1} required defaultValue={100} className="mt-1 block w-28 rounded border border-slate-300 px-2.5 py-1.5" />
+              <input name="entitlement" type="number" min={1} required defaultValue={100} className="vx-input mt-1 block w-28" />
             </label>
             <label className="text-sm">
               Type
-              <select name="lotType" defaultValue="residential" className="mt-1 block rounded border border-slate-300 px-2.5 py-1.5">
+              <select name="lotType" defaultValue="residential" className="vx-input mt-1 block">
                 <option value="residential">Residential</option>
                 <option value="commercial">Commercial</option>
                 <option value="parking">Parking</option>
                 <option value="storage">Storage</option>
               </select>
             </label>
-            <button type="submit" disabled={createLot.isPending} className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+            <button type="submit" disabled={createLot.isPending} className="vx-btn vx-btn-primary">
               {createLot.isPending ? 'Adding…' : 'Add lot'}
             </button>
           </form>
@@ -410,9 +410,9 @@ export function SchemeDetailPage() {
       </section>
 
       {selectedLot && perms.has('strata.contact.manage') && (
-        <section className="space-y-3 rounded-md border border-slate-200 bg-white p-4">
+        <section className="vx-card space-y-3 p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-medium">Owners — Lot {selectedLot.lotNumber}</h2>
+            <h2 className="text-lg font-semibold text-heading">Owners — Lot {selectedLot.lotNumber}</h2>
             <button type="button" onClick={() => setSelectedLot(null)} className="text-sm underline">
               Close
             </button>
@@ -452,7 +452,7 @@ export function SchemeDetailPage() {
           <form onSubmit={(e) => { e.preventDefault(); assignOwner.mutate(new FormData(e.currentTarget)); }} className="flex flex-wrap items-end gap-3 border-t border-slate-200 pt-3">
             <label className="text-sm">
               Contact
-              <select name="contactId" required className="mt-1 block rounded border border-slate-300 px-2.5 py-1.5">
+              <select name="contactId" required className="vx-input mt-1 block">
                 <option value="">Select contact…</option>
                 {(contacts.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
@@ -463,11 +463,11 @@ export function SchemeDetailPage() {
             </label>
             <label className="text-sm">
               Valid from
-              <input name="validFrom" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="mt-1 block rounded border border-slate-300 px-2.5 py-1.5" />
+              <input name="validFrom" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="vx-input mt-1 block" />
             </label>
             <label className="text-sm">
               Type
-              <select name="ownershipType" defaultValue="owner_occupier" className="mt-1 block rounded border border-slate-300 px-2.5 py-1.5">
+              <select name="ownershipType" defaultValue="owner_occupier" className="vx-input mt-1 block">
                 <option value="owner_occupier">Owner occupier</option>
                 <option value="investor">Investor</option>
                 <option value="company">Company</option>
@@ -475,9 +475,9 @@ export function SchemeDetailPage() {
             </label>
             <label className="text-sm">
               Share %
-              <input name="sharePct" type="number" min={1} max={100} defaultValue={100} className="mt-1 block w-20 rounded border border-slate-300 px-2.5 py-1.5" />
+              <input name="sharePct" type="number" min={1} max={100} defaultValue={100} className="vx-input mt-1 block w-20" />
             </label>
-            <button type="submit" disabled={assignOwner.isPending} className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+            <button type="submit" disabled={assignOwner.isPending} className="vx-btn vx-btn-primary">
               Assign owner
             </button>
           </form>
@@ -529,21 +529,21 @@ export function OwnersPage() {
           {err && <p role="alert" className="w-full text-sm text-red-700">{err}</p>}
           <label className="text-sm">
             First name
-            <input name="firstName" required className="mt-1 block rounded border border-slate-300 px-2.5 py-1.5" />
+            <input name="firstName" required className="vx-input mt-1 block" />
           </label>
           <label className="text-sm">
             Last name
-            <input name="lastName" required className="mt-1 block rounded border border-slate-300 px-2.5 py-1.5" />
+            <input name="lastName" required className="vx-input mt-1 block" />
           </label>
           <label className="text-sm">
             Email
-            <input name="email" type="email" className="mt-1 block rounded border border-slate-300 px-2.5 py-1.5" />
+            <input name="email" type="email" className="vx-input mt-1 block" />
           </label>
           <label className="text-sm">
             Phone
-            <input name="phone" className="mt-1 block rounded border border-slate-300 px-2.5 py-1.5" />
+            <input name="phone" className="vx-input mt-1 block" />
           </label>
-          <button type="submit" disabled={createContact.isPending} className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50">
+          <button type="submit" disabled={createContact.isPending} className="vx-btn vx-btn-primary">
             {createContact.isPending ? 'Saving…' : 'Add contact'}
           </button>
         </form>
@@ -555,9 +555,9 @@ export function OwnersPage() {
         ) : contacts.data.length === 0 ? (
           <EmptyState title="No contacts yet" help="Add an owner contact above, then assign them to a lot." />
         ) : (
-          <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-medium uppercase text-slate-600">
+          <div className="vx-table-wrap">
+            <table className="vx-table">
+              <thead>
                 <tr>
                   <th className="px-4 py-2">Name</th>
                   <th className="px-4 py-2">Kind</th>
@@ -565,7 +565,7 @@ export function OwnersPage() {
                   <th className="px-4 py-2">Phone</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody>
                 {contacts.data.map((c) => (
                   <tr key={c.id}>
                     <td className="px-4 py-2 font-medium">{c.displayName ?? c.id}</td>
