@@ -4,7 +4,7 @@ import { smtpSend } from './channels';
 import { DEFAULT_TEMPLATES, render } from './notifications.service';
 
 /** A scripted SMTP server: records the client's commands and message, answers like Mailpit. */
-function fakeSmtp(opts: { rejectRcpt?: boolean } = {}) {
+function fakeSmtp(opts: { rejectRcpt?: boolean; rejectAuth?: boolean } = {}) {
   const lines: string[] = [];
   let data = '';
   const server = createServer((socket) => {
@@ -26,6 +26,7 @@ function fakeSmtp(opts: { rejectRcpt?: boolean } = {}) {
         }
         lines.push(line);
         if (line.startsWith('EHLO')) socket.write('250-fake\r\n250 SIZE 1000000\r\n');
+        else if (line.startsWith('AUTH PLAIN')) socket.write(opts.rejectAuth ? '535 5.7.8 authentication failed\r\n' : '235 2.7.0 authenticated\r\n');
         else if (line.startsWith('RCPT') && opts.rejectRcpt) socket.write('550 no such user\r\n');
         else if (line === 'DATA') {
           inData = true;
@@ -58,6 +59,30 @@ describe('smtpSend (minimal SMTP client for Mailpit)', () => {
     const s = await fakeSmtp({ rejectRcpt: true });
     close = s.close;
     await expect(smtpSend(s.url, 'no-reply@vertex.local', { to: 'nobody@example.test', subject: 's', text: 't' })).rejects.toThrow(/550/);
+  });
+  it('BACKEND_AUDIT S4: sends AUTH PLAIN after EHLO when the URL has credentials, and still returns the queue reply', async () => {
+    const s = await fakeSmtp();
+    close = s.close;
+    const url = s.url.replace('smtp://', 'smtp://relay%40vertex:s3cr%3At@');
+    const id = await smtpSend(url, 'no-reply@vertex.local', { to: 'olive@example.test', subject: 's', text: 't' });
+    expect(id).toBe('250 2.0.0 Ok: queued as ABC123');
+    expect(s.lines[0]).toBe('EHLO vertex.local');
+    expect(s.lines[1]).toBe(`AUTH PLAIN ${Buffer.from('\0relay@vertex\0s3cr:t').toString('base64')}`);
+    expect(s.lines.slice(2)).toEqual(['MAIL FROM:<no-reply@vertex.local>', 'RCPT TO:<olive@example.test>', 'DATA', 'QUIT']);
+  });
+
+  it('BACKEND_AUDIT S4: stops on a failed login, before any mail is sent', async () => {
+    const s = await fakeSmtp({ rejectAuth: true });
+    close = s.close;
+    await expect(smtpSend(s.url.replace('smtp://', 'smtp://relay:wrong@'), 'no-reply@vertex.local', { to: 'olive@example.test', subject: 's', text: 't' })).rejects.toThrow(/535/);
+    expect(s.lines.some((l) => l.startsWith('MAIL FROM'))).toBe(false);
+  });
+
+  it('BACKEND_AUDIT S4: smtps:// opens a TLS connection (a plain server does not complete the handshake)', async () => {
+    const s = await fakeSmtp();
+    close = s.close;
+    await expect(smtpSend(s.url.replace('smtp://', 'smtps://'), 'no-reply@vertex.local', { to: 'olive@example.test', subject: 's', text: 't' }, 2_000)).rejects.toThrow();
+    expect(s.lines).toEqual([]);
   });
 });
 
