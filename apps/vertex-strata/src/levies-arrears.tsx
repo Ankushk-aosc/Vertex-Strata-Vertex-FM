@@ -145,8 +145,9 @@ export function LeviesPage() {
   const issueLevyRun = useMutation({
     mutationFn: async () => {
       setActionErr(undefined);
+      // No Idempotency-Key: a run is unique per scheme and due date, so a repeat returns the existing run (200).
       const { error } = await api.POST('/strata/schemes/{id}/levy-runs', {
-        params: { path: { id: activeScheme }, header: { 'Idempotency-Key': crypto.randomUUID() } },
+        params: { path: { id: activeScheme } },
         body: { periodDueDate: dueDate },
       });
       if (error) throw problemOf(error);
@@ -395,7 +396,7 @@ export function ArrearsPage() {
       setErr(undefined);
       const { error } = await api.POST('/strata/arrears-cases/{id}/refer', {
         // A retried referral must not refer the debt twice (BACKEND_AUDIT M1).
-        params: { path: { id: caseId }, header: { 'Idempotency-Key': referKey } as never },
+        params: { path: { id: caseId }, header: { 'Idempotency-Key': referKey } },
       });
       if (error) throw problemOf(error);
       setReferCaseId(null);

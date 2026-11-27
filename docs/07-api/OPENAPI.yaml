@@ -23,6 +23,7 @@ paths:
   /me:
     get:
       tags: [Platform]
+      x-permission: authenticated
       summary: Current user, active tenant, role assignments
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Me'}}}}
@@ -31,13 +32,54 @@ paths:
   /notifications/unread-count:
     get:
       tags: [Platform]
+      x-permission: authenticated
       summary: Unread in-app notifications of the caller (VX-009)
       responses:
         '200': {description: OK, content: {application/json: {schema: {type: object, properties: {unread: {type: integer}}}}}}
+  /notifications:
+    get:
+      tags: [Platform]
+      x-permission: authenticated
+      summary: The caller’s in-app notifications
+      parameters:
+        - {name: unread, in: query, schema: {type: boolean}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /notifications/read-all:
+    post:
+      tags: [Platform]
+      x-permission: authenticated
+      summary: Mark all of the caller’s notifications read
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /notifications/{id}/read:
+    post:
+      tags: [Platform]
+      x-permission: authenticated
+      summary: Mark one of the caller’s notifications read
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /notifications/stream:
+    get:
+      tags: [Platform]
+      x-permission: authenticated
+      summary: 'Server-Sent Events: `unread` with {"unread": n} on connect and on change; heartbeat every 15 s'
+      responses:
+        '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 
   /me/tenant-switch:
     post:
       tags: [Platform]
+      x-permission: authenticated
       summary: Switch the active tenant (API_CATALOG.md; then refresh the token)
       requestBody:
         required: true
@@ -52,6 +94,7 @@ paths:
   /me/logout:
     post:
       tags: [Platform]
+      x-permission: authenticated
       summary: Revoke active user session and record logout in sessions_audit (GAP-02)
       responses:
         '200': {description: OK, content: {application/json: {schema: {type: object, properties: {loggedOut: {type: boolean}, keycloakRevoked: {type: boolean}}}}}}
@@ -60,6 +103,7 @@ paths:
   /platform/tenants:
     get:
       tags: [Platform]
+      x-permission: platform.tenant.manage
       summary: List all tenants (platform_admin only, GAP-01)
       parameters:
         - {name: status, in: query, schema: {type: string, enum: [provisioning, active, suspended, offboarding, deleted]}}
@@ -68,6 +112,7 @@ paths:
         '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
     post:
       tags: [Platform]
+      x-permission: platform.tenant.manage
       summary: Provision a new tenant (platform_admin only, GAP-01)
       requestBody:
         required: true
@@ -94,6 +139,7 @@ paths:
   /platform/tenants/{id}:
     get:
       tags: [Platform]
+      x-permission: platform.tenant.manage
       summary: Get tenant details (platform_admin only, GAP-01)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -103,6 +149,7 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
     patch:
       tags: [Platform]
+      x-permission: platform.tenant.manage
       summary: Update tenant configuration; SSO changes require step-up MFA (GAP-01)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -110,7 +157,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object}
+            schema: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 200}, products: {type: array, items: {type: string, enum: [strata, fm]}, minItems: 1}, timezone: {type: string, minLength: 1, maxLength: 64}, currency: {type: string, minLength: 3, maxLength: 3}, locale: {type: string, minLength: 2, maxLength: 16}, jurisdiction: {type: string, minLength: 2, maxLength: 16}, settings: {type: object, additionalProperties: {}}}}
       responses:
         '200': {description: OK}
         '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
@@ -119,6 +166,7 @@ paths:
   /platform/tenants/{id}/transitions:
     post:
       tags: [Platform]
+      x-permission: platform.tenant.manage
       summary: Transition tenant lifecycle status (GAP-01)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -139,6 +187,7 @@ paths:
   /platform/tenants/{id}/export:
     get:
       tags: [Platform]
+      x-permission: platform.tenant.manage
       summary: Export tenant summary for offboarding (GAP-01)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -148,23 +197,26 @@ paths:
   /identity/invites:
     get:
       tags: [Platform]
+      x-permission: platform.user.manage
       summary: List user invites for the active tenant (GAP-02)
       responses:
         '200': {description: OK}
     post:
       tags: [Platform]
+      x-permission: platform.user.manage
       summary: Create a magic-link user invite (GAP-02)
       requestBody:
         required: true
         content:
           application/json:
-            schema: {type: object}
+            schema: {type: object, properties: {email: {type: string, format: email}, name: {type: string, minLength: 1, maxLength: 200}, roles: {type: array, items: {type: object, properties: {role: {type: string, enum: [tenant_admin, strata_manager, strata_accountant, committee_member, owner, occupier, fm_manager, fm_coordinator, technician, contractor, fm_client, auditor]}, scopeType: {type: string, enum: [tenant, scheme, lot, region, property, supplier, client], default: tenant}, scopeId: {type: [string, 'null'], format: uuid}, approvalLimitCents: {type: [integer, 'null'], minimum: 0}}, required: [role], additionalProperties: false}, minItems: 1}}, required: [email, name, roles]}
       responses:
         '201': {description: Created}
 
   /identity/invites/accept:
     post:
       tags: [Platform]
+      x-permission: public
       security: []
       summary: Accept a one-time magic-link user invite (GAP-02)
       requestBody:
@@ -205,6 +257,7 @@ paths:
   /identity/api-clients/verify:
     post:
       tags: [Platform]
+      x-permission: public
       security: [{clientCredentials: []}]
       summary: The integration activates its pending registration (BACKEND_AUDIT S7)
       description: Called with the integration's own client-credentials token, whose `azp` must be the registered Keycloak client id, plus the one-time code from registration. Codes expire after 7 days and work once. A Keycloak client id can be active in one tenant only.
@@ -231,6 +284,7 @@ paths:
   /identity/home-realm:
     post:
       tags: [Platform]
+      x-permission: public
       security: []
       summary: Home-realm SSO discovery by email domain (GAP-02)
       requestBody:
@@ -244,6 +298,7 @@ paths:
   /identity/sessions-audit:
     get:
       tags: [Platform]
+      x-permission: platform.audit.read
       summary: List session audit events for the active tenant (GAP-02)
       responses:
         '200': {description: OK}
@@ -280,6 +335,17 @@ paths:
                   uploadUrl: {type: string, format: uri}
                   expiresAt: {type: string, format: date-time}
         '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [Common]
+      x-permission: document.read
+      summary: Documents attached to an entity
+      parameters:
+        - {name: entityType, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 30}}
+        - {name: entityId, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /documents/{id}/download:
     get:
       tags: [Platform]
@@ -290,10 +356,33 @@ paths:
         '200': {description: OK, content: {application/json: {schema: {type: object, properties: {url: {type: string, format: uri}, expiresAt: {type: string, format: date-time}}}}}}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {description: Document not yet scanned clean, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+  /documents/{id}/complete:
+    post:
+      tags: [Common]
+      x-permission: document.write
+      summary: Mark an upload complete and queue the virus scan
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '202': {description: Accepted, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /documents/{id}:
+    get:
+      tags: [Common]
+      x-permission: document.read
+      summary: Document metadata and, once clean, a short-lived download URL
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
 
   /audit-events:
     get:
       tags: [Platform]
+      x-planned: true
       x-permission: platform.audit.read
       parameters:
         - {name: entityType, in: query, required: true, schema: {type: string}}
@@ -306,6 +395,7 @@ paths:
   /search:
     get:
       tags: [Platform]
+      x-permission: authenticated
       parameters:
         - {name: q, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 100}}
         - {name: types, in: query, schema: {type: string, description: 'comma list e.g. scheme,lot,contact,asset,work_order,document'}}
@@ -319,10 +409,19 @@ paths:
                 type: object
                 properties:
                   data: {type: array, items: {type: object, properties: {entityType: {type: string}, entityId: {type: string, format: uuid}, title: {type: string}, subtitle: {type: string}, href: {type: string}}}}
+  /search/reindex:
+    post:
+      tags: [Platform]
+      x-permission: platform.settings.manage
+      summary: Rebuild the tenant’s search index
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 
   /imports:
     post:
       tags: [Platform]
+      x-planned: true
       x-permission: platform.import.run
       requestBody:
         content:
@@ -333,6 +432,7 @@ paths:
   /imports/{id}/commit:
     post:
       tags: [Platform]
+      x-planned: true
       x-permission: platform.import.run
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
@@ -366,6 +466,18 @@ paths:
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Scheme'}}}}
         '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Strata]
+      x-permission: strata.scheme.manage
+      summary: Update a scheme
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 200}, address: {type: object, properties: {line1: {type: string, maxLength: 200}, line2: {type: string, maxLength: 200}, suburb: {type: string, maxLength: 100}, state: {type: string, maxLength: 50}, postcode: {type: string, maxLength: 10}, country: {type: string, maxLength: 2}}, additionalProperties: false}, fyStartMonth: {type: integer, minimum: 1, maximum: 12}, levyFrequency: {type: string, enum: [monthly, quarterly, half_yearly, annual]}, firstDueDate: {type: string, format: date}, gstRegistered: {type: boolean}}, additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/schemes/{id}/lots:
     get:
       tags: [Strata]
@@ -415,9 +527,32 @@ paths:
     post:
       tags: [Common]
       x-permission: strata.contact.manage
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [kind], properties: {kind: {type: string, enum: [person, company]}, firstName: {type: string}, lastName: {type: string}, companyName: {type: string}, email: {type: string}, phone: {type: string}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [kind], properties: {kind: {type: string, enum: [person, company]}, firstName: {type: string}, lastName: {type: string}, companyName: {type: string}, email: {type: string}, phone: {type: string}, postalAddress: {type: object, properties: {line1: {type: string, maxLength: 200}, line2: {type: string, maxLength: 200}, suburb: {type: string, maxLength: 100}, state: {type: string, maxLength: 50}, postcode: {type: string, maxLength: 10}, country: {type: string, maxLength: 2}}, additionalProperties: false}, roles: {type: array, items: {type: string, enum: [owner, occupier, committee, agent, tenant, other]}, maxItems: 10}}}}}}
       responses:
         '201': {description: Created}
+  /contacts/{id}:
+    get:
+      tags: [Common]
+      x-permission: strata.contact.manage
+      summary: Contact with its links
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Common]
+      x-permission: strata.contact.manage
+      summary: Update a contact
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {firstName: {type: string, maxLength: 100}, lastName: {type: string, maxLength: 100}, companyName: {type: string, maxLength: 200}, email: {type: [string, 'null'], format: email, maxLength: 254}, phone: {type: [string, 'null'], maxLength: 30}, postalAddress: {type: [object, 'null'], properties: {line1: {type: string, maxLength: 200}, line2: {type: string, maxLength: 200}, suburb: {type: string, maxLength: 100}, state: {type: string, maxLength: 50}, postcode: {type: string, maxLength: 10}, country: {type: string, maxLength: 2}}, additionalProperties: false}}, additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/schemes/{id}/budgets:
     get:
       tags: [Strata]
@@ -471,15 +606,40 @@ paths:
                   instalments: {type: integer}
                   rows: {type: array, items: {type: object, properties: {lotId: {type: string, format: uuid}, lotNumber: {type: string}, fundType: {type: string}, instalment: {type: integer}, dueDate: {type: string, format: date}, amount: {$ref: '#/components/schemas/Money'}}}}
                   totals: {type: object, additionalProperties: {$ref: '#/components/schemas/Money'}}
+  /strata/budgets/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.budget.edit
+      summary: A budget with its lines
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/budgets/{id}/lines:
+    put:
+      tags: [Strata]
+      x-permission: strata.budget.edit
+      summary: Replace a draft budget’s lines
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {lines: {type: array, items: {type: object, properties: {fund: {type: string, enum: [admin, capital_works]}, accountCode: {type: string, pattern: '^\d{4}$'}, amountCents: {type: integer, minimum: 0}, note: {type: string, maxLength: 200}}, required: [fund, accountCode, amountCents], additionalProperties: false}, maxItems: 200}}, required: [lines], additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/schemes/{id}/levy-runs:
     post:
       tags: [Strata]
       x-permission: strata.levy.issue
-      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      parameters: [{$ref: '#/components/parameters/Id'}]
       requestBody: {content: {application/json: {schema: {type: object, required: [periodDueDate], properties: {periodDueDate: {type: string, format: date}}}}}}
       responses:
-        '202': {description: Accepted (job), content: {application/json: {schema: {$ref: '#/components/schemas/LevyRun'}}}}
-        '409': {description: Run already exists for period}
+        '200': {description: A run for that due date already exists (returned unchanged), content: {application/json: {schema: {$ref: '#/components/schemas/LevyRun'}}}}
+        '201': {description: Created (charges raised for the due instalment), content: {application/json: {schema: {$ref: '#/components/schemas/LevyRun'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/lots/{id}/ledger:
     get:
       tags: [Strata]
@@ -491,6 +651,65 @@ paths:
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/LotLedger'}}}}
         '404': {$ref: '#/components/responses/NotFound'}
+  /strata/lots/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.lot.read
+      summary: One lot
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Strata]
+      x-permission: strata.scheme.manage
+      summary: Update a lot
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {unitLabel: {type: string, maxLength: 50}, floorLabel: {type: string, maxLength: 50}, entitlement: {type: integer, minimum: 1, maximum: 1000000}, lotType: {type: string, enum: [residential, commercial, parking, storage]}}, additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/lots/{id}/occupancies:
+    post:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      summary: Record an occupier (tenant) of a lot
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {contactId: {type: string, format: uuid}, validFrom: {type: string, format: date}, validTo: {type: string, format: date}}, required: [contactId, validFrom], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [Strata]
+      x-permission: strata.contact.manage
+      summary: Occupancies of a lot
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/lots/{id}/payment-plans:
+    post:
+      tags: [Strata]
+      x-permission: strata.arrears.manage
+      summary: Agree a payment plan for a lot in arrears
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {instalments: {type: array, items: {type: object, properties: {dueDate: {type: string, format: date}, amountCents: {type: integer, exclusiveMinimum: 0}}, required: [dueDate, amountCents], additionalProperties: false}, minItems: 1, maxItems: 24}}, required: [instalments], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/payments:
     post:
       tags: [Strata]
@@ -500,7 +719,7 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: {type: object, required: [schemeId, lotId, amount, method, receivedAt], properties: {schemeId: {type: string, format: uuid}, lotId: {type: string, format: uuid}, amount: {$ref: '#/components/schemas/Money'}, method: {type: string, enum: [bank_transfer, manual, bpay_like]}, reference: {type: string}, receivedAt: {type: string, format: date-time}}}
+            schema: {type: object, required: [schemeId, lotId, amount], properties: {schemeId: {type: string, format: uuid}, lotId: {type: string, format: uuid}, amount: {$ref: '#/components/schemas/Money'}, method: {type: string, enum: [bank_transfer, manual, bpay_like]}, receivedAt: {type: string, format: date-time}}}
       responses:
         '201': {description: Created and allocated, content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}}
         '422': {$ref: '#/components/responses/ValidationError'}
@@ -542,34 +761,54 @@ paths:
       requestBody: {content: {application/json: {schema: {type: object, required: [format, content], properties: {format: {type: string, enum: [csv]}, content: {type: string, minLength: 10, maxLength: 5000000}, statementDate: {type: string, format: date}}}}}}
       responses:
         '201': {description: Statement imported and auto-matched (CSV only; camt.053 not built)}
+  /strata/bank-accounts/{id}/transactions:
+    get:
+      tags: [Strata]
+      x-permission: strata.bank.reconcile
+      summary: Imported bank transactions with their match state
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: status, in: query, schema: {type: string, enum: [unmatched, suggested, matched, excluded]}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/bank-accounts/{id}/reconciliations:
+    post:
+      tags: [Strata]
+      x-permission: strata.bank.reconcile
+      summary: Reconcile a bank account to a statement balance
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {period: {type: string, pattern: '^\d{4}-\d{2}(-01)?$'}}, required: [period], additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/bank-transactions/{id}/match:
     post:
       tags: [Strata]
       x-permission: strata.bank.reconcile
       parameters: [{$ref: '#/components/parameters/Id'}]
-      requestBody: {content: {application/json: {schema: {type: object, required: [targetType, targetId], properties: {targetType: {type: string, enum: [payment, payment_batch_item, journal_entry, new_receipt]}, targetId: {type: string, format: uuid}, lotId: {type: string, format: uuid}}}}}}
+      requestBody: {content: {application/json: {schema: {type: object, properties: {lotId: {type: string, format: uuid}}}}}}
       responses:
         '200': {description: Matched}
         '409': {$ref: '#/components/responses/InvalidState'}
-  /strata/arrears:
-    get:
-      tags: [Strata]
-      x-permission: strata.arrears.manage
-      parameters:
-        - {name: schemeId, in: query, schema: {type: string, format: uuid}}
-        - {name: level, in: query, schema: {type: integer, minimum: 0, maximum: 3}}
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Limit'
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/ArrearsCase'}}, nextCursor: {type: [string, 'null']}}}}}}
-  /strata/arrears/{id}/referrals:
+  /strata/bank-transactions/{id}/exclude:
     post:
       tags: [Strata]
-      x-permission: strata.arrears.refer
-      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
-      requestBody: {content: {application/json: {schema: {type: object, required: [provider], properties: {provider: {type: string, example: mock-collections}, note: {type: string}}}}}}
+      x-permission: strata.bank.reconcile
+      summary: Exclude a bank transaction from reconciliation
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {reason: {type: string, maxLength: 500}}, additionalProperties: false}}}}
       responses:
-        '201': {description: Referral created}
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/schemes/{id}/arrears-cases:
     get:
       tags: [Strata]
@@ -583,7 +822,7 @@ paths:
       x-permission: strata.arrears.manage
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
-        '200': {description: Evaluated}
+        '201': {description: Evaluated}
   /strata/schemes/{id}/invoices:
     get:
       tags: [Strata]
@@ -597,6 +836,146 @@ paths:
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
         '201': {description: Supplier invoice created}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                supplierId:
+                  type: string
+                  format: uuid
+                invoiceNo:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                invoiceDate:
+                  type: string
+                  format: date
+                dueDate:
+                  type: string
+                  format: date
+                amountCents:
+                  type: integer
+                  exclusiveMinimum: 0
+                gstCents:
+                  type: integer
+                  minimum: 0
+                documentId:
+                  type: string
+                  format: uuid
+              required:
+                - supplierId
+                - invoiceNo
+                - invoiceDate
+                - amountCents
+              additionalProperties: false
+  /strata/schemes/{id}/funds:
+    get:
+      tags: [Strata]
+      x-permission: strata.ledger.read
+      summary: The scheme’s funds (administrative, capital works) with balances
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/schemes/{id}/roll:
+    get:
+      tags: [Strata]
+      x-permission: strata.scheme.read
+      summary: 'Strata roll: lots with owners and entitlements'
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: asAt, in: query, schema: {type: string, format: date}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/schemes/{id}/buildings:
+    post:
+      tags: [Strata]
+      x-permission: strata.scheme.manage
+      summary: Add a building to a scheme
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 100}, address: {type: object, properties: {line1: {type: string, maxLength: 200}, line2: {type: string, maxLength: 200}, suburb: {type: string, maxLength: 100}, state: {type: string, maxLength: 50}, postcode: {type: string, maxLength: 10}, country: {type: string, maxLength: 2}}, additionalProperties: false}}, required: [name], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [Strata]
+      x-permission: strata.scheme.read
+      summary: Buildings of a scheme
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/schemes/{id}/periods/{month}/close:
+    post:
+      tags: [Strata]
+      x-permission: strata.period.close
+      summary: Close an accounting period (YYYY-MM)
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: month, in: path, required: true, schema: {type: string, pattern: '^\d{4}-\d{2}$'}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/schemes/{id}/gl-accounts:
+    get:
+      tags: [Strata]
+      x-permission: strata.journal.post
+      summary: The scheme’s chart of accounts
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [Strata]
+      x-permission: strata.journal.post
+      summary: Add a GL account
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {code: {type: string, pattern: '^\d{4}$'}, name: {type: string, minLength: 1, maxLength: 100}, type: {type: string, enum: [asset, liability, equity, income, expense]}}, required: [code, name, type], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/schemes/{id}/arrears-policy:
+    get:
+      tags: [Strata]
+      x-permission: strata.arrears.manage
+      summary: The scheme’s arrears policy (levels, days, fees)
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [Strata]
+      x-permission: strata.arrears.manage
+      summary: Replace the scheme’s arrears policy
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {levels: {type: array, items: {type: object, properties: {level: {oneOf: [{const: 1}, {const: 2}, {const: 3}]}, daysOverdue: {type: integer, minimum: 1, maximum: 365}, minBalanceCents: {type: integer, minimum: 0}, feeCents: {type: integer, minimum: 0}, templateKey: {type: string, minLength: 1, maxLength: 100}, action: {type: string, enum: [notice, notice_and_task, eligible_for_referral]}}, required: [level, daysOverdue, feeCents, templateKey], additionalProperties: false}, minItems: 1, maxItems: 3}}, required: [levels], additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/arrears-cases/{id}/hold:
     post:
       tags: [Strata]
@@ -604,30 +983,22 @@ paths:
       parameters: [{$ref: '#/components/parameters/Id'}]
       requestBody: {content: {application/json: {schema: {type: object, properties: {reason: {type: string}}}}}}
       responses:
-        '200': {description: Held}
+        '201': {description: Held}
   /strata/arrears-cases/{id}/release:
     post:
       tags: [Strata]
       x-permission: strata.arrears.manage
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
-        '200': {description: Released}
+        '201': {description: Released}
   /strata/arrears-cases/{id}/refer:
     post:
       tags: [Strata]
       x-permission: strata.arrears.refer
-      parameters: [{$ref: '#/components/parameters/Id'}]
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       responses:
-        '200': {description: Referred}
+        '201': {description: Referred}
         '409': {description: Case not at referral-eligible level}
-  /strata/supplier-invoices:
-    post:
-      tags: [Strata]
-      x-permission: strata.invoice.code
-      requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/SupplierInvoiceCreate'}}}}
-      responses:
-        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/SupplierInvoice'}}}}
-        '409': {description: DUPLICATE_INVOICE}
   /strata/payment-batches:
     post:
       tags: [Strata]
@@ -640,6 +1011,7 @@ paths:
   /strata/motions/{id}/votes:
     post:
       tags: [Strata, Portal]
+      x-planned: true
       x-permission: strata.vote.cast
       parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {content: {application/json: {schema: {type: object, required: [lotId, choice], properties: {lotId: {type: string, format: uuid}, choice: {type: string, enum: [for, against, abstain]}, proxyId: {type: string, format: uuid}}}}}}
@@ -650,6 +1022,7 @@ paths:
   /strata/campaigns/{id}/send:
     post:
       tags: [Strata]
+      x-planned: true
       x-permission: strata.campaign.send
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
@@ -671,22 +1044,108 @@ paths:
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
         '200': {description: Levy notice PDF}
-  /strata/reports/{key}:
+  /strata/reports/aged-debtors:
     get:
       tags: [Strata]
       x-permission: strata.report.run
       parameters:
-        - {name: key, in: path, required: true, schema: {type: string, enum: [aged-debtors, levy-register, trial-balance, income-expenditure, balance-sheet, owner-statement, creditors-aged, bank-reconciliation, strata-roll, budget-vs-actual]}}
         - {name: schemeId, in: query, required: true, schema: {type: string, format: uuid}}
         - {name: asAt, in: query, schema: {type: string, format: date}}
         - {name: excludeUnpresented, in: query, schema: {type: boolean, default: true}}
-        - {name: format, in: query, schema: {type: string, enum: [json, pdf, csv], default: json}}
+        - {name: format, in: query, schema: {type: string, enum: [json, csv, pdf], default: json}}
       responses:
-        '200': {description: Report}
+        '200': {description: 'Report (JSON), or the rendered file', content: {application/json: {schema: {type: object, additionalProperties: true}}, text/csv: {schema: {type: string}}, application/pdf: {schema: {type: string, format: binary}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+      summary: Aged debtors report for a scheme (RPT-ST-01) as JSON, CSV or PDF. Other report keys are planned.
+  /strata/journals:
+    post:
+      tags: [Strata]
+      x-permission: strata.journal.post
+      summary: Post a balanced manual journal
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {schemeId: {type: string, format: uuid}, entryDate: {type: string, format: date}, memo: {type: string, minLength: 1, maxLength: 500}, lines: {type: array, items: {type: object, properties: {accountCode: {type: string, pattern: '^\d{4}$'}, fund: {type: string, enum: [admin, capital_works]}, lotId: {type: string, format: uuid}, debtorContactId: {type: string, format: uuid}, supplierId: {type: string, format: uuid}, debitCents: {type: integer, exclusiveMinimum: 0, maximum: 9007199254740991}, creditCents: {type: integer, exclusiveMinimum: 0, maximum: 9007199254740991}}, required: [accountCode], additionalProperties: false}, minItems: 2, maxItems: 200}}, required: [schemeId, entryDate, memo, lines], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/journals/{id}/reverse:
+    post:
+      tags: [Strata]
+      x-permission: strata.journal.post
+      summary: Reverse a posted journal
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {date: {type: string, format: date}, memo: {type: string, maxLength: 500}}, required: [date], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/invoices/{id}/code:
+    post:
+      tags: [Strata]
+      x-permission: strata.invoice.code
+      summary: Code a supplier invoice to GL accounts and funds
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {fundId: {type: string, format: uuid}, accountId: {type: string, format: uuid}, workOrderId: {type: string, format: uuid}}, required: [fundId, accountId], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/invoices/{id}/submit:
+    post:
+      tags: [Strata]
+      x-permission: strata.invoice.code
+      summary: Submit a coded invoice for approval
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/levy-runs/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.ledger.read
+      summary: A levy run with its charges
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/charges:
+    post:
+      tags: [Strata]
+      x-permission: strata.levy.issue
+      summary: Raise a sundry charge on a lot
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {schemeId: {type: string, format: uuid}, lotId: {type: string, format: uuid}, debtorContactId: {type: string, format: uuid}, description: {type: string, minLength: 1, maxLength: 200}, amount: {type: object, properties: {amountCents: {type: integer, exclusiveMinimum: 0}, currency: {type: string, pattern: '^[A-Z]{3}$'}}, required: [amountCents], additionalProperties: false}, dueDate: {type: string, format: date}}, required: [schemeId, description, amount, dueDate], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/reconciliations/{id}/lock:
+    post:
+      tags: [Strata]
+      x-permission: strata.bank.reconcile
+      summary: Lock a balanced reconciliation
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
 
   /portal/schemes/{id}/summary:
     get:
       tags: [Portal]
+      x-planned: true
       x-permission: committee_member (scheme)
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
@@ -706,6 +1165,7 @@ paths:
   /portal/payments/intent:
     post:
       tags: [Portal]
+      x-planned: true
       x-permission: owner (own lot)
       parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {content: {application/json: {schema: {type: object, required: [chargeIds], properties: {chargeIds: {type: array, items: {type: string, format: uuid}, minItems: 1}}}}}}
@@ -715,20 +1175,33 @@ paths:
   /approvals:
     get:
       tags: [Common]
+      x-permission: authenticated
       parameters:
         - {name: status, in: query, schema: {type: string, enum: [pending, approved, rejected, expired, cancelled]}}
-        - {name: mine, in: query, schema: {type: string, enum: ['true', 'false']}}
+        - {name: mine, in: query, schema: {type: boolean}}
       responses:
         '200': {description: OK, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/ApprovalRequest'}}}}}}}
   /approvals/{id}/decision:
     post:
       tags: [Common]
+      x-permission: authenticated
       parameters: [{$ref: '#/components/parameters/Id'}]
       requestBody: {content: {application/json: {schema: {type: object, required: [decision], properties: {decision: {type: string, enum: [approve, reject]}, comment: {type: string, maxLength: 1000}}}}}}
       responses:
         '200': {description: Decided, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalRequest'}}}}
         '403': {description: APPROVAL_LIMIT_EXCEEDED}
         '409': {$ref: '#/components/responses/InvalidState'}
+  /approvals/{id}:
+    get:
+      tags: [Common]
+      x-permission: authenticated
+      summary: One approval request with its steps
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /suppliers:
     get:
       tags: [Common]
@@ -786,6 +1259,20 @@ paths:
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [typeCode], additionalProperties: false, properties: {typeCode: {type: string, pattern: '^[A-Z_]{2,40}$'}, number: {type: string, maxLength: 60}, issuer: {type: string, maxLength: 120}, coverCents: {type: integer, minimum: 0}, issueDate: {type: string, format: date}, expiryDate: {type: string, format: date}, documentId: {type: string, format: uuid}}}}}}
       responses:
         '201': {description: Pending review, content: {application/json: {schema: {$ref: '#/components/schemas/ComplianceRecord'}}}}
+  /suppliers/{id}/assignability:
+    get:
+      tags: [Common]
+      x-permission: fm.workorder.assign
+      summary: Whether the supplier can be assigned work now (compliance, insurance)
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: propertyId, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: date, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /compliance-records/{id}/verify:
     post:
       tags: [Common]
@@ -821,17 +1308,40 @@ paths:
       requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/AssetCreate'}}}}
       responses:
         '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Asset'}}}}
-  /fm/planner:
+  /fm/assets/{id}:
     get:
       tags: [FM]
-      x-permission: fm.workorder.read
+      x-permission: fm.asset.read
+      summary: One asset
       parameters:
-        - {name: from, in: query, schema: {type: string, format: date}}
-        - {name: weeks, in: query, schema: {type: integer, default: 52, maximum: 52}}
-        - {name: propertyId, in: query, schema: {type: string, format: uuid}}
-        - {name: trade, in: query, schema: {type: string}}
+        - {$ref: '#/components/parameters/Id'}
       responses:
-        '200': {description: Weekly buckets with occurrences and workload minutes}
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [FM]
+      x-permission: fm.asset.manage
+      summary: Update an asset
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {propertyId: {type: string, format: uuid}, locationId: {type: string, format: uuid}, name: {type: string, minLength: 1, maxLength: 200}, make: {type: string, maxLength: 100}, model: {type: string, maxLength: 100}, serial: {type: string, maxLength: 100}, installDate: {type: string, format: date}, warrantyExpiry: {type: string, format: date}, condition: {type: integer, minimum: 1, maximum: 5}, criticality: {type: integer, minimum: 1, maximum: 5}, replacementCost: {type: object, properties: {amountCents: {type: integer, minimum: 0}, currency: {type: string, pattern: '^[A-Z]{3}$'}}, required: [amountCents, currency], additionalProperties: false}, usefulLifeYears: {type: integer, minimum: 1, maximum: 100}, geo: {type: object, properties: {lat: {type: number, minimum: -90, maximum: 90}, lng: {type: number, minimum: -180, maximum: 180}, accuracyM: {type: number, minimum: 0, maximum: 10000}}, required: [lat, lng], additionalProperties: false}, attributes: {type: object, additionalProperties: {}}, status: {type: string, enum: [active, inactive, disposed]}}, additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /fm/assets/{id}/history:
+    get:
+      tags: [FM]
+      x-permission: fm.asset.read
+      summary: Work and change history of an asset
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /fm/properties:
     get:
       tags: [FM]
@@ -841,6 +1351,61 @@ paths:
         - $ref: '#/components/parameters/Limit'
       responses:
         '200': {description: OK (VX-041), content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, code: {type: [string, 'null']}, clientId: {type: [string, 'null']}, flags: {type: array, items: {type: string}}}}}, nextCursor: {type: [string, 'null']}}}}}}
+    post:
+      tags: [FM]
+      x-permission: fm.property.manage
+      summary: Create a property
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 200}, code: {type: string, maxLength: 30}, regionId: {type: string, format: uuid}, clientId: {type: string, format: uuid}, address: {type: object, additionalProperties: {type: string, maxLength: 200}}, geo: {type: object, properties: {lat: {type: number, minimum: -90, maximum: 90}, lng: {type: number, minimum: -180, maximum: 180}}, required: [lat, lng], additionalProperties: false}, flags: {type: array, items: {type: string, enum: [child_safe, aged_care, client_verification]}, maxItems: 10}}, required: [name], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /fm/properties/{id}:
+    get:
+      tags: [FM]
+      x-permission: fm.property.manage
+      summary: One property
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [FM]
+      x-permission: fm.property.manage
+      summary: Update a property
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 200}, code: {type: string, maxLength: 30}, regionId: {type: string, format: uuid}, clientId: {type: string, format: uuid}, address: {type: object, additionalProperties: {type: string, maxLength: 200}}, geo: {type: object, properties: {lat: {type: number, minimum: -90, maximum: 90}, lng: {type: number, minimum: -180, maximum: 180}}, required: [lat, lng], additionalProperties: false}, flags: {type: array, items: {type: string, enum: [child_safe, aged_care, client_verification]}, maxItems: 10}}, additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /fm/properties/{id}/locations:
+    post:
+      tags: [FM]
+      x-permission: fm.property.manage
+      summary: Add a location (building, floor, room) to a property
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 100}, type: {type: string, minLength: 1, maxLength: 30}, parentId: {type: string, format: uuid}}, required: [name, type], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [FM]
+      x-permission: fm.property.manage
+      summary: Locations of a property
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /fm/planner/52-week:
     get:
       tags: [FM]
@@ -862,6 +1427,106 @@ paths:
       x-permission: fm.maintenanceplan.manage
       responses:
         '201': {description: Maintenance plan created}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                targetType:
+                  type: string
+                  enum:
+                    - asset
+                    - asset_type_at_property
+                    - location
+                targetId:
+                  type: string
+                  format: uuid
+                propertyId:
+                  type: string
+                  format: uuid
+                rrule:
+                  type: string
+                  minLength: 5
+                  maxLength: 500
+                leadDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 90
+                durationMinutes:
+                  type: integer
+                  minimum: 5
+                  maximum: 1440
+                checklist:
+                  type: array
+                  items:
+                    type: string
+                    maxLength: 200
+                  maxItems: 50
+                priority:
+                  type: string
+                  enum:
+                    - P1
+                    - P2
+                    - P3
+                    - P4
+                trade:
+                  type: string
+                  maxLength: 60
+                isStatutory:
+                  type: boolean
+                skipIfOpen:
+                  type: boolean
+                startDate:
+                  type: string
+                  format: date
+                defaultAssignee:
+                  type:
+                    - object
+                    - 'null'
+                  properties:
+                    type:
+                      const: technician
+                    userId:
+                      type: string
+                      format: uuid
+                  required:
+                    - type
+                    - userId
+              required:
+                - name
+                - targetType
+                - targetId
+                - propertyId
+                - rrule
+              additionalProperties: false
+  /fm/maintenance-plans/{id}:
+    get:
+      tags: [FM]
+      x-permission: fm.maintenanceplan.manage
+      summary: One maintenance plan with its schedule
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /fm/maintenance-plans/{id}/generate:
+    post:
+      tags: [FM]
+      x-permission: fm.maintenanceplan.manage
+      summary: Generate due work orders from a maintenance plan
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /fm/asset-plans:
     get:
       tags: [FM]
@@ -873,6 +1538,32 @@ paths:
       x-permission: fm.assetplan.manage
       responses:
         '201': {description: Asset plan created}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                startYear:
+                  type: integer
+                  minimum: 2020
+                  maximum: 2100
+                propertyId:
+                  type: string
+                  format: uuid
+                escalationPct:
+                  type: number
+                  minimum: 0
+                  maximum: 25
+              required:
+                - name
+                - startYear
+              additionalProperties: false
   /fm/asset-plans/{id}:
     get:
       tags: [FM]
@@ -917,9 +1608,35 @@ paths:
       tags: [FM]
       x-permission: fm.request.triage
       parameters: [{$ref: '#/components/parameters/Id'}]
-      requestBody: {content: {application/json: {schema: {type: object, required: [priority, category], properties: {priority: {$ref: '#/components/schemas/Priority'}, category: {type: string}, assetId: {type: string, format: uuid}, convert: {type: boolean, default: true}, nte: {$ref: '#/components/schemas/Money'}}}}}}
+      requestBody: {content: {application/json: {schema: {type: object, required: [priority, category], properties: {priority: {$ref: '#/components/schemas/Priority'}, category: {type: string}, assetId: {type: string, format: uuid}, convert: {type: boolean, default: true}, nte: {$ref: '#/components/schemas/Money'}, trade: {type: string, maxLength: 40}}}}}}
       responses:
         '200': {description: Triaged (and WorkOrder created when convert=true), content: {application/json: {schema: {$ref: '#/components/schemas/WorkOrder'}}}}
+  /fm/service-requests/{id}/reject:
+    post:
+      tags: [FM]
+      x-permission: fm.request.triage
+      summary: Reject a service request
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {reason: {type: string, maxLength: 500}}, additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /fm/service-requests/{id}/mark-duplicate:
+    post:
+      tags: [FM]
+      x-permission: fm.request.triage
+      summary: Close a service request as a duplicate
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {reason: {type: string, maxLength: 500}}, additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /fm/work-orders:
     get:
       tags: [FM]
@@ -957,6 +1674,18 @@ paths:
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/WorkOrder'}}}}
         '404': {description: Not found or out of reach (BR-FM-11)}
+    patch:
+      tags: [FM]
+      x-permission: fm.workorder.manage
+      summary: Update a work order
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {description: {type: string, minLength: 1, maxLength: 4000}, category: {type: string, minLength: 1, maxLength: 60}, trade: {type: string, maxLength: 40}, nte: {type: [object, 'null'], properties: {amountCents: {type: integer, minimum: 0}, currency: {type: string, pattern: '^[A-Z]{3}$'}}, required: [amountCents], additionalProperties: false}, checklist: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, label: {type: string, minLength: 1, maxLength: 200}, required: {type: boolean}, done: {type: boolean}}, required: [label], additionalProperties: false}, maxItems: 50}}, additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /fm/work-orders/{id}/events:
     get:
       tags: [FM]
@@ -976,20 +1705,108 @@ paths:
   /fm/work-orders/{id}/transitions:
     post:
       tags: [FM]
+      x-permission: fm.workorder.read
       parameters: [{$ref: '#/components/parameters/Id'}]
-      requestBody: {content: {application/json: {schema: {type: object, required: [to, clientEventId], properties: {to: {type: string, enum: [accepted, declined, in_progress, on_hold, completed, verified, closed, cancelled]}, reason: {type: string}, geo: {type: object, properties: {lat: {type: number}, lng: {type: number}, accuracyM: {type: number}}}, clientEventId: {type: string, format: uuid}, occurredAt: {type: string, format: date-time}}}}}}
+      requestBody: {content: {application/json: {schema: {type: object, required: [to, clientEventId], properties: {to: {type: string, enum: [accepted, declined, in_progress, on_hold, completed, verified, closed, cancelled]}, reason: {type: string}, geo: {type: object, properties: {lat: {type: number}, lng: {type: number}, accuracyM: {type: number}}}, clientEventId: {type: string, format: uuid}, occurredAt: {type: string, format: date-time}, note: {type: string, maxLength: 2000}}}}}}
       responses:
         '200': {description: Transitioned, content: {application/json: {schema: {$ref: '#/components/schemas/WorkOrder'}}}}
         '409': {$ref: '#/components/responses/InvalidState'}
         '422': {description: EVIDENCE_REQUIRED / CHECKLIST_INCOMPLETE}
+  /fm/work-orders/{id}/check-in:
+    post:
+      tags: [FM]
+      x-permission: fm.workorder.execute
+      summary: Technician check-in on site
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {clientEventId: {type: string, format: uuid}, geo: {type: object, properties: {lat: {type: number, minimum: -90, maximum: 90}, lng: {type: number, minimum: -180, maximum: 180}, accuracyM: {type: number, minimum: 0}}, required: [lat, lng], additionalProperties: false}, occurredAt: {type: string, format: date-time}}, required: [clientEventId], additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /fm/work-orders/{id}/checklist:
+    post:
+      tags: [FM]
+      x-permission: fm.workorder.execute
+      summary: Record checklist results
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, done: {type: boolean}}, required: [id, done], additionalProperties: false}, minItems: 1, maxItems: 50}}, required: [items], additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /fm/work-orders/{id}/time-entries:
+    post:
+      tags: [FM]
+      x-permission: fm.workorder.execute
+      summary: Log labour time
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {minutes: {type: integer, minimum: 1, maximum: 1440}}, required: [minutes], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /fm/work-orders/{id}/materials:
+    post:
+      tags: [FM]
+      x-permission: fm.workorder.execute
+      summary: Log materials used
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {description: {type: string, minLength: 1, maxLength: 200}, qty: {type: number, exclusiveMinimum: 0, maximum: 100000}, unitCostCents: {type: integer, minimum: 0}}, required: [description, qty, unitCostCents], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /fm/work-orders/{id}/approval-requests:
+    post:
+      tags: [FM]
+      x-permission: fm.workorder.manage
+      summary: Request approval of a cost variation above the NTE
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {costEstimate: {type: object, properties: {amountCents: {type: integer, minimum: 0}, currency: {type: string, pattern: '^[A-Z]{3}$'}}, required: [amountCents], additionalProperties: false}, reason: {type: string, maxLength: 2000}}, required: [costEstimate], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /fm/work-orders/{id}/evidence:
+    post:
+      tags: [FM]
+      x-permission: fm.workorder.execute
+      summary: Attach completion evidence (uploaded documents)
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {documentId: {type: string, format: uuid}, kind: {type: string, enum: [before, after, signature, other]}, capturedAt: {type: string, format: date-time}}, required: [documentId, kind], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /fm/me/sync:
     post:
       tags: [FM]
+      x-planned: true
       summary: Batch-apply offline technician events (idempotent per clientEventId)
       parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {content: {application/json: {schema: {type: object, properties: {events: {type: array, maxItems: 200, items: {type: object}}}}}}}
       responses:
         '200': {description: Per-event results}
+  /fm/me/work-orders:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.read
+      summary: Work orders assigned to the caller (technician app)
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /fm/ops-centre:
     get:
       tags: [FM]
@@ -1009,37 +1826,190 @@ paths:
         - {name: to, in: query, schema: {type: string, format: date}}
       responses:
         '200': {description: FM analytics KPIs and cost by property}
+  /fm/regions:
+    post:
+      tags: [FM]
+      x-permission: fm.property.manage
+      summary: Create a region
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 200}}, required: [name], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [FM]
+      x-permission: fm.property.manage
+      summary: List regions
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /fm/clients:
+    post:
+      tags: [FM]
+      x-permission: fm.property.manage
+      summary: Create an FM client
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 200}}, required: [name], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [FM]
+      x-permission: fm.property.manage
+      summary: List FM clients
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /fm/locations/{id}:
+    patch:
+      tags: [FM]
+      x-permission: fm.property.manage
+      summary: Update a location
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 100}, type: {type: string, minLength: 1, maxLength: 30}}, additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [FM]
+      x-permission: fm.property.manage
+      summary: One location
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /fm/asset-types:
+    post:
+      tags: [FM]
+      x-permission: fm.asset.manage
+      summary: Create an asset type
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 200}, category: {type: string, minLength: 1, maxLength: 50}, defaultUsefulLifeYears: {type: integer, minimum: 1, maximum: 100}, defaultReplacementCostCents: {type: integer, minimum: 0}, attributeSchema: {type: object, additionalProperties: {}}}, required: [name, category, defaultUsefulLifeYears], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [FM]
+      x-permission: fm.asset.read
+      summary: List asset types
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 
   /ai/conversations/{id}/messages:
     post:
       tags: [AI]
       x-permission: ai.assistant.use
       parameters: [{$ref: '#/components/parameters/Id'}]
-      requestBody: {content: {application/json: {schema: {type: object, required: [content], properties: {content: {type: string, maxLength: 4000}, context: {type: object, properties: {schemeId: {type: string, format: uuid}, propertyId: {type: string, format: uuid}}}}}}}}
+      requestBody: {content: {application/json: {schema: {type: object, required: [content], properties: {content: {type: string, maxLength: 4000}}}}}}
       responses:
-        '200':
+        '201':
           description: Server-sent events stream (text/event-stream) of tokens, tool_call, citation, action_proposal, done
           content: {text/event-stream: {schema: {type: string}}}
         '429': {description: AI_BUDGET_EXCEEDED or rate limit}
-  /ai/action-proposals/{id}/confirm:
+  /ai/conversations/{id}:
+    get:
+      tags: [AI]
+      x-permission: ai.assistant.use
+      summary: A conversation with its messages
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /ai/conversations/{id}/tools:
     post:
       tags: [AI]
-      parameters: [{$ref: '#/components/parameters/Id'}]
+      x-permission: ai.assistant.use
+      summary: Run a read-only tool in the caller’s permission scope
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {tool: {type: string, enum: [strata_scheme_summary, fm_work_order_summary]}, args: {type: object, additionalProperties: {}}}, required: [tool], additionalProperties: false}}}}
       responses:
-        '200': {description: Executed via service layer with caller permissions}
-        '403': {description: Caller lacks target permission}
-        '410': {description: Proposal expired}
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /ai/conversations/{id}/proposals:
+    post:
+      tags: [AI]
+      x-permission: ai.assistant.use
+      summary: Propose an action for the caller to confirm
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {action: {type: string, enum: [create_task, create_service_request]}, args: {type: object, additionalProperties: {}}}, required: [action, args], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /ai/conversations:
+    post:
+      tags: [AI]
+      x-permission: ai.assistant.use
+      summary: Start an assistant conversation
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {product: {type: string, enum: [strata, fm]}, context: {type: object, additionalProperties: {}}}, additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /ai/drafts:
     post:
       tags: [AI]
+      x-planned: true
       x-permission: ai.draft.create
       requestBody: {content: {application/json: {schema: {type: object, required: [sourceEmail], properties: {sourceEmail: {type: object, properties: {from: {type: string, format: email}, subject: {type: string}, body: {type: string, maxLength: 20000}}}, contactId: {type: string, format: uuid}}}}}}
       responses:
         '201': {description: Draft (never sent automatically)}
+  /ai/proposals:
+    get:
+      tags: [AI]
+      x-permission: ai.assistant.use
+      summary: The caller’s pending action proposals
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /ai/proposals/{id}/confirm:
+    post:
+      tags: [AI]
+      x-permission: ai.assistant.use
+      summary: 'Confirm a proposal: executed through the service layer with the caller’s permissions'
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /ai/proposals/{id}/discard:
+    post:
+      tags: [AI]
+      x-permission: ai.assistant.use
+      summary: Discard a proposal
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /ai/usage:
+    get:
+      tags: [AI]
+      x-permission: ai.settings.manage
+      summary: Assistant token usage and cost for the tenant
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 
   /integrations/resident-apps/{provider}/requests:
     post:
       tags: [Integrations]
+      x-permission: fm.request.create
       security: [{clientCredentials: [fm.requests:write]}]
       parameters:
         - {name: provider, in: path, required: true, schema: {type: string}}
@@ -1048,18 +2018,89 @@ paths:
       responses:
         '201': {description: Created}
         '200': {description: Existing (idempotent replay)}
-  /integrations/payments/{provider}/webhook:
+  /integrations/{kind}/{provider}/webhook:
     post:
       tags: [Integrations]
       security: []
       parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [payments, collections]}}
         - {name: provider, in: path, required: true, schema: {type: string}}
-        - {name: X-Signature, in: header, required: true, schema: {type: string}}
-        - {name: X-Timestamp, in: header, required: true, schema: {type: integer}}
+        - {name: X-Signature, in: header, required: true, schema: {type: string, pattern: '^v1=[0-9a-f]+$'}}
+        - {name: X-Signature-Timestamp, in: header, required: true, schema: {type: string}}
       requestBody: {content: {application/json: {schema: {type: object}}}}
       responses:
-        '204': {description: Accepted}
-        '401': {description: Bad signature}
+        '204': {description: 'Accepted (stored, or a repeat of a stored event)'}
+        '401': {description: Bad or stale signature; nothing is stored}
+        '404': {description: Unknown kind or provider}
+        '422': {description: Event names no known tenant}
+      x-permission: public
+      summary: 'Signed provider webhook: HMAC-SHA256 over `timestamp.body`, ±5 min (WEBHOOKS.md); the raw event is stored once per provider event id'
+  /health:
+    get:
+      tags: [Platform]
+      x-permission: public
+      security: []
+      summary: Liveness (VX-001). Readiness is GET /readyz, outside /api/v1
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/HealthResponse'}}}}
+  /tasks:
+    post:
+      tags: [Common]
+      x-permission: task.manage
+      summary: Create a task
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {title: {type: string, minLength: 1, maxLength: 200}, description: {type: string, maxLength: 4000}, assigneeUserId: {type: string, format: uuid}, dueAt: {type: string, format: date-time}, priority: {type: string, enum: [low, normal, high, urgent]}, entityType: {type: string, maxLength: 50}, entityId: {type: string, format: uuid}}, required: [title], additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [Common]
+      x-permission: task.manage
+      summary: List tasks
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [open, done, cancelled]}}
+        - {name: mine, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /tasks/{id}:
+    patch:
+      tags: [Common]
+      x-permission: task.manage
+      summary: Update a task
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {title: {type: string, minLength: 1, maxLength: 200}, description: {type: string, maxLength: 4000}, assigneeUserId: {type: [string, 'null'], format: uuid}, dueAt: {type: [string, 'null'], format: date-time}, priority: {type: string, enum: [low, normal, high, urgent]}, status: {type: string, enum: [open, done, cancelled]}}, additionalProperties: false}}}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /pay/{token}:
+    get:
+      tags: [Portal]
+      x-permission: public
+      security: []
+      summary: 'Payment link: the charges the signed token may pay (no login)'
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pay/{token}/checkout:
+    post:
+      tags: [Portal]
+      x-permission: public
+      security: []
+      summary: 'Payment link: start a checkout session for some or all of those charges'
+      parameters:
+        - {name: token, in: path, required: true, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {chargeIds: {type: array, items: {type: string, format: uuid}, maxItems: 50}}, additionalProperties: false}}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
 
 components:
   securitySchemes:
@@ -1134,6 +2175,7 @@ components:
         levyFrequency: {type: string, enum: [monthly, quarterly, half_yearly, annual]}
         firstDueDate: {type: string, format: date}
         gstRegistered: {type: boolean}
+        trustAccount: {type: object, properties: {bank: {type: string, minLength: 1, maxLength: 100}, bsb: {type: string, pattern: '^\d{3}-?\d{3}$'}, accountNo: {type: string, pattern: '^\d{4,12}$'}}, required: [bank, bsb, accountNo], additionalProperties: false}
     Scheme:
       allOf:
         - $ref: '#/components/schemas/SchemeCreate'
@@ -1182,7 +2224,7 @@ components:
     AssetCreate:
       type: object
       required: [propertyId, assetTypeId, code, name]
-      properties: {propertyId: {type: string, format: uuid}, locationId: {type: string, format: uuid}, assetTypeId: {type: string, format: uuid}, code: {type: string}, name: {type: string}, make: {type: string}, model: {type: string}, serial: {type: string}, installDate: {type: string, format: date}, warrantyExpiry: {type: string, format: date}, condition: {type: integer, minimum: 1, maximum: 5}, criticality: {type: integer, minimum: 1, maximum: 5}, replacementCost: {$ref: '#/components/schemas/Money'}, geo: {type: object, properties: {lat: {type: number}, lng: {type: number}, accuracyM: {type: number}}}}
+      properties: {propertyId: {type: string, format: uuid}, locationId: {type: string, format: uuid}, assetTypeId: {type: string, format: uuid}, code: {type: string}, name: {type: string}, make: {type: string}, model: {type: string}, serial: {type: string}, installDate: {type: string, format: date}, warrantyExpiry: {type: string, format: date}, condition: {type: integer, minimum: 1, maximum: 5}, criticality: {type: integer, minimum: 1, maximum: 5}, replacementCost: {$ref: '#/components/schemas/Money'}, geo: {type: object, properties: {lat: {type: number}, lng: {type: number}, accuracyM: {type: number}}}, usefulLifeYears: {type: integer, minimum: 1, maximum: 100}, attributes: {type: object, additionalProperties: {}}}
     Asset:
       allOf:
         - $ref: '#/components/schemas/AssetCreate'
@@ -1191,7 +2233,7 @@ components:
     ServiceRequestCreate:
       type: object
       required: [propertyId, category, description]
-      properties: {propertyId: {type: string, format: uuid}, locationId: {type: string, format: uuid}, category: {type: string}, description: {type: string, maxLength: 4000}, photoDocumentIds: {type: array, maxItems: 5, items: {type: string, format: uuid}}, accessConsent: {type: object, properties: {granted: {type: boolean}, window: {type: string}}}}
+      properties: {propertyId: {type: string, format: uuid}, locationId: {type: string, format: uuid}, category: {type: string}, description: {type: string, maxLength: 4000}, accessConsent: {type: object, properties: {granted: {type: boolean}, window: {type: string}}}, assetId: {type: string, format: uuid}, source: {type: string, enum: [staff, portal, email, api]}, requesterContactId: {type: string, format: uuid}, external: {type: object, properties: {provider: {type: string, minLength: 1, maxLength: 50}, externalId: {type: string, minLength: 1, maxLength: 200}}, required: [provider, externalId], additionalProperties: false}}
     ServiceRequest:
       allOf:
         - $ref: '#/components/schemas/ServiceRequestCreate'
@@ -1247,3 +2289,15 @@ components:
         actorId: {type: [string, 'null']}
         note: {type: [string, 'null']}
         occurredAt: {type: string, format: date-time}
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - service
+        - version
+        - time
+      properties:
+        status: {type: string, enum: [ok, degraded]}
+        service: {type: string}
+        version: {type: string}
+        time: {type: string, format: date-time}

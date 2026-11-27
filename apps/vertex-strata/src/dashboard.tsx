@@ -242,8 +242,8 @@ export function AgedDebtorsPage() {
     queryKey: ['strata', 'aged-debtors', activeSchemeId, excludeUnpresented],
     enabled: Boolean(activeSchemeId),
     queryFn: async () => {
-      const { data, error } = await api.GET('/strata/reports/{key}', {
-        params: { path: { key: 'aged-debtors' }, query: { schemeId: activeSchemeId, excludeUnpresented, format: 'json' } },
+      const { data, error } = await api.GET('/strata/reports/aged-debtors', {
+        params: { query: { schemeId: activeSchemeId, excludeUnpresented, format: 'json' } },
       });
       if (error || !data) throw problemOf(error);
       return data as unknown as AgedDebtorsReport;
@@ -253,8 +253,8 @@ export function AgedDebtorsPage() {
   // Downloads: the API renders the CSV or PDF; the browser only saves it.
   const download = useMutation({
     mutationFn: async (format: 'csv' | 'pdf') => {
-      const { data, error } = await api.GET('/strata/reports/{key}', {
-        params: { path: { key: 'aged-debtors' }, query: { schemeId: activeSchemeId, excludeUnpresented, format } },
+      const { data, error } = await api.GET('/strata/reports/aged-debtors', {
+        params: { query: { schemeId: activeSchemeId, excludeUnpresented, format } },
         parseAs: 'blob',
       });
       // Not `instanceof Blob`: a Blob from another realm (e.g. the runtime's fetch) is still a Blob.
