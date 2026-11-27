@@ -17,13 +17,20 @@ Paths: `FE-S` = `apps/vertex-strata/src`, `FE-F` = `apps/vertex-fm/src`, `API` =
 | B13, B14 | PR #43 (FIX-03) | `test/db/invites-tenant-audit.test.ts` (B14 test fails on the earlier code), `src/auth/invite-token.test.ts`, accept-page tests in `packages/web-platform/src/platform.test.tsx` |
 | S4 | PR #42 (SEC-02) | `src/config.test.ts` "BACKEND_AUDIT S4" (provider URLs, mock hosts, plain SMTP, dev secrets, ALLOW_MOCK_PROVIDERS, unset NODE_ENV) and `channels.test.ts` (AUTH PLAIN, failed login, smtps opens TLS) |
 | M1 | PR #40 (FIX-02) | `strata-finance.test.ts` and `strata-reports.test.ts` "BACKEND_AUDIT M1" tests; each fails without the change |
+| C1, C2, C5; C4 (requests) | C-01 | `test/db/contract.test.ts` (fails on the earlier spec: 83 routes missing) and `src/core/contract-check.test.ts` |
 
 M1 notes:
 - `POST /strata/payments` and `POST /strata/charges` now require `Idempotency-Key` (kept 168 h), and `POST /strata/arrears-cases/{id}/refer` requires it too (24 h).
 - The Receipts screen keeps one key per receipt being entered, so a double-click or retry of the same receipt reuses it. The referral dialog keeps one key per dialog.
 - `POST /pay/{token}/checkout` is left without it on purpose. It is public, so it has no principal for the key's scope, and it writes nothing: it only opens a provider checkout session. The payment is recorded from the provider's `payment.succeeded` webhook, which is replay-protected, and `strata.payments` is unique on `(tenant_id, provider, provider_ref)`, so one provider payment can never be recorded twice.
 
-Still open: S6; M2–M16; C1–C6 (supplier and compliance routes now in OPENAPI); T2, T5–T8.
+C-01 notes:
+- The contract gate (`test/db/contract.test.ts`, in the DB suite that CI runs) compares the live routes with OPENAPI.yaml: every route documented, every operation built unless `x-planned: true`, `x-permission` equal to @Permission (`public` for @Public), the route's success status documented, the Idempotency-Key header documented for @Idempotent routes, and the top-level fields and required set of each ZodPipe-validated body and query documented. A failure names the operation and what to fix.
+- C1: the 83 undocumented routes are in the spec, with their Zod request and query fields. C2: 9 designed-only operations are marked `x-planned` (audit events, imports, motion votes, campaigns, the two portal operations, FM offline sync, AI drafts); 5 superseded ones are removed (`/strata/arrears`, `/strata/arrears/{id}/referrals`, `/strata/supplier-invoices`, `/fm/planner`, `/ai/action-proposals/{id}/confirm`); reports and webhooks now use their real paths (`GET /strata/reports/aged-debtors`, `POST /integrations/{kind}/{provider}/webhook` with the real `X-Signature-Timestamp` header).
+- C4, request side: 14 request bodies corrected (for example receipts no longer claim `method`/`receivedAt` are required, bank-transaction match takes `lotId` only, invoices, maintenance plans and lifecycle plans now document their bodies), 21 missing `x-permission` values added, success statuses corrected (arrears actions and AI messages are 201; levy runs are 201 new / 200 existing, and use the due date as their natural key, so they take no Idempotency-Key; the screen no longer sends one).
+- Still open from this group: C3 and the response side of C4. The 81 new operations document their responses as a generic object, and the 51 bare responses remain, so response shapes are not yet gated. C6 (AUD hard-coded) is unchanged.
+
+Still open: S6; M2–M16; C3, C4 (responses), C6; T2, T5–T8.
 
 ## Summary
 
