@@ -4,6 +4,7 @@
  * tenant-isolation tests and the response-contract coverage test. Ids land in `into`, keyed by kind.
  */
 import type { Harness } from './api-harness';
+import { asTenant } from './test-issuer';
 
 export async function seedFixtures(h: Harness, tenant: number, into: Record<string, string>, label: string) {
   const c = (method: 'POST' | 'PUT', url: string, body: unknown, role = 'tenant_admin') => h.call(method, url, { role, tenant, body });
@@ -38,4 +39,10 @@ export async function seedFixtures(h: Harness, tenant: number, into: Record<stri
   into.assetPlan = (await ok(c('POST', '/fm/asset-plans', { name: `${label} 10yr`, startYear: 2026, propertyId: into.property }, 'fm_manager'))).id;
   into.maintenancePlan = (await ok(c('POST', '/fm/maintenance-plans', { name: `${label} Monthly Pump`, targetType: 'asset', targetId: into.asset, propertyId: into.property, rrule: 'FREQ=MONTHLY;INTERVAL=1' }, 'fm_manager'))).id;
   into.document = (await ok(c('POST', '/documents', { title: `${label} by-laws`, kind: 'by_law', mime: 'application/pdf', sizeBytes: 10, sha256: 'a'.repeat(64), links: [{ entityType: 'scheme', entityId: into.scheme }] }))).document.id;
+  // Strata Works (M2): a quote request with an awarded quote, so its works order exists. The supplier's computed
+  // compliance is set directly (compliance review is VX-042's), as in strata-invoices.test.ts.
+  await asTenant(h.db, h.tenants[tenant]!, "UPDATE common.suppliers SET compliance_status = 'compliant' WHERE id = $1", [into.supplier]);
+  into.quoteRequest = (await ok(c('POST', `/strata/schemes/${into.scheme}/quote-requests`, { title: `${label} gate repair`, scope: 'Repair the front gate', supplierIds: [into.supplier] }, 'strata_manager'))).id;
+  const quoteId = (await ok(c('POST', `/strata/quote-requests/${into.quoteRequest}/quotes`, { supplierId: into.supplier, amountCents: 40_000 }, 'strata_manager'))).id;
+  into.strataWorkOrder = (await ok(c('POST', `/strata/quotes/${quoteId}/accept`, {}, 'strata_manager'))).workOrder.id;
 }

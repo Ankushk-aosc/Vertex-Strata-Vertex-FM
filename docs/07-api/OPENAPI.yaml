@@ -2175,6 +2175,186 @@ paths:
                       required: [invoiceId, status, bankPaymentId, failureReason]
                 required: [id, status, totalCents, count, items]
         '422': {description: Includes non-approved invoice or non-compliant supplier}
+  /strata/schemes/{id}/quote-requests:
+    post:
+      tags: [Strata]
+      x-permission: strata.workorder.manage
+      summary: Raise a quote request and invite suppliers (active and not non-compliant, BR-SUP-01)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, scope, supplierIds]
+              properties:
+                title: {type: string, minLength: 1, maxLength: 200}
+                scope: {type: string, minLength: 1, maxLength: 4000}
+                estimateCents: {type: integer, minimum: 1}
+                dueDate: {type: string, format: date}
+                supplierIds: {type: array, items: {type: string, format: uuid}, minItems: 1, maxItems: 10}
+      responses:
+        '201':
+          description: Created; one invited quote per supplier
+          content: {application/json: {schema: {$ref: '#/components/schemas/QuoteRequestDetail'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [Strata]
+      x-permission: strata.workorder.manage
+      summary: Quote requests of a scheme, newest first
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - {$ref: '#/components/schemas/QuoteRequest'}
+                        - type: object
+                          required: [quotesReceived, suppliersInvited]
+                          properties: {quotesReceived: {type: integer}, suppliersInvited: {type: integer}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/quote-requests/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.workorder.manage
+      summary: A quote request with its quotes side by side (amount ex GST, GST, total, validity, compliance) and the BR-ST-17 rule
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/QuoteRequestDetail'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/quote-requests/{id}/cancel:
+    post:
+      tags: [Strata]
+      x-permission: strata.workorder.manage
+      summary: Cancel an open quote request; its open quotes are withdrawn
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/QuoteRequestDetail'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+  /strata/quote-requests/{id}/quotes:
+    post:
+      tags: [Strata]
+      x-permission: strata.workorder.manage
+      summary: Record a received quote (for an invited supplier, or a further eligible one)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [supplierId, amountCents]
+              properties:
+                supplierId: &a6 {type: string, format: uuid}
+                amountCents: {type: integer, minimum: 1, description: ex GST}
+                gstCents: {type: integer, minimum: 0}
+                validUntil: {type: string, format: date}
+                documentId: *a6
+      responses:
+        '201': {description: Recorded, content: {application/json: {schema: {$ref: '#/components/schemas/Quote'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/quotes/{id}/accept:
+    post:
+      tags: [Strata]
+      x-permission: strata.workorder.manage
+      summary: 'Accept a quote: awarded at once (works order created, other quotes declined), or sent to the committee above the scheme committee threshold. 422 QUOTES_REQUIRED (BR-ST-17), 409 QUOTE_EXPIRED / APPROVAL_ALREADY_PENDING.'
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [quote, status, approvalId, workOrder]
+                properties:
+                  quote: {$ref: '#/components/schemas/Quote'}
+                  status: {type: string, enum: [awarded, pending_approval]}
+                  approvalId: {type: [string, 'null'], format: uuid}
+                  workOrder: {anyOf: [{$ref: '#/components/schemas/StrataWorkOrder'}, {type: 'null'}]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/work-orders:
+    get:
+      tags: [Strata]
+      x-permission: strata.workorder.manage
+      summary: "Works orders the caller reaches (staff: their schemes; a contractor: its supplier's), newest first, at most 200"
+      parameters:
+        - {name: schemeId, in: query, schema: {type: string, format: uuid}}
+        - name: status
+          in: query
+          schema: {type: string, enum: [draft, issued, accepted, completed, invoiced, closed, cancelled]}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/StrataWorkOrder'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/work-orders/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.workorder.manage
+      summary: One works order
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/StrataWorkOrder'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/work-orders/{id}/transitions:
+    post:
+      tags: [Strata]
+      x-permission: strata.workorder.manage
+      summary: 'Move a works order. Staff: issue, accept, complete, invoice, close, cancel (before completion). A contractor: accept an issued order, complete an accepted one (403 otherwise).'
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to]
+              properties:
+                to: {type: string, enum: [draft, issued, accepted, completed, invoiced, closed, cancelled]}
+                note: {type: string, maxLength: 1000}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/StrataWorkOrder'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: A contractor asked for a move only staff make}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/motions/{id}/votes:
     post:
       tags: [Strata, Portal]
@@ -5754,3 +5934,76 @@ components:
         service: {type: string}
         version: {type: string}
         time: {type: string, format: date-time}
+    QuoteRequest:
+      type: object
+      description: Strata quote request (WF-10). status open → awarded | cancelled.
+      required: [id, schemeId, title, scope, estimate, dueDate, status, createdAt]
+      properties:
+        id: &a1 {type: string, format: uuid}
+        schemeId: *a1
+        title: {type: string}
+        scope: {type: string}
+        estimate: {anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]}
+        dueDate: {type: [string, 'null'], format: date}
+        status: {type: string, enum: [open, awarded, cancelled]}
+        createdAt: {type: string, format: date-time}
+    Quote:
+      type: object
+      description: 'A supplier quote: amount ex GST, GST and total (null until received). status invited → received → pending_approval → accepted | declined; withdrawn.'
+      required:
+        - id
+        - quoteRequestId
+        - supplierId
+        - supplierName
+        - supplierComplianceStatus
+        - amount
+        - gst
+        - total
+        - validUntil
+        - documentId
+        - status
+        - receivedAt
+      properties:
+        id: &a2 {type: string, format: uuid}
+        quoteRequestId: *a2
+        supplierId: *a2
+        supplierName: {type: [string, 'null']}
+        supplierComplianceStatus: {type: [string, 'null'], enum: [compliant, expiring, non_compliant, null]}
+        amount: &a3 {anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]}
+        gst: *a3
+        total: *a3
+        validUntil: {type: [string, 'null'], format: date}
+        documentId: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [invited, received, pending_approval, accepted, declined, withdrawn]}
+        receivedAt: {type: [string, 'null'], format: date-time}
+    StrataWorkOrder:
+      type: object
+      description: Strata works order, created from an awarded quote (approvedAmount = quote total inc GST). draft → issued → accepted → completed → invoiced → closed | cancelled.
+      required: [id, number, schemeId, supplierId, supplierName, quoteId, scope, approvedAmount, status, createdAt]
+      properties:
+        id: &a4 {type: string, format: uuid}
+        number: {type: string, pattern: '^SWO-\d{6}$'}
+        schemeId: *a4
+        supplierId: *a4
+        supplierName: {type: [string, 'null']}
+        quoteId: {type: [string, 'null'], format: uuid}
+        scope: {type: string}
+        approvedAmount: {anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]}
+        status: {type: string, enum: [draft, issued, accepted, completed, invoiced, closed, cancelled]}
+        createdAt: {type: string, format: date-time}
+    QuoteRequestDetail:
+      allOf:
+        - {$ref: '#/components/schemas/QuoteRequest'}
+        - type: object
+          required: [quotes, rules]
+          properties:
+            quotes: {type: array, items: {$ref: '#/components/schemas/Quote'}}
+            rules:
+              type: object
+              description: BR-ST-17 and committee routing for this scheme
+              required: [multipleQuotesAbove, committeeThreshold, quotesReceived, quotesRequired]
+              properties:
+                multipleQuotesAbove: &a5 {$ref: '#/components/schemas/Money'}
+                committeeThreshold: *a5
+                quotesReceived: {type: integer}
+                quotesRequired: {type: integer, minimum: 1}
