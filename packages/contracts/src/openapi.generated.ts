@@ -553,12 +553,16 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["ApiClient"][];
+                        };
+                    };
                 };
             };
         };
         put?: never;
-        /** Register an OAuth2 API client for the active tenant (GAP-02) */
+        /** Register an OAuth2 API client for the active tenant (GAP-02). It starts pending and grants nothing until the integration verifies it (BACKEND_AUDIT S7) */
         post: {
             parameters: {
                 query?: never;
@@ -568,12 +572,105 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        name: string;
+                        /** @description The Keycloak client id the integration authenticates as */
+                        kcClientId: string;
+                        scopes: "fm.requests:write"[];
+                        scopePropertyIds?: string[];
+                    };
                 };
             };
             responses: {
-                /** @description Created */
+                /** @description Created, pending verification. The code is shown once; give it to the integration. */
                 201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiClient"] & {
+                            verificationCode?: string;
+                            /** Format: date-time */
+                            verificationExpiresAt?: string;
+                        };
+                    };
+                };
+                /** @description This tenant already has a live API client for this Keycloak client id */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/api-clients/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The integration activates its pending registration (BACKEND_AUDIT S7)
+         * @description Called with the integration's own client-credentials token, whose `azp` must be the registered Keycloak client id, plus the one-time code from registration. Codes expire after 7 days and work once. A Keycloak client id can be active in one tenant only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        apiClientId: string;
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Active */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id?: string;
+                            kcClientId?: string;
+                            /** @enum {string} */
+                            status?: "active";
+                        };
+                    };
+                };
+                /** @description VERIFICATION_FAILED (wrong id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No valid client-credentials token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The Keycloak client id is already active for another organisation */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4585,6 +4682,18 @@ export interface components {
                 amount?: components["schemas"]["Money"];
             }[];
             creditRemaining?: components["schemas"]["Money"];
+        };
+        ApiClient: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            kcClientId?: string;
+            scopes?: string[];
+            scopePropertyIds?: string[] | null;
+            /** @enum {string} */
+            status?: "pending" | "active" | "revoked";
+            /** Format: date-time */
+            verifiedAt?: string | null;
         };
         Supplier: {
             /** Format: uuid */

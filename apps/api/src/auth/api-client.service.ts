@@ -24,7 +24,8 @@ interface ApiClientRow {
 /**
  * Turns a verified client-credentials token into a service Principal, from Vertex data only (ADR-016), mirroring
  * IdentityService for users (docs/04-shared-platform/IDENTITY_AND_AUTH.md "API clients"):
- *  - the token's `azp` (the Keycloak client) must match an active platform.api_clients row; that row, not the token,
+ *  - the token's `azp` (the Keycloak client) must match an active platform.api_clients row (one that proved ownership;
+ *    pending registrations grant nothing, BACKEND_AUDIT S7); that row, not the token,
  *    decides the tenant, the granted scopes and the optional property restriction;
  *  - the tenant must be active.
  * The row is found through the api_client_self RLS policy (migration 0006), keyed on the verified `azp` only.
@@ -50,7 +51,7 @@ export class ApiClientService {
         await sql<ApiClientRow>`
           SELECT c.id, c.tenant_id, c.scopes, c.scope_property_ids, c.status, t.status AS tenant_status, t.products
           FROM platform.api_clients c JOIN platform.tenants t ON t.id = c.tenant_id
-          WHERE c.kc_client_id = ${clientId}`.execute(tx)
+          WHERE c.kc_client_id = ${clientId} AND c.status = 'active'`.execute(tx)
       ).rows[0];
     });
     if (!row || row.status !== 'active') throw Errors.unauthenticated('The API client is not registered or is disabled', true);

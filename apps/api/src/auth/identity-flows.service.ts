@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { DB, TenantTransaction } from '../core/database';
@@ -12,6 +12,9 @@ import { inviteToken } from './invite-token';
 import { CLIENT_SCOPE_PERMISSIONS, canGrant } from './rbac/rbac';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+const safeEqualHex = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+/** API client verification codes are valid for 7 days (BACKEND_AUDIT S7). */
+const VERIFICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface InviteRoleInput {
   role: string;
@@ -199,6 +202,9 @@ export class IdentityFlowsService {
       throw Errors.validation([{ path: '/scopes', code: 'UNKNOWN_SCOPE', message: `Unsupported scope(s): ${unknown.join(', ')}` }]);
     }
     const id = randomUUID();
+    // S7: registered as pending with a one-time code; the integration proves it owns the Keycloak client by verifying
+    // with its own client-credentials token and this code (verifyApiClient). Only the code's hash is kept.
+    const verificationCode = `vxc_${randomBytes(24).toString('base64url')}`;
     const row = await mapUnique(
       () =>
         this.tx
@@ -210,18 +216,75 @@ export class IdentityFlowsService {
             kc_client_id: input.kcClientId,
             scopes: input.scopes,
             scope_property_ids: input.scopePropertyIds?.length ? input.scopePropertyIds : null,
-            status: 'active',
+            status: 'pending',
+            verification_hash: sha256(verificationCode),
           })
           .returningAll()
           .executeTakeFirstOrThrow(),
-      [{ match: 'kc_client_id', code: 'CONFLICT', detail: `API client "${input.kcClientId}" already exists` }],
+      [{ match: 'kc_client', code: 'CONFLICT', detail: `This organisation already has an API client for "${input.kcClientId}"` }],
     );
     await this.changes.record(
       this.tx,
-      { action: 'identity.api_client.create', entityType: 'api_client', entityId: id, after: { name: row.name, kcClientId: row.kc_client_id, scopes: row.scopes } },
+      { action: 'identity.api_client.create', entityType: 'api_client', entityId: id, after: { name: row.name, kcClientId: row.kc_client_id, scopes: row.scopes, status: row.status } },
       { type: 'identity.api_client.created', subject: { type: 'api_client', id }, data: { id, kcClientId: row.kc_client_id } },
     );
-    return { id: row.id, name: row.name, kcClientId: row.kc_client_id, scopes: row.scopes, scopePropertyIds: row.scope_property_ids, status: row.status };
+    return {
+      id: row.id,
+      name: row.name,
+      kcClientId: row.kc_client_id,
+      scopes: row.scopes,
+      scopePropertyIds: row.scope_property_ids,
+      status: row.status,
+      /** Shown once. Give it to the integration; it activates the client with POST /identity/api-clients/verify. */
+      verificationCode,
+      verificationExpiresAt: new Date(Date.now() + VERIFICATION_TTL_MS).toISOString(),
+    };
+  }
+
+  /**
+   * S7: activates a pending API client. Called by the integration itself with its client-credentials token: the
+   * token's verified `azp` must be the client's Keycloak id (it holds that client's secret), and the code must be the
+   * one issued at registration (the tenant meant to register it). Codes expire after 7 days and work once.
+   * A Keycloak client can be active in one tenant only.
+   */
+  async verifyApiClient(claims: { azp?: unknown; tid?: unknown }, input: { apiClientId: string; code: string }) {
+    const kcClientId = typeof claims.azp === 'string' ? claims.azp : undefined;
+    if (!kcClientId || claims.tid) throw Errors.unauthenticated('A client-credentials token is required', true);
+    // Found through the api_client_self policy (0006): visible only when its kc_client_id equals the verified azp.
+    const row = await this.db.transaction().execute(async (tx) => {
+      await sql`SELECT set_config('app.kc_client_id', ${kcClientId}, true)`.execute(tx);
+      return tx.selectFrom('platform.api_clients').selectAll().where('id', '=', input.apiClientId).executeTakeFirst();
+    });
+    const expired = row ? Date.now() - new Date(row.created_at).getTime() > VERIFICATION_TTL_MS : false;
+    const codeOk = !!row?.verification_hash && safeEqualHex(row.verification_hash as string, sha256(input.code));
+    if (!row || row.status !== 'pending' || !codeOk || expired) {
+      // One answer for every failure: no hint whether the id exists, belongs to another client, or the code was wrong.
+      throw new AppError(400, 'VERIFICATION_FAILED', { detail: 'The API client could not be verified. Check the id and code, or register it again.' });
+    }
+    const verified = await this.tenantTx.run(
+      async (tx) => {
+        const updated = await mapUnique(
+          () =>
+            tx
+              .updateTable('platform.api_clients')
+              .set({ status: 'active', verified_at: new Date(), verification_hash: null })
+              .where('id', '=', row.id)
+              .where('status', '=', 'pending')
+              .returningAll()
+              .executeTakeFirst(),
+          [{ match: 'kc_client', code: 'CONFLICT', detail: `"${kcClientId}" is already active for another organisation` }],
+        );
+        if (!updated) throw new AppError(400, 'VERIFICATION_FAILED', { detail: 'The API client could not be verified. Check the id and code, or register it again.' });
+        await this.changes.record(
+          tx,
+          { actorType: 'system', action: 'identity.api_client.verify', entityType: 'api_client', entityId: row.id, before: { status: 'pending' }, after: { status: 'active', kcClientId } },
+          { type: 'identity.api_client.verified', subject: { type: 'api_client', id: row.id }, data: { id: row.id, kcClientId } },
+        );
+        return updated;
+      },
+      { tenantId: row.tenant_id as string },
+    );
+    return { id: verified.id, kcClientId: verified.kc_client_id, status: verified.status };
   }
 
   async listApiClients() {
@@ -234,6 +297,7 @@ export class IdentityFlowsService {
         scopes: r.scopes,
         scopePropertyIds: r.scope_property_ids ?? null,
         status: r.status,
+        verifiedAt: r.verified_at ?? null,
       })),
     };
   }
