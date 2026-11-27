@@ -6958,6 +6958,8 @@ export interface paths {
                                 horizonYears: number;
                                 escalationPct: number;
                                 status: string;
+                                /** @description ISO 4217 code of the tenant; every amount here is in it */
+                                currency: string;
                             }[];
                         };
                     };
@@ -7019,6 +7021,8 @@ export interface paths {
                                 costCents: number;
                                 priority: number;
                             }[];
+                            /** @description ISO 4217 code of the tenant; every amount here is in it */
+                            currency: string;
                         };
                     };
                 };
@@ -7058,9 +7062,11 @@ export interface paths {
                             /** Format: uuid */
                             id: string;
                             name: string;
+                            /** @description {propertyId} for a property plan, {tenant: true} for a tenant-wide plan */
                             scope: {
                                 /** Format: uuid */
-                                propertyId: string;
+                                propertyId?: string;
+                                tenant?: boolean;
                             };
                             startYear: number;
                             horizonYears: number;
@@ -7082,6 +7088,8 @@ export interface paths {
                                 costCents: number;
                                 priority: number;
                             }[];
+                            /** @description ISO 4217 code of the tenant; every amount here is in it */
+                            currency: string;
                         };
                     };
                 };
@@ -7126,9 +7134,11 @@ export interface paths {
                             /** Format: uuid */
                             id: string;
                             name: string;
+                            /** @description {propertyId} for a property plan, {tenant: true} for a tenant-wide plan */
                             scope: {
                                 /** Format: uuid */
-                                propertyId: string;
+                                propertyId?: string;
+                                tenant?: boolean;
                             };
                             startYear: number;
                             horizonYears: number;
@@ -7150,6 +7160,8 @@ export interface paths {
                                 costCents: number;
                                 priority: number;
                             }[];
+                            /** @description ISO 4217 code of the tenant; every amount here is in it */
+                            currency: string;
                         };
                     };
                 };
@@ -7189,7 +7201,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description CSV (text/csv, header year,asset_id,asset_code,asset_name,action,cost_cents,priority) or the plan as JSON */
+                /** @description CSV (text/csv, header year,asset_id,asset_code,asset_name,action,cost_cents,priority,currency) or the plan as JSON; costs are in the tenant currency */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7199,9 +7211,11 @@ export interface paths {
                             /** Format: uuid */
                             id: string;
                             name: string;
+                            /** @description {propertyId} for a property plan, {tenant: true} for a tenant-wide plan */
                             scope: {
                                 /** Format: uuid */
-                                propertyId: string;
+                                propertyId?: string;
+                                tenant?: boolean;
                             };
                             startYear: number;
                             horizonYears: number;
@@ -7223,6 +7237,8 @@ export interface paths {
                                 costCents: number;
                                 priority: number;
                             }[];
+                            /** @description ISO 4217 code of the tenant; every amount here is in it */
+                            currency: string;
                         };
                         "text/csv": string;
                     };
@@ -10228,6 +10244,8 @@ export interface components {
                 name?: string;
                 products?: string[];
                 slug?: string;
+                /** @description ISO 4217 code of the tenant; every amount here is in it */
+                currency: string;
             };
             roles?: {
                 role?: string;
@@ -10246,6 +10264,8 @@ export interface components {
             name?: string;
             slug?: string;
             products?: string[];
+            /** @description ISO 4217 code of the tenant; every amount here is in it */
+            currency: string;
         };
         Document: {
             /** Format: uuid */

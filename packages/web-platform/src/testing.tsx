@@ -16,13 +16,13 @@ export const TEST_CONFIG: Pick<RuntimeConfig, 'apiBaseUrl' | 'appUrls'> = {
 export function meFixture(products: string[], permissions: string[], roles = [{ role: 'strata_manager', scopeType: 'tenant', scopeId: null }]): Me {
   return {
     user: { id: 'u1', name: 'Sam Manager', email: 'sam@example.test' },
-    tenant: { id: 't1', name: 'Harbour Strata', products },
+    tenant: { id: 't1', name: 'Harbour Strata', products, currency: 'AUD' },
     membershipId: 'm1',
     roles,
     permissions,
     tenants: [
-      { id: 't1', name: 'Harbour Strata', slug: 'harbour', products },
-      { id: 't2', name: 'Other Co', slug: 'other', products: ['fm'] },
+      { id: 't1', name: 'Harbour Strata', slug: 'harbour', products, currency: 'AUD' },
+      { id: 't2', name: 'Other Co', slug: 'other', products: ['fm'], currency: 'NZD' },
     ],
   } as Me;
 }

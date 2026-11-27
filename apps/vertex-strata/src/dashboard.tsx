@@ -109,7 +109,7 @@ export function StrataDashboardPage() {
   if (dashboard.isError) return <ErrorState problem={dashboard.error as never} onRetry={() => void dashboard.refetch()} />;
 
   const d = dashboard.data;
-  const cur = d.currency || 'AUD';
+  const cur = d.currency;
   const b = d.kpis.arrearsBuckets;
   const selected = (schemes.data ?? []).find((s) => s.id === schemeId);
 

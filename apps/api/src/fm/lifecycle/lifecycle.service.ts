@@ -33,7 +33,8 @@ const clampCriticality = (v: unknown): 1 | 2 | 3 | 4 | 5 => {
   return Math.round(n) as 1 | 2 | 3 | 4 | 5;
 };
 
-export const assetPlanDto = (r: Row) => ({
+/** `currency` is the tenant's (ISO 4217): every cost on the plan is in it (BACKEND_AUDIT C6). */
+export const assetPlanDto = (r: Row, currency: string) => ({
   id: r.id,
   name: r.name,
   scope: r.scope,
@@ -41,6 +42,7 @@ export const assetPlanDto = (r: Row) => ({
   horizonYears: Number(r.horizon_years),
   escalationPct: Number(r.escalation_pct),
   status: r.status,
+  currency,
 });
 
 @Injectable()
@@ -56,6 +58,12 @@ export class LifecycleService {
 
   private get tenantId(): string {
     return this.tenantTx.currentTenantId();
+  }
+
+  /** The tenant's currency; plan costs (cost_cents) are stored in it. */
+  private async currency(): Promise<string> {
+    const t = await this.tx.selectFrom('platform.tenants').select('currency').where('id', '=', this.tenantId).executeTakeFirstOrThrow();
+    return String(t.currency).trim();
   }
 
   /**
@@ -77,7 +85,8 @@ export class LifecycleService {
 
   async listPlans() {
     const rows = await this.plansInReach().selectAll('ap').orderBy('ap.start_year', 'desc').execute();
-    return { items: rows.map(assetPlanDto) };
+    const currency = await this.currency();
+    return { items: rows.map((r) => assetPlanDto(r, currency)) };
   }
 
   async createPlan(input: CreateAssetPlanInput) {
@@ -150,7 +159,7 @@ export class LifecycleService {
 
     await this.changes.record(
       this.tx,
-      { action: 'fm.asset_plan.create', entityType: 'asset_plan', entityId: id, after: { ...assetPlanDto(plan), lineCount: lines.length } },
+      { action: 'fm.asset_plan.create', entityType: 'asset_plan', entityId: id, after: { ...assetPlanDto(plan, await this.currency()), lineCount: lines.length } },
       { type: 'fm.asset_plan.created', subject: { type: 'asset_plan', id }, data: { planId: id, lineCount: lines.length } },
     );
 
@@ -175,7 +184,7 @@ export class LifecycleService {
     for (const l of lines) yearlyTotals.set(Number(l.year), (yearlyTotals.get(Number(l.year)) ?? 0) + Number(l.cost_cents));
 
     return {
-      ...assetPlanDto(plan),
+      ...assetPlanDto(plan, await this.currency()),
       yearlyCapex: [...yearlyTotals.entries()].map(([year, totalCents]) => ({ year, totalCents })),
       lines: lines.map((l) => ({
         id: l.id,
@@ -206,8 +215,9 @@ export class LifecycleService {
 
   async exportCsv(id: string): Promise<string> {
     const plan = await this.getPlan(id);
-    const header = 'year,asset_id,asset_code,asset_name,action,cost_cents,priority';
-    const rows = plan.lines.map((l) => [l.year, l.assetId, l.assetCode ?? '', `"${(l.assetName ?? '').replace(/"/g, '""')}"`, l.action, l.costCents, l.priority].join(','));
+    // currency last, so readers of the earlier columns are unaffected; cost_cents is in that currency (C6).
+    const header = 'year,asset_id,asset_code,asset_name,action,cost_cents,priority,currency';
+    const rows = plan.lines.map((l) => [l.year, l.assetId, l.assetCode ?? '', `"${(l.assetName ?? '').replace(/"/g, '""')}"`, l.action, l.costCents, l.priority, plan.currency].join(','));
     return [header, ...rows].join('\n');
   }
 }

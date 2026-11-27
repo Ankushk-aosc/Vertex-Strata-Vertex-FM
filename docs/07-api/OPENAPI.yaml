@@ -3554,7 +3554,8 @@ paths:
                         horizonYears: {type: integer}
                         escalationPct: {type: number}
                         status: {type: string}
-                      required: [id, name, scope, startYear, horizonYears, escalationPct, status]
+                        currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code of the tenant; every amount here is in it}
+                      required: [id, name, scope, startYear, horizonYears, escalationPct, status, currency]
                 required: [items]
     post:
       tags: [FM]
@@ -3594,7 +3595,8 @@ paths:
                         costCents: {type: integer}
                         priority: {type: integer}
                       required: [id, assetId, assetName, assetCode, year, action, costCents, priority]
-                required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines]
+                  currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code of the tenant; every amount here is in it}
+                required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines, currency]
       requestBody:
         required: true
         content:
@@ -3636,7 +3638,7 @@ paths:
                 properties:
                   id: {type: string, format: uuid}
                   name: {type: string}
-                  scope: {type: object, properties: {propertyId: {type: string, format: uuid}}, required: [propertyId]}
+                  scope: {type: object, description: '{propertyId} for a property plan, {tenant: true} for a tenant-wide plan', properties: {propertyId: {type: string, format: uuid}, tenant: {type: boolean}}}
                   startYear: {type: integer}
                   horizonYears: {type: integer}
                   escalationPct: {type: number}
@@ -3661,7 +3663,8 @@ paths:
                         costCents: {type: integer}
                         priority: {type: integer}
                       required: [id, assetId, assetName, assetCode, year, action, costCents, priority]
-                required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines]
+                  currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code of the tenant; every amount here is in it}
+                required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines, currency]
         '404': {$ref: '#/components/responses/NotFound'}
   /fm/asset-plans/{id}/publish:
     post:
@@ -3678,7 +3681,7 @@ paths:
                 properties:
                   id: {type: string, format: uuid}
                   name: {type: string}
-                  scope: {type: object, properties: {propertyId: {type: string, format: uuid}}, required: [propertyId]}
+                  scope: {type: object, description: '{propertyId} for a property plan, {tenant: true} for a tenant-wide plan', properties: {propertyId: {type: string, format: uuid}, tenant: {type: boolean}}}
                   startYear: {type: integer}
                   horizonYears: {type: integer}
                   escalationPct: {type: number}
@@ -3703,7 +3706,8 @@ paths:
                         costCents: {type: integer}
                         priority: {type: integer}
                       required: [id, assetId, assetName, assetCode, year, action, costCents, priority]
-                required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines]
+                  currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code of the tenant; every amount here is in it}
+                required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines, currency]
         '409': {description: INVALID_STATE (plan is not draft)}
   /fm/asset-plans/{id}/export:
     get:
@@ -3715,7 +3719,7 @@ paths:
         - {name: format, in: query, schema: {type: string, enum: [csv, json]}}
       responses:
         '200':
-          description: CSV (text/csv, header year,asset_id,asset_code,asset_name,action,cost_cents,priority) or the plan as JSON
+          description: CSV (text/csv, header year,asset_id,asset_code,asset_name,action,cost_cents,priority,currency) or the plan as JSON; costs are in the tenant currency
           content:
             application/json:
               schema:
@@ -3723,7 +3727,7 @@ paths:
                 properties:
                   id: {type: string, format: uuid}
                   name: {type: string}
-                  scope: {type: object, properties: {propertyId: {type: string, format: uuid}}, required: [propertyId]}
+                  scope: {type: object, description: '{propertyId} for a property plan, {tenant: true} for a tenant-wide plan', properties: {propertyId: {type: string, format: uuid}, tenant: {type: boolean}}}
                   startYear: {type: integer}
                   horizonYears: {type: integer}
                   escalationPct: {type: number}
@@ -3748,7 +3752,8 @@ paths:
                         costCents: {type: integer}
                         priority: {type: integer}
                       required: [id, assetId, assetName, assetCode, year, action, costCents, priority]
-                required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines]
+                  currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code of the tenant; every amount here is in it}
+                required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines, currency]
             text/csv: {schema: {type: string}}
         '404': {$ref: '#/components/responses/NotFound'}
   /fm/service-requests:
@@ -5513,14 +5518,15 @@ components:
       type: object
       properties:
         user: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, email: {type: string}}}
-        tenant: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, products: {type: array, items: {type: string}}, slug: {type: string}}}
+        tenant: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, products: {type: array, items: {type: string}}, slug: {type: string}, currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code of the tenant; every amount here is in it}}, required: [currency]}
         roles: {type: array, items: {type: object, properties: {role: {type: string}, scopeType: {type: string}, scopeId: {type: [string, 'null']}, approvalLimitCents: {type: [integer, 'null']}}}}
         permissions: {type: array, items: {type: string}}
         membershipId: {type: string, format: uuid}
         tenants: {type: array, items: {$ref: '#/components/schemas/TenantSummary'}}
     TenantSummary:
       type: object
-      properties: {id: {type: string, format: uuid}, name: {type: string}, slug: {type: string}, products: {type: array, items: {type: string}}}
+      properties: {id: {type: string, format: uuid}, name: {type: string}, slug: {type: string}, products: {type: array, items: {type: string}}, currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code of the tenant; every amount here is in it}}
+      required: [currency]
     Document:
       type: object
       properties: {id: {type: string, format: uuid}, title: {type: string}, kind: {type: string}, mime: {type: string}, sizeBytes: {type: integer}, visibility: {type: string}, scanStatus: {type: string}, createdAt: {type: string, format: date-time}}

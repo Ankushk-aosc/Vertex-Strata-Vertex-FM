@@ -17,6 +17,8 @@ interface TenantRow {
   name: string;
   slug: string;
   products: string[];
+  /** ISO 4217 code all of the tenant's money is in (BACKEND_AUDIT C6: screens format with it, never a fixed AUD). */
+  currency: string;
 }
 
 /** GET /me and POST /me/tenant-switch (docs/07-api/API_CATALOG.md, Platform; permission "authenticated"). */
@@ -34,7 +36,7 @@ export class MeController {
     return this.db.transaction().execute(async (tx) => {
       await sql`SELECT set_config('app.user_id', ${userId}, true)`.execute(tx);
       const rows = await sql<TenantRow>`
-        SELECT t.id, t.name, t.slug, t.products FROM platform.memberships m
+        SELECT t.id, t.name, t.slug, t.products, btrim(t.currency) AS currency FROM platform.memberships m
         JOIN platform.tenants t ON t.id = m.tenant_id
         WHERE m.user_id = ${userId} AND m.status = 'active' AND t.status = 'active'
         ORDER BY t.name`.execute(tx);

@@ -33,6 +33,17 @@ export function useMyPermissions(): Set<string> {
   return new Set(me?.permissions ?? []);
 }
 
+/**
+ * The active tenant's currency (ISO 4217) from the cached GET /me, for money whose response carries no currency
+ * (BACKEND_AUDIT C6). The shell renders pages only after /me has loaded, so it is always present there.
+ */
+export function useTenantCurrency(): string {
+  const me = useQueryClient().getQueryData<{ tenant?: { currency?: string } }>(['me']);
+  const currency = me?.tenant?.currency;
+  if (!currency) throw new Error('useTenantCurrency: GET /me has not loaded (pages render inside the shell)');
+  return currency;
+}
+
 function Gate({ anyOf, children }: { anyOf: string[]; children: ReactNode }) {
   const perms = useMyPermissions();
   return anyOf.some((p) => perms.has(p)) ? <>{children}</> : <NotFoundState />;
@@ -63,6 +74,7 @@ type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
 export function ApprovalsPage() {
   const api = useApi();
+  const tenantCurrency = useTenantCurrency();
   const qc = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<ApprovalStatus>('pending');
   const [mine, setMine] = useState(true);
@@ -139,7 +151,7 @@ export function ApprovalsPage() {
                   <tr key={a.id}>
                     <td className="font-medium text-heading">{a.title ?? a.id}</td>
                     <td>{SUBJECT_LABEL[a.subjectType ?? ''] ?? a.subjectType ?? '—'}</td>
-                    <td className="text-right tabular-nums">{a.amount?.amountCents != null ? <MoneyText cents={a.amount.amountCents} /> : '—'}</td>
+                    <td className="text-right tabular-nums">{a.amount?.amountCents != null ? <MoneyText cents={a.amount.amountCents} currency={a.amount.currency ?? tenantCurrency} /> : '—'}</td>
                     <td className="tabular-nums">{a.expiresAt ? a.expiresAt.slice(0, 10) : '—'}</td>
                     <td>
                       <StatusBadge status={a.status} />
@@ -301,6 +313,7 @@ function NewSupplierForm({ onCreated }: { onCreated: (id: string) => void }) {
 
 function SupplierDetail({ supplier, onChanged }: { supplier: SupplierRow; onChanged: () => void }) {
   const api = useApi();
+  const currency = useTenantCurrency();
   const qc = useQueryClient();
   const perms = useMyPermissions();
   const canSeeRecords = perms.has('supplier.compliance.upload');
@@ -425,7 +438,7 @@ function SupplierDetail({ supplier, onChanged }: { supplier: SupplierRow; onChan
                       <td className="font-medium text-heading">{typeName(r.typeCode)}</td>
                       <td>{r.number ?? '—'}</td>
                       <td>{r.issuer ?? '—'}</td>
-                      <td className="text-right tabular-nums">{r.coverCents != null ? <MoneyText cents={r.coverCents} /> : '—'}</td>
+                      <td className="text-right tabular-nums">{r.coverCents != null ? <MoneyText cents={r.coverCents} currency={currency} /> : '—'}</td>
                       <td className="tabular-nums">{r.expiryDate ? String(r.expiryDate).slice(0, 10) : '—'}</td>
                       <td>
                         <StatusBadge status={r.status} />
@@ -479,7 +492,7 @@ function SupplierDetail({ supplier, onChanged }: { supplier: SupplierRow; onChan
               <input name="issuer" maxLength={120} className="vx-input mt-1 w-full" />
             </label>
             <label className="vx-label">
-              Cover (AUD)
+              Cover ({currency})
               <input name="cover" type="number" min="0" step="0.01" className="vx-input mt-1 w-full" />
             </label>
             <label className="vx-label">

@@ -4,7 +4,7 @@
  * Schemes, levies and arrears screens live in schemes.tsx and levies-arrears.tsx (PR #24).
  */
 import { EmptyState, ErrorState, PageTitle, Skeleton, formatMoney } from '@vertex/shared-ui';
-import { useApi, useMutation, useQuery } from '@vertex/web-platform';
+import { useApi, useMutation, useQuery, useTenantCurrency } from '@vertex/web-platform';
 import { type FormEvent, useState } from 'react';
 import { PermissionGate, allPages } from './shared';
 
@@ -42,6 +42,7 @@ function SchemePicker({ schemes, value, onChange }: { schemes: SchemeItem[]; val
 }
 
 function ReceiptsScreen() {
+  const currency = useTenantCurrency();
   const api = useApi();
   const schemes = useSchemeOptions();
   const [selected, setSelected] = useState('');
@@ -71,7 +72,7 @@ function ReceiptsScreen() {
       const { data, error } = await api.POST('/strata/payments', {
         params: { header: { 'Idempotency-Key': receiptKey } },
         // Received today, in the user's local date (YYYY-MM-DD).
-        body: { schemeId: activeId, lotId: activeLot, amount: { amountCents, currency: 'AUD' }, method: 'manual', receivedAt: new Date().toLocaleDateString('en-CA') },
+        body: { schemeId: activeId, lotId: activeLot, amount: { amountCents, currency }, method: 'manual', receivedAt: new Date().toLocaleDateString('en-CA') },
       });
       if (error) throw problemOf(error);
       return data;
@@ -105,7 +106,7 @@ function ReceiptsScreen() {
             </select>
           </label>
           <label className="block text-sm">
-            Amount (AUD)
+            Amount ({currency})
             <input required type="number" min="0.01" step="0.01" className="vx-input mt-1 w-full" value={amount} onChange={(e) => { setAmount(e.target.value); newReceipt(); }} />
           </label>
           <button type="submit" className="vx-btn vx-btn-primary" disabled={receipt.isPending}>
@@ -195,6 +196,7 @@ function BankingScreen() {
 }
 
 function InvoicesScreen() {
+  const currency = useTenantCurrency();
   const api = useApi();
   const schemes = useSchemeOptions();
   const [selected, setSelected] = useState('');
@@ -240,7 +242,7 @@ function InvoicesScreen() {
                     <td className="py-2">{i.invoiceNo}</td>
                     <td className="py-2">{i.invoiceDate}</td>
                     <td className="py-2">{i.status}</td>
-                    <td className="py-2 text-right">{formatMoney(i.amountCents, 'AUD')}</td>
+                    <td className="py-2 text-right">{formatMoney(i.amountCents, currency)}</td>
                   </tr>
                 ))}
               </tbody>

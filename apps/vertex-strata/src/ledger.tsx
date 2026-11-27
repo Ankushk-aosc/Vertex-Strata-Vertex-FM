@@ -3,7 +3,7 @@
  * balance, read from the real API (apps/api/src/strata/ledger). UI only: posting journals is not built here yet.
  */
 import { EmptyState, ErrorState, PageTitle, Skeleton, formatMoney } from '@vertex/shared-ui';
-import { useApi, useQuery } from '@vertex/web-platform';
+import { useApi, useQuery, useTenantCurrency } from '@vertex/web-platform';
 import { useState } from 'react';
 import { PermissionGate, SchemeSelector, problemOf, allPages } from './shared';
 
@@ -29,6 +29,7 @@ const num = 'py-2 text-right tabular-nums';
 
 function TrialBalancePanel({ schemeId }: { schemeId: string }) {
   const api = useApi();
+  const currency = useTenantCurrency();
   const [asAt, setAsAt] = useState('');
   const tb = useQuery({
     queryKey: ['strata', 'trial-balance', schemeId, asAt],
@@ -74,8 +75,8 @@ function TrialBalancePanel({ schemeId }: { schemeId: string }) {
                   <td className={cell}>{a.code}</td>
                   <td className={cell}>{a.name}</td>
                   <td className={cell}>{a.type}</td>
-                  <td className={num}>{a.debitCents ? formatMoney(a.debitCents, 'AUD') : ''}</td>
-                  <td className={num}>{a.creditCents ? formatMoney(a.creditCents, 'AUD') : ''}</td>
+                  <td className={num}>{a.debitCents ? formatMoney(a.debitCents, currency) : ''}</td>
+                  <td className={num}>{a.creditCents ? formatMoney(a.creditCents, currency) : ''}</td>
                 </tr>
               ))}
             </tbody>
@@ -84,8 +85,8 @@ function TrialBalancePanel({ schemeId }: { schemeId: string }) {
                 <td className={cell} colSpan={3}>
                   Total
                 </td>
-                <td className={num}>{formatMoney(tb.data.totalDebitCents, 'AUD')}</td>
-                <td className={num}>{formatMoney(tb.data.totalCreditCents, 'AUD')}</td>
+                <td className={num}>{formatMoney(tb.data.totalDebitCents, currency)}</td>
+                <td className={num}>{formatMoney(tb.data.totalCreditCents, currency)}</td>
               </tr>
             </tfoot>
           </table>
