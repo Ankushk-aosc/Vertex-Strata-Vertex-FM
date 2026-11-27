@@ -113,12 +113,16 @@ describe('Strata dashboard & Aged Debtors (VX-070)', () => {
       await screen.findByText('Alex Owner');
       fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
       await waitFor(() => expect(created).toHaveLength(1));
-      // jsdom's Blob has no text(); read it the way a browser page would.
-      const text = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.readAsText(created[0]!);
-      });
+      // The saved Blob may be jsdom's (no text()) or the runtime's own, depending on the Node version.
+      const saved = created[0]!;
+      const text =
+        typeof saved.text === 'function'
+          ? await saved.text()
+          : await new Promise<string>((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result));
+              reader.readAsText(saved);
+            });
       expect(text).toBe('Lot,Total\n1,750.00\n');
       expect(click).toHaveBeenCalled();
     } finally {

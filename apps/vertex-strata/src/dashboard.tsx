@@ -261,8 +261,9 @@ export function AgedDebtorsPage() {
         params: { path: { key: 'aged-debtors' }, query: { schemeId: activeSchemeId, excludeUnpresented, format } },
         parseAs: 'blob',
       });
-      if (error || !(data instanceof Blob)) throw problemOf(error);
-      saveFile(`aged-debtors-${activeSchemeId}.${format}`, data);
+      // Not `instanceof Blob`: a Blob from another realm (e.g. the runtime's fetch) is still a Blob.
+      if (error || !data || typeof (data as Blob).size !== 'number') throw problemOf(error);
+      saveFile(`aged-debtors-${activeSchemeId}.${format}`, data as Blob);
       return format;
     },
   });
