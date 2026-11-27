@@ -178,29 +178,56 @@ paths:
   /identity/api-clients:
     get:
       tags: [Platform]
+      x-permission: platform.settings.manage
       summary: List API clients for the active tenant (GAP-02)
       responses:
-        '200': {description: OK}
+        '200': {description: OK, content: {application/json: {schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/ApiClient'}}}}}}}
     post:
       tags: [Platform]
-      summary: Register an OAuth2 API client for the active tenant (GAP-02)
+      x-permission: platform.settings.manage
+      summary: Register an OAuth2 API client for the active tenant (GAP-02). It starts pending and grants nothing until the integration verifies it (BACKEND_AUDIT S7)
       requestBody:
         required: true
         content:
           application/json:
-            schema: {type: object}
+            schema: {type: object, required: [name, kcClientId, scopes], additionalProperties: false, properties: {name: {type: string, maxLength: 120}, kcClientId: {type: string, description: The Keycloak client id the integration authenticates as}, scopes: {type: array, minItems: 1, items: {type: string, enum: ['fm.requests:write']}}, scopePropertyIds: {type: array, items: {type: string, format: uuid}}}}
       responses:
-        '201': {description: Created}
+        '201':
+          description: Created, pending verification. The code is shown once; give it to the integration.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/ApiClient'}
+                  - {type: object, properties: {verificationCode: {type: string}, verificationExpiresAt: {type: string, format: date-time}}}
+        '409': {description: This tenant already has a live API client for this Keycloak client id}
+
+  /identity/api-clients/verify:
+    post:
+      tags: [Platform]
+      security: [{clientCredentials: []}]
+      summary: The integration activates its pending registration (BACKEND_AUDIT S7)
+      description: Called with the integration's own client-credentials token, whose `azp` must be the registered Keycloak client id, plus the one-time code from registration. Codes expire after 7 days and work once. A Keycloak client id can be active in one tenant only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [apiClientId, code], additionalProperties: false, properties: {apiClientId: {type: string, format: uuid}, code: {type: string}}}
+      responses:
+        '200': {description: Active, content: {application/json: {schema: {type: object, properties: {id: {type: string, format: uuid}, kcClientId: {type: string}, status: {type: string, enum: [active]}}}}}}
+        '400': {description: VERIFICATION_FAILED (wrong id, client, code, or expired; one answer for all)}
+        '401': {description: No valid client-credentials token}
+        '409': {description: The Keycloak client id is already active for another organisation}
 
   /identity/api-clients/{id}/revoke:
     post:
       tags: [Platform]
+      x-permission: platform.settings.manage
       summary: Revoke an API client (GAP-02)
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '200': {description: OK}
-
   /identity/home-realm:
     post:
       tags: [Platform]
@@ -1132,6 +1159,9 @@ components:
         closingBalance: {$ref: '#/components/schemas/Money'}
         lines: {type: array, items: {type: object, properties: {date: {type: string, format: date}, type: {type: string, enum: [levy, sundry, penalty, fee, discount, receipt, reversal]}, fund: {type: string}, description: {type: string}, debit: {$ref: '#/components/schemas/Money'}, credit: {$ref: '#/components/schemas/Money'}, runningBalance: {$ref: '#/components/schemas/Money'}}}}
     Payment: {type: object, properties: {id: {type: string, format: uuid}, amount: {$ref: '#/components/schemas/Money'}, status: {type: string}, allocations: {type: array, items: {type: object, properties: {chargeId: {type: string}, amount: {$ref: '#/components/schemas/Money'}}}}, creditRemaining: {$ref: '#/components/schemas/Money'}}}
+    ApiClient:
+      type: object
+      properties: {id: {type: string, format: uuid}, name: {type: string}, kcClientId: {type: string}, scopes: {type: array, items: {type: string}}, scopePropertyIds: {type: [array, 'null'], items: {type: string, format: uuid}}, status: {type: string, enum: [pending, active, revoked]}, verifiedAt: {type: [string, 'null'], format: date-time}}
     Supplier:
       type: object
       properties: {id: {type: string, format: uuid}, name: {type: string}, taxId: {type: [string, 'null']}, trades: {type: array, items: {type: string}}, email: {type: [string, 'null']}, phone: {type: [string, 'null']}, address: {type: [object, 'null']}, status: {type: string}, complianceStatus: {type: string, enum: [compliant, expiring, non_compliant]}, bankAccount: {type: [object, 'null'], properties: {last4: {type: string}, changedAt: {type: [string, 'null'], format: date-time}}}}

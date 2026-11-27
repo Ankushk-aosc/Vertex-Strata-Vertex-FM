@@ -276,6 +276,53 @@ describe('GAP-02: Invites, API clients, home-realm, logout & tenant isolation', 
     expect(rev.json().status).toBe('revoked');
   });
 
+  it('BACKEND_AUDIT S7: a registered client id grants nothing until the integration proves it owns it', async () => {
+    const tokenA = await issuer.sign({ sub: tenantAdminA.subject, tid: tenantA });
+    const tokenB = await issuer.sign({ sub: tenantAdminB.subject, tid: tenantB });
+    const kcClientId = `partner-${randomUUID().slice(0, 8)}`;
+    // What the partner integration would call with: its own client-credentials token (azp = its Keycloak client).
+    const clientToken = await issuer.sign({ sub: randomUUID(), azp: kcClientId });
+    const otherClientToken = await issuer.sign({ sub: randomUUID(), azp: `someone-else-${randomUUID().slice(0, 6)}` });
+    const inbound = (token: string) =>
+      app.inject({ method: 'POST', url: '/api/v1/integrations/resident-apps/mock/requests', headers: { authorization: `Bearer ${token}`, 'idempotency-key': `s7-${randomUUID()}`, 'content-type': 'application/json' }, payload: {} });
+
+    // Tenant B squats the id first; tenant A registers the same id. Both are pending and grant nothing.
+    const squat = await call('POST', '/identity/api-clients', { token: tokenB, body: { name: 'Squatter', kcClientId, scopes: ['fm.requests:write'] } });
+    const reg = await call('POST', '/identity/api-clients', { token: tokenA, body: { name: 'Partner', kcClientId, scopes: ['fm.requests:write'] } });
+    expect([squat.statusCode, reg.statusCode]).toEqual([201, 201]);
+    expect(reg.json()).toMatchObject({ status: 'pending', kcClientId });
+    expect(reg.json().verificationCode).toMatch(/^vxc_/);
+    const { id, verificationCode } = reg.json() as { id: string; verificationCode: string };
+    const stored = await asTenant(db, tenantA, 'SELECT verification_hash FROM platform.api_clients WHERE id = $1', [id]);
+    expect(stored.rows[0].verification_hash).not.toContain(verificationCode);
+    expect((await inbound(clientToken)).statusCode).toBe(401);
+
+    // The same tenant cannot hold two live rows for one client id.
+    expect((await call('POST', '/identity/api-clients', { token: tokenA, body: { name: 'Again', kcClientId, scopes: ['fm.requests:write'] } })).statusCode).toBe(409);
+
+    // Wrong proof fails with one answer: a user token, another client's token, a wrong code, or no token at all.
+    const verify = (token: string | undefined, body: unknown) =>
+      app.inject({ method: 'POST', url: '/api/v1/identity/api-clients/verify', headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json' }, payload: body as Record<string, unknown> });
+    expect((await verify(undefined, { apiClientId: id, code: verificationCode })).statusCode).toBe(401);
+    expect((await verify(tokenA, { apiClientId: id, code: verificationCode })).statusCode).toBe(401);
+    expect((await verify(otherClientToken, { apiClientId: id, code: verificationCode })).json().code).toBe('VERIFICATION_FAILED');
+    expect((await verify(clientToken, { apiClientId: id, code: `${verificationCode}x` })).json().code).toBe('VERIFICATION_FAILED');
+    expect((await verify(clientToken, { apiClientId: squat.json().id, code: verificationCode })).json().code).toBe('VERIFICATION_FAILED');
+
+    // The real owner, with A's code: active in A, and its tokens now resolve to A.
+    const ok = await verify(clientToken, { apiClientId: id, code: verificationCode });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ id, kcClientId, status: 'active' });
+    expect((await inbound(clientToken)).statusCode).not.toBe(401);
+    expect((await verify(clientToken, { apiClientId: id, code: verificationCode })).json().code).toBe('VERIFICATION_FAILED'); // single use
+
+    // B's pending squat can never be activated now: the id is active for A.
+    const squatRow = await asTenant(db, tenantB, 'SELECT status FROM platform.api_clients WHERE id = $1', [squat.json().id]);
+    expect(squatRow.rows[0].status).toBe('pending');
+    const audit = await asTenant(db, tenantA, "SELECT count(*)::int AS n FROM platform.audit_events WHERE action = 'identity.api_client.verify' AND entity_id = $1", [id]);
+    expect(audit.rows[0].n).toBe(1);
+  });
+
   it('resolves home-realm SSO discovery and records logout in sessions_audit with tenant isolation', async () => {
     const ssoHr = await call('POST', '/identity/home-realm', { body: { email: 'anyone@sso-corp.example' } });
     expect(ssoHr.statusCode).toBe(200);

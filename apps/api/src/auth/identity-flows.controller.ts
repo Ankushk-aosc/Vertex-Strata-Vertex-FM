@@ -1,9 +1,11 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { TenantTransaction } from '../core/database';
+import { Errors } from '../core/errors';
 import { ZodPipe } from '../core/validation';
 import { ApiClientService } from './api-client.service';
 import { IdentityFlowsService } from './identity-flows.service';
+import { JwtVerifier } from './jwt-verifier';
 import { Public } from './public.decorator';
 import { Permission } from './rbac/rbac';
 
@@ -49,6 +51,8 @@ const createApiClientSchema = z
   })
   .strict();
 
+const verifyApiClientSchema = z.object({ apiClientId: z.string().uuid(), code: z.string().trim().min(16).max(200) }).strict();
+
 const homeRealmSchema = z.object({ email: z.string().trim().email() }).strict();
 
 @Controller('identity')
@@ -57,6 +61,7 @@ export class IdentityFlowsController {
     private readonly tenantTx: TenantTransaction,
     private readonly flows: IdentityFlowsService,
     private readonly apiClients: ApiClientService,
+    private readonly verifier: JwtVerifier,
   ) {}
 
   @Post('invites')
@@ -96,6 +101,22 @@ export class IdentityFlowsController {
   async revokeApiClient(@Param('id', ParseUUIDPipe) id: string) {
     const res = await this.tenantTx.run(() => this.flows.revokeApiClient(id));
     this.apiClients.forget?.(res.kcClientId);
+    return res;
+  }
+
+  /**
+   * BACKEND_AUDIT S7: the integration activates its pending registration. Not behind the client-credentials guard
+   * (that resolves only active clients), so the bearer token is verified here: signature, issuer, audience, expiry.
+   */
+  @Post('api-clients/verify')
+  @Public()
+  @HttpCode(200)
+  async verifyApiClient(@Headers('authorization') authorization: string | undefined, @Body(new ZodPipe(verifyApiClientSchema)) body: z.infer<typeof verifyApiClientSchema>) {
+    const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? '')?.[1];
+    if (!token) throw Errors.unauthenticated('A client-credentials token is required', true);
+    const claims = await this.verifier.verify(token);
+    const res = await this.flows.verifyApiClient(claims, body);
+    this.apiClients.forget(res.kcClientId);
     return res;
   }
 
