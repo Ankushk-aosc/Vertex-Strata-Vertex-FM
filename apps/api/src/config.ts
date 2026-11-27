@@ -119,6 +119,15 @@ export const configSchema = z.object({
   AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(20_000),
   AI_MODEL_MAIN: z.string().default('claude-sonnet-5-5'),
   AI_MODEL_FAST: z.string().default('claude-haiku-5-5'),
+  /**
+   * Production only. No real payments, bank, collections or SMS provider is chosen yet (D-07..D-09), so a hosted demo
+   * can only run against the mock providers. That must be switched on explicitly; it is never a silent default, and the
+   * API logs a warning at start-up while it is on (docs/14-traceability/BACKEND_AUDIT.md S4).
+   */
+  ALLOW_MOCK_PROVIDERS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100_000).default(200),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(100).max(3_600_000).default(10_000),
   FEATURE_FLAGS: z
@@ -132,26 +141,73 @@ export type AppConfig = z.infer<typeof configSchema>;
 /** Browser origins allowed to call the API (CORS): the two product apps plus any configured extras. */
 export const allowedOrigins = (c: Pick<AppConfig, 'STRATA_APP_URL' | 'FM_APP_URL' | 'CORS_EXTRA_ORIGINS'>): string[] => [...new Set([c.STRATA_APP_URL, c.FM_APP_URL, ...c.CORS_EXTRA_ORIGINS])];
 
+/** Secrets whose local dev values (`dev-only-…`) must never reach production. */
+const PRODUCTION_SECRETS = [
+  'CURSOR_SECRET',
+  'KEYCLOAK_ADMIN_CLIENT_SECRET',
+  'LOCAL_MASTER_KEY',
+  'S3_SECRET_ACCESS_KEY',
+  'PAYMENTS_WEBHOOK_SECRET',
+  'COLLECTIONS_WEBHOOK_SECRET',
+  'PAYLINK_SIGNING_KEY',
+  'RESIDENT_APP_WEBHOOK_SECRET',
+] as const;
+
+/** Outbound provider endpoints. Their schema defaults point at apps/mocks, so production must set each one itself. */
+const PROVIDER_URLS = ['PAYMENTS_PROVIDER_URL', 'BANK_PROVIDER_URL', 'COLLECTIONS_PROVIDER_URL', 'SMS_PROVIDER_URL', 'RESIDENT_APP_WEBHOOK_URL'] as const;
+
+/** A URL that reaches a local or mock service (localhost, a loopback address, the compose `mocks` service). */
+export function isMockOrLocalUrl(value: string): boolean {
+  try {
+    const host = new URL(value).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    return host === 'localhost' || host.endsWith('.localhost') || host === '::1' || /^127\./.test(host) || host === 'mocks' || host.startsWith('mocks.');
+  } catch {
+    return true;
+  }
+}
+
+function refuse(problems: string[]): never {
+  throw new Error(`Invalid configuration; refusing to start:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const isProduction = env.NODE_ENV === 'production';
+  // NODE_ENV defaults to development, which turns on the local dev defaults below. Pointed at a real identity
+  // provider (https), an unset NODE_ENV is almost certainly a deployment that forgot it: refuse rather than run a
+  // deployed API on dev secrets and mock providers (BACKEND_AUDIT S4).
+  if (!env.NODE_ENV && /^https:\/\//i.test(env.OIDC_ISSUER ?? '')) {
+    refuse(['NODE_ENV: must be set (production for a deployed environment); OIDC_ISSUER points at a real identity provider']);
+  }
   const input = isProduction ? { ...env } : { ...LOCAL_DEFAULTS, ...stripEmpty(env) };
   const result = configSchema.safeParse(input);
-  if (!result.success) {
-    const issues = result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
-    throw new Error(`Invalid configuration; refusing to start:\n${issues}`);
-  }
+  if (!result.success) refuse(result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`));
+  const c = result.data;
   if (isProduction) {
+    const problems: string[] = [];
     // Authenticated API: browser origins are an explicit HTTPS allow-list in production.
-    for (const [key, value] of [['STRATA_APP_URL', result.data.STRATA_APP_URL], ['FM_APP_URL', result.data.FM_APP_URL], ...result.data.CORS_EXTRA_ORIGINS.map((o) => ['CORS_EXTRA_ORIGINS', o])] as const) {
-      if (!value.startsWith('https://')) throw new Error(`Invalid configuration; refusing to start:\n  - ${key}: must use https in production`);
+    for (const [key, value] of [['STRATA_APP_URL', c.STRATA_APP_URL], ['FM_APP_URL', c.FM_APP_URL], ...c.CORS_EXTRA_ORIGINS.map((o) => ['CORS_EXTRA_ORIGINS', o])] as const) {
+      if (!value.startsWith('https://')) problems.push(`${key}: must use https in production`);
     }
-    for (const key of ['CURSOR_SECRET', 'KEYCLOAK_ADMIN_CLIENT_SECRET', 'LOCAL_MASTER_KEY', 'S3_SECRET_ACCESS_KEY', 'PAYMENTS_WEBHOOK_SECRET', 'COLLECTIONS_WEBHOOK_SECRET'] as const) {
-      if (result.data[key]?.startsWith('dev-only-')) {
-        throw new Error(`Invalid configuration; refusing to start:\n  - ${key}: the local dev value is not allowed in production`);
+    for (const key of PRODUCTION_SECRETS) {
+      if (c[key]?.startsWith('dev-only-')) problems.push(`${key}: the local dev value is not allowed in production`);
+    }
+    // Provider endpoints: set explicitly, over https, and not a local or mock service, unless mock providers are
+    // switched on for a demo deployment (ALLOW_MOCK_PROVIDERS=true).
+    const endpoints: Array<[string, string | undefined, boolean]> = [...PROVIDER_URLS.map((k): [string, string | undefined, boolean] => [k, env[k], true]), ['AI_FALLBACK_URL', env.AI_FALLBACK_URL, false]];
+    for (const [key, raw, required] of endpoints) {
+      if (!raw) {
+        if (required) problems.push(`${key}: must be set in production (the default is the local mock provider)`);
+        continue;
       }
+      if (c.ALLOW_MOCK_PROVIDERS) continue;
+      if (isMockOrLocalUrl(raw)) problems.push(`${key}: points at a local or mock service; set ALLOW_MOCK_PROVIDERS=true only for a demo deployment`);
+      else if (!raw.startsWith('https://')) problems.push(`${key}: must use https in production`);
     }
+    // Email: TLS to the relay (smtps://). A plain smtp:// relay is allowed only with mock providers (demo, e.g. Mailpit).
+    if (!c.SMTP_URL.startsWith('smtps://') && !c.ALLOW_MOCK_PROVIDERS) problems.push('SMTP_URL: must use smtps:// (TLS) in production');
+    if (problems.length) refuse(problems);
   }
-  return result.data;
+  return c;
 }
 
 function stripEmpty(env: NodeJS.ProcessEnv): Record<string, string> {

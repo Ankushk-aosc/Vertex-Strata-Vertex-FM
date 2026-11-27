@@ -41,6 +41,13 @@ export interface CreateAppOptions {
 export async function createApp(options: CreateAppOptions = {}): Promise<NestFastifyApplication> {
   const config = loadConfig();
   const logger = createLogger({ level: config.LOG_LEVEL, env: config.NODE_ENV, destination: options.logDestination });
+  if (config.NODE_ENV === 'production' && config.ALLOW_MOCK_PROVIDERS) {
+    // Demo deployments only (config.ts ALLOW_MOCK_PROVIDERS): say so loudly at every start.
+    logger.warn(
+      { payments: config.PAYMENTS_PROVIDER_URL, bank: config.BANK_PROVIDER_URL, collections: config.COLLECTIONS_PROVIDER_URL, sms: config.SMS_PROVIDER_URL },
+      'ALLOW_MOCK_PROVIDERS is on: payments, bank, collections and SMS may be mock providers. Demo use only; no real money moves.',
+    );
+  }
 
   const adapter = new FastifyAdapter({
     trustProxy: true,
