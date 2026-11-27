@@ -20,6 +20,7 @@ import { PPM_GENERATOR_JOB, PpmGeneratorJob } from './fm/ppm/ppm.service';
 import { ARREARS_JOB, ArrearsEscalationJob } from './strata/arrears/arrears.service';
 import { FinanceModule, LEVY_RUN_JOB, LevyRunJob } from './strata/finance/finance.controller';
 import { StrataModule } from './strata/strata.module';
+import { InviteEmailConsumer } from './platform/notifications/invite-email.consumer';
 import { NotificationsConsumer } from './platform/notifications/notifications.consumer';
 import { NotificationsModule } from './platform/notifications/notifications.controller';
 import { ResidentAppWebhookConsumer } from './fm/work/resident-webhook.consumer';
@@ -53,7 +54,7 @@ async function main(): Promise<void> {
   const config = app.get<AppConfig>(APP_CONFIG);
   const relay = app.get(OutboxRelay);
   // Consumers that need injected services (VX-008 onwards).
-  CONSUMERS.push(app.get(DocumentScanConsumer), app.get(NotificationsConsumer), app.get(ResidentAppWebhookConsumer));
+  CONSUMERS.push(app.get(DocumentScanConsumer), app.get(NotificationsConsumer), app.get(InviteEmailConsumer), app.get(ResidentAppWebhookConsumer));
   const sla = app.get(SlaMonitorJob);
   JOB_HANDLERS.set(sla.name, (at) => sla.run(at));
   const expiry = app.get(ApprovalExpiryJob);

@@ -16,6 +16,7 @@ import { currentContext } from '../../core/request-context';
 import { ZodPipe } from '../../core/validation';
 import { ChangeRecorder } from '../../events/outbox.service';
 import { ChannelSenders } from './channels';
+import { InviteEmailConsumer } from './invite-email.consumer';
 import { NotificationsConsumer } from './notifications.consumer';
 import { NotificationsService, notificationDto } from './notifications.service';
 
@@ -167,5 +168,5 @@ export class TasksController {
   }
 }
 
-@Module({ controllers: [NotificationsController, TasksController], providers: [ChannelSenders, NotificationsService, NotificationsConsumer], exports: [NotificationsService, NotificationsConsumer, ChannelSenders] })
+@Module({ controllers: [NotificationsController, TasksController], providers: [ChannelSenders, NotificationsService, NotificationsConsumer, InviteEmailConsumer], exports: [NotificationsService, NotificationsConsumer, InviteEmailConsumer, ChannelSenders] })
 export class NotificationsModule {}

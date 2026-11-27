@@ -92,6 +92,60 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
     },
   });
 
+  // Magic-link invites (GAP-02, BACKEND_AUDIT B13): the emailed link lands here. Public: the invited person has no
+  // session yet. Accepting grants the invite's roles; they then sign in through the normal /login flow.
+  const inviteRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/invite/accept',
+    validateSearch: (s: Record<string, unknown>) => ({ token: typeof s.token === 'string' ? s.token : '' }),
+    component: function AcceptInvite() {
+      const { token } = useSearch({ strict: false }) as { token: string };
+      const { api } = inviteRoute.useRouteContext();
+      const [state, setState] = useState<{ status: 'working' | 'accepted' | 'error'; message?: string }>({ status: token ? 'working' : 'error', message: token ? undefined : 'This invitation link is incomplete. Open the link from your email again.' });
+      const started = useRef(false);
+      useEffect(() => {
+        if (!token || started.current) return;
+        started.current = true;
+        void api.POST('/identity/invites/accept', { body: { token } }).then(({ error, response }: { error?: unknown; response: Response }) => {
+          if (!error) return setState({ status: 'accepted' });
+          const status = response.status;
+          setState({
+            status: 'error',
+            message:
+              status === 409
+                ? 'This invitation has already been used. Sign in to continue.'
+                : status === 410
+                  ? 'This invitation has expired. Ask your administrator to send a new one.'
+                  : status === 404
+                    ? 'We couldn’t find this invitation. Check the link, or ask your administrator to send a new one.'
+                    : ((error as { detail?: string }).detail ?? 'The invitation could not be accepted. Try again later.'),
+          });
+        });
+      }, [api, token]);
+      return (
+        <AuthScreen product={def.product} busy={state.status === 'working'}>
+          {state.status === 'working' ? (
+            <p role="status">Accepting your invitation…</p>
+          ) : state.status === 'accepted' ? (
+            <div className="space-y-4">
+              <p role="status">Invitation accepted. Sign in to get started.</p>
+              <a href="/login?returnTo=%2Fapp" className="vx-btn vx-btn-primary w-full">
+                Sign in
+              </a>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <p role="alert">{state.message}</p>
+              <a href="/login?returnTo=%2Fapp" className="vx-btn vx-btn-secondary w-full">
+                Sign in
+              </a>
+            </div>
+          )}
+        </AuthScreen>
+      );
+    },
+  });
+
   const callbackRoute = createRoute({
     getParentRoute: () => root,
     path: '/auth/callback',
@@ -191,7 +245,7 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
   });
 
   const product = def.routes?.({ root, app: appRoute, requireSession }) ?? {};
-  const routeTree = root.addChildren([indexRoute, loginRoute, callbackRoute, appRoute.addChildren([appHome, ...(product.app ?? []), appAny]), ...(product.root ?? [])]);
+  const routeTree = root.addChildren([indexRoute, loginRoute, inviteRoute, callbackRoute, appRoute.addChildren([appHome, ...(product.app ?? []), appAny]), ...(product.root ?? [])]);
 
   return createRouter({ routeTree, context, history, defaultNotFoundComponent: () => <NotBuiltYet title="Page not found" /> });
 }

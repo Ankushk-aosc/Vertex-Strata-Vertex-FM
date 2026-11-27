@@ -91,6 +91,31 @@ describe('product shell', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
   });
 
+  it('BACKEND_AUDIT B13: the emailed invite link accepts the invite without a session, then offers sign-in', async () => {
+    const sent: unknown[] = [];
+    const fetchImpl = jsonFetch(((async (req: Request) => {
+      if (req.url.endsWith('/identity/invites/accept') && req.method === 'POST') {
+        sent.push(await req.json());
+        return ok({ accepted: true, userId: 'u1', membershipId: 'm1', tenantId: 't1' });
+      }
+      return new Response(null, { status: 404 });
+    }) as unknown) as (req: Request) => Response);
+    renderProduct(TEST_PRODUCT, '/invite/accept?token=tok_abcdefghijklmnop', fakeAuth(null), fetchImpl);
+    expect(await screen.findByText('Invitation accepted. Sign in to get started.')).toBeTruthy();
+    expect(sent).toEqual([{ token: 'tok_abcdefghijklmnop' }]);
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login?returnTo=%2Fapp');
+  });
+
+  it.each([
+    [409, 'This invitation has already been used. Sign in to continue.'],
+    [410, 'This invitation has expired. Ask your administrator to send a new one.'],
+    [404, 'We couldn’t find this invitation. Check the link, or ask your administrator to send a new one.'],
+  ])('BACKEND_AUDIT B13: an invite answered %i shows a clear message', async (status, message) => {
+    const fetchImpl = jsonFetch(() => new Response(JSON.stringify({ title: 'x', status }), { status, headers: { 'content-type': 'application/problem+json' } }));
+    renderProduct(TEST_PRODUCT, '/invite/accept?token=tok_abcdefghijklmnop', fakeAuth(null), fetchImpl);
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+  });
+
   it('calls the API at the configured API_BASE_URL (a different origin from the app)', async () => {
     const fetchImpl = meApi(meFixture(['strata'], PERMS));
     renderProduct(TEST_PRODUCT, '/app', fakeAuth({ accessToken: 'tok', expired: false }), fetchImpl);

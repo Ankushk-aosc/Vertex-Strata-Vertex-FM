@@ -266,7 +266,7 @@ export function HomePage({ me, product }: { me: Me; product: Product }) {
  * Full-page frame for sign-in redirects, the callback and profile loading. Sign-in itself happens on the identity
  * provider (Keycloak, OIDC + PKCE), so this page holds only a status line; it never asks for a password.
  */
-export function AuthScreen({ product, children }: { product: Product; children: ReactNode }) {
+export function AuthScreen({ product, children, busy = true }: { product: Product; children: ReactNode; busy?: boolean }) {
   return (
     <main className="flex min-h-screen bg-surface-bg font-sans">
       <section className="relative hidden w-[44%] flex-col justify-between overflow-hidden bg-navy p-10 text-white lg:flex" aria-hidden="true">
@@ -287,7 +287,7 @@ export function AuthScreen({ product, children }: { product: Product; children: 
           <div className="mb-4 flex justify-center lg:hidden">
             <VertexMark />
           </div>
-          <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-teal-pale border-t-teal-dark" aria-hidden="true" />
+          {busy && <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-teal-pale border-t-teal-dark" aria-hidden="true" />}
           {children}
         </div>
       </section>
