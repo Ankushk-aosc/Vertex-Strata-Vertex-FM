@@ -1770,6 +1770,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strata/schemes/{id}/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trial balance (RPT-ST-04) */
+        get: {
+            parameters: {
+                query?: {
+                    asAt?: string;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            schemeId?: string;
+                            /** Format: date */
+                            asAt?: string | null;
+                            accounts?: {
+                                code?: string;
+                                name?: string;
+                                type?: string;
+                                debitCents?: number;
+                                creditCents?: number;
+                            }[];
+                            totalDebitCents?: number;
+                            totalCreditCents?: number;
+                            balanced?: boolean;
+                        };
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/strata/schemes/{id}/bank-accounts": {
         parameters: {
             query?: never;

@@ -477,6 +477,29 @@ paths:
       responses:
         '201': {description: Created and allocated, content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}}
         '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/schemes/{id}/trial-balance:
+    get:
+      tags: [Strata]
+      summary: Trial balance (RPT-ST-04)
+      x-permission: strata.ledger.read
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - {name: asAt, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  schemeId: {type: string, format: uuid}
+                  asAt: {type: string, format: date, nullable: true}
+                  accounts: {type: array, items: {type: object, properties: {code: {type: string}, name: {type: string}, type: {type: string}, debitCents: {type: integer}, creditCents: {type: integer}}}}
+                  totalDebitCents: {type: integer}
+                  totalCreditCents: {type: integer}
+                  balanced: {type: boolean}
+        '404': {$ref: '#/components/responses/NotFound'}
   /strata/schemes/{id}/bank-accounts:
     get:
       tags: [Strata]
