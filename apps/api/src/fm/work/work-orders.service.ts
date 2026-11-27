@@ -275,9 +275,15 @@ export class WorkOrdersService implements OnModuleInit {
     return out;
   }
 
-  /** Properties the caller may raise work orders on (the create form's picker; fm.workorder.manage reach). */
-  async propertyOptions() {
-    const scope = scopeOf(this.principal, 'fm.workorder.manage');
+  /**
+   * Property picker. `create`: properties the caller may raise work orders on (fm.workorder.manage reach), for the
+   * create form. `read` (default): properties the caller can see work orders for, for filters on read-only screens
+   * such as Ops Centre and Analytics (BACKEND_AUDIT B10).
+   */
+  async propertyOptions(purpose: 'read' | 'create' = 'read') {
+    const permission: PermissionKey = purpose === 'create' ? 'fm.workorder.manage' : 'fm.workorder.read';
+    if (purpose === 'create' && !can(this.principal, permission).allowed) throw Errors.forbidden();
+    const scope = scopeOf(this.principal, permission);
     return this.tx
       .selectFrom('fm.properties')
       .select(['id', 'name', 'code'])

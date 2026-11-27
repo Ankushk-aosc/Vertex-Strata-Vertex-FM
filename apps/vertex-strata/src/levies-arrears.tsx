@@ -12,37 +12,44 @@ import {
 } from '@vertex/shared-ui';
 import { useApi, useMutation, useQuery, useQueryClient } from '@vertex/web-platform';
 import { useState } from 'react';
-import { PermissionGate, SchemeSelector, problemOf, usePermissions } from './shared';
+import { PermissionGate, SchemeSelector, problemOf, usePermissions, allPages } from './shared';
 
+/** GET /strata/schemes/{id}/budgets item (finance.service.ts budgetDto). */
 interface BudgetRow {
   id: string;
   fiscalYear: number;
   status: string;
-  totalAdminCents?: number;
-  totalCapitalCents?: number;
+  totals?: { admin?: { amountCents: number }; capital_works?: { amountCents: number } };
 }
 
-interface LevyScheduleRow {
+/** GET /strata/schemes/{id}/levy-schedules item (finance.service.ts schedules): one schedule, many instalments. */
+interface LevySchedule {
   id: string;
   budgetId: string;
+  type: string;
+  status: string;
+  instalments: Array<{ instalment: number; dueDate: string; fund: string; total: { amountCents: number } }>;
+}
+
+/** One table row: an instalment of a schedule. */
+interface LevyScheduleRow {
+  key: string;
   instalment: number;
   dueDate: string;
   fund: string;
   totalCents: number;
 }
 
+/** GET /strata/schemes/{id}/arrears-cases item (arrears.service.ts listCases). */
 interface ArrearsCaseRow {
   id: string;
   lotId: string;
   lotNumber?: string;
-  ownerName?: string;
+  unitLabel?: string | null;
   level: number;
   status: string;
-  principalCents: number;
-  interestCents?: number;
-  feesCents?: number;
-  totalCents?: number;
-  onHold?: boolean;
+  holdReason?: string | null;
+  balanceCents: number;
 }
 
 export function LeviesPage() {
@@ -53,13 +60,13 @@ export function LeviesPage() {
   const [actionErr, setActionErr] = useState<string>();
   const [dueDate, setDueDate] = useState('2026-07-01');
   const [confirmRun, setConfirmRun] = useState(false);
+  // Levy schedules are read under strata.ledger.read (finance.controller.ts); without it the panel says so.
+  const canReadSchedules = usePermissions().has('strata.ledger.read');
 
   const schemes = useQuery({
     queryKey: ['strata', 'schemes', 'options'],
     queryFn: async () => {
-      const { data, error } = await api.GET('/strata/schemes');
-      if (error || !data) throw problemOf(error);
-      return ((data as { data?: Array<{ id: string }> }).data ?? []) as Array<{ id: string }>;
+      return allPages<{ id: string }>((query) => api.GET('/strata/schemes', { params: { query: query as never } }));
     },
   });
 
@@ -77,11 +84,16 @@ export function LeviesPage() {
 
   const schedules = useQuery({
     queryKey: ['strata', 'levy-schedules', activeScheme],
-    enabled: Boolean(activeScheme),
+    enabled: Boolean(activeScheme) && canReadSchedules,
     queryFn: async () => {
       const { data, error } = await api.GET('/strata/schemes/{id}/levy-schedules', { params: { path: { id: activeScheme } } });
       if (error || !data) throw problemOf(error);
-      return ((data as { data?: LevyScheduleRow[] }).data ?? []) as LevyScheduleRow[];
+      const schedules = ((data as { data?: LevySchedule[] }).data ?? []) as LevySchedule[];
+      return schedules.flatMap((s) =>
+        (s.instalments ?? []).map(
+          (i): LevyScheduleRow => ({ key: `${s.id}-${i.instalment}-${i.fund}`, instalment: i.instalment, dueDate: i.dueDate, fund: i.fund, totalCents: i.total.amountCents }),
+        ),
+      );
     },
   });
 
@@ -191,8 +203,8 @@ export function LeviesPage() {
                           <tr key={b.id}>
                             <td className="px-4 py-2 font-medium">FY {b.fiscalYear}</td>
                             <td className="px-4 py-2"><StatusBadge status={b.status} /></td>
-                            <td className="px-4 py-2 text-right"><MoneyText cents={b.totalAdminCents ?? 0} /></td>
-                            <td className="px-4 py-2 text-right"><MoneyText cents={b.totalCapitalCents ?? 0} /></td>
+                            <td className="px-4 py-2 text-right"><MoneyText cents={b.totals?.admin?.amountCents ?? 0} /></td>
+                            <td className="px-4 py-2 text-right"><MoneyText cents={b.totals?.capital_works?.amountCents ?? 0} /></td>
                             <td className="px-4 py-2 flex gap-2">
                               {b.status === 'draft' && (
                                 <button
@@ -267,7 +279,9 @@ export function LeviesPage() {
                 )}
               </div>
 
-              {schedules.isPending ? (
+              {!canReadSchedules ? (
+                <p className="text-sm text-muted">You need ledger access to see levy schedules.</p>
+              ) : schedules.isPending ? (
                 <Skeleton label="Loading levy schedules" />
               ) : schedules.isError ? (
                 <ErrorState problem={problemOf(schedules.error)} onRetry={() => void schedules.refetch()} />
@@ -286,10 +300,10 @@ export function LeviesPage() {
                     </thead>
                     <tbody>
                       {schedules.data.map((s) => (
-                        <tr key={s.id}>
+                        <tr key={s.key}>
                           <td className="px-4 py-2 font-medium">#{s.instalment}</td>
                           <td className="px-4 py-2">{s.dueDate}</td>
-                          <td className="px-4 py-2">{s.fund}</td>
+                          <td className="px-4 py-2">{s.fund === 'capital_works' ? 'Capital works' : s.fund === 'admin' ? 'Admin' : s.fund}</td>
                           <td className="px-4 py-2 text-right"><MoneyText cents={s.totalCents} /></td>
                         </tr>
                       ))}
@@ -325,9 +339,7 @@ export function ArrearsPage() {
   const schemes = useQuery({
     queryKey: ['strata', 'schemes', 'options'],
     queryFn: async () => {
-      const { data, error } = await api.GET('/strata/schemes');
-      if (error || !data) throw problemOf(error);
-      return ((data as { data?: Array<{ id: string }> }).data ?? []) as Array<{ id: string }>;
+      return allPages<{ id: string }>((query) => api.GET('/strata/schemes', { params: { query: query as never } }));
     },
   });
 
@@ -339,7 +351,7 @@ export function ArrearsPage() {
     queryFn: async () => {
       const { data, error } = await api.GET('/strata/schemes/{id}/arrears-cases', { params: { path: { id: activeScheme } } });
       if (error || !data) throw problemOf(error);
-      return ((data as { data?: ArrearsCaseRow[] }).data ?? []) as ArrearsCaseRow[];
+      return ((data as { items?: ArrearsCaseRow[] }).items ?? []) as ArrearsCaseRow[];
     },
   });
 
@@ -430,10 +442,10 @@ export function ArrearsPage() {
               <thead>
                 <tr>
                   <th className="px-4 py-2">Lot</th>
-                  <th className="px-4 py-2">Owner</th>
+                  <th className="px-4 py-2">Unit</th>
                   <th className="px-4 py-2">Level</th>
                   <th className="px-4 py-2">Status</th>
-                  <th className="px-4 py-2 text-right">Principal</th>
+                  <th className="px-4 py-2 text-right">Balance</th>
                   <th className="px-4 py-2">Actions</th>
                 </tr>
               </thead>
@@ -441,12 +453,15 @@ export function ArrearsPage() {
                 {cases.data.map((c) => (
                   <tr key={c.id}>
                     <td className="px-4 py-2 font-medium">{c.lotNumber ? `Lot ${c.lotNumber}` : c.lotId}</td>
-                    <td className="px-4 py-2">{c.ownerName ?? '—'}</td>
+                    <td className="px-4 py-2">{c.unitLabel ?? '—'}</td>
                     <td className="px-4 py-2">L{c.level}</td>
-                    <td className="px-4 py-2"><StatusBadge status={c.onHold ? 'on_hold' : c.status} /></td>
-                    <td className="px-4 py-2 text-right"><MoneyText cents={c.principalCents ?? 0} /></td>
+                    <td className="px-4 py-2">
+                      <StatusBadge status={c.status} />
+                      {c.holdReason && <span className="ml-2 text-xs text-muted">{c.holdReason}</span>}
+                    </td>
+                    <td className="px-4 py-2 text-right"><MoneyText cents={c.balanceCents} /></td>
                     <td className="px-4 py-2 flex gap-2">
-                      {c.onHold || c.status === 'on_hold' ? (
+                      {c.status === 'on_hold' ? (
                         <button type="button" onClick={() => releaseCase.mutate(c.id)} className="rounded border border-slate-300 px-2 py-1 text-xs">
                           Release
                         </button>

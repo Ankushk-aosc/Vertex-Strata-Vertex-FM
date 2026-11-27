@@ -8,14 +8,17 @@ import { PermissionGate, problemOf } from './shared';
 
 interface ApprovalRow {
   id: string;
-  kind?: string;
   subjectType?: string;
   subjectId?: string;
   status: string;
-  amountCents?: number;
+  /** approvals.service.ts approvalDto: money as { amountCents, currency }. */
+  amount?: { amountCents: number; currency?: string } | null;
+  title?: string;
   requiredRole?: string;
   expiresAt?: string;
 }
+
+const SUBJECT_LABEL: Record<string, string> = { supplier_invoice: 'Supplier invoice', quote: 'Quote', budget: 'Budget', variation: 'Work order variation' };
 
 export function ApprovalsPage() {
   const api = useApi();
@@ -82,8 +85,8 @@ export function ApprovalsPage() {
             <table className="vx-table">
               <thead>
                 <tr>
-                  <th className="px-4 py-2">Kind</th>
-                  <th className="px-4 py-2">Subject</th>
+                  <th className="px-4 py-2">Request</th>
+                  <th className="px-4 py-2">Type</th>
                   <th className="px-4 py-2 text-right">Amount</th>
                   <th className="px-4 py-2">Status</th>
                   <th className="px-4 py-2">Decision</th>
@@ -92,9 +95,9 @@ export function ApprovalsPage() {
               <tbody>
                 {approvals.data.map((a) => (
                   <tr key={a.id}>
-                    <td className="px-4 py-2 font-medium">{a.kind ?? 'approval'}</td>
-                    <td className="px-4 py-2 font-mono text-xs">{a.subjectType ? `${a.subjectType}:${a.subjectId ?? ''}` : a.id}</td>
-                    <td className="px-4 py-2 text-right">{a.amountCents != null ? <MoneyText cents={a.amountCents} /> : '—'}</td>
+                    <td className="px-4 py-2 font-medium">{a.title ?? a.id}</td>
+                    <td className="px-4 py-2">{SUBJECT_LABEL[a.subjectType ?? ''] ?? a.subjectType ?? '—'}</td>
+                    <td className="px-4 py-2 text-right">{a.amount?.amountCents != null ? <MoneyText cents={a.amount.amountCents} /> : '—'}</td>
                     <td className="px-4 py-2"><StatusBadge status={a.status} /></td>
                     <td className="px-4 py-2 flex gap-2">
                       {a.status === 'pending' && (

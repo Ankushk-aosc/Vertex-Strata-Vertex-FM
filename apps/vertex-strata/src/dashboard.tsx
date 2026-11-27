@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, KPIRow, KPITile, PageHeader, Panel, Skeleton, f
 import { useApi, useMutation, useQuery } from '@vertex/web-platform';
 import { AlertTriangle, Banknote, CheckCircle2, Download, FileText, Landmark } from 'lucide-react';
 import { useState } from 'react';
-import { saveFile } from './shared';
+import { saveFile, allPages } from './shared';
 
 interface SchemeItem {
   id: string;
@@ -92,9 +92,7 @@ export function StrataDashboardPage() {
   const schemes = useQuery({
     queryKey: ['strata', 'schemes', 'options'],
     queryFn: async () => {
-      const { data, error } = await api.GET('/strata/schemes');
-      if (error || !data) throw problemOf(error);
-      return ((data as { data?: SchemeItem[] }).data ?? []) as SchemeItem[];
+      return allPages<SchemeItem>((query) => api.GET('/strata/schemes', { params: { query: query as never } }));
     },
   });
 
@@ -234,9 +232,7 @@ export function AgedDebtorsPage() {
   const schemes = useQuery({
     queryKey: ['strata', 'schemes', 'options'],
     queryFn: async () => {
-      const { data, error } = await api.GET('/strata/schemes');
-      if (error || !data) throw problemOf(error);
-      return ((data as { data?: SchemeItem[] }).data ?? []) as SchemeItem[];
+      return allPages<SchemeItem>((query) => api.GET('/strata/schemes', { params: { query: query as never } }));
     },
   });
 

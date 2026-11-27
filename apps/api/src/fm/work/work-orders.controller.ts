@@ -143,11 +143,14 @@ export class WorkOrdersController {
     return this.tenantTx.run(() => this.wo.createWorkOrder({ ...body, nteCents: nteCents(body.nte) ?? undefined }));
   }
 
-  /** Picker for the create form: properties within the caller's fm.workorder.manage reach (no property admin needed). */
+  /**
+   * Property picker (no property admin needed). Default: properties in the caller's fm.workorder.read reach, for filters
+   * on Ops Centre, Analytics and the planner. ?purpose=create: fm.workorder.manage reach, for the create form.
+   */
   @Get('work-orders/property-options')
-  @Permission('fm.workorder.manage')
-  propertyOptions() {
-    return this.tenantTx.run(async () => ({ data: await this.wo.propertyOptions() }));
+  @Permission('fm.workorder.read')
+  propertyOptions(@Query(new ZodPipe(z.object({ purpose: z.enum(['read', 'create']).optional() }).strict())) q: { purpose?: 'read' | 'create' }) {
+    return this.tenantTx.run(async () => ({ data: await this.wo.propertyOptions(q.purpose) }));
   }
 
   @Get('work-orders')

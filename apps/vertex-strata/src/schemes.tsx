@@ -14,7 +14,7 @@ import {
 } from '@vertex/shared-ui';
 import { useApi, useMutation, useParams, useQuery, useQueryClient, useRouter } from '@vertex/web-platform';
 import { type FormEvent, useState } from 'react';
-import { PermissionGate, problemOf, usePermissions, type SchemeOption } from './shared';
+import { PermissionGate, problemOf, usePermissions, type SchemeOption, allPages } from './shared';
 
 interface LotRow {
   id: string;
@@ -29,20 +29,26 @@ interface OwnershipRow {
   id: string;
   lotId: string;
   contactId: string;
-  contactName?: string;
+  contactName?: string | null;
   validFrom: string;
   validTo?: string | null;
   sharePct?: number;
   ownershipType?: string;
 }
 
+/** GET /contacts item (contacts.controller.ts contactDto). The API has no displayName; it is built here. */
 interface ContactRow {
   id: string;
   kind: string;
-  displayName?: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  companyName?: string | null;
   email?: string | null;
   phone?: string | null;
 }
+
+const contactLabel = (c: ContactRow) =>
+  (c.kind === 'company' ? c.companyName : [c.firstName, c.lastName].filter(Boolean).join(' ')) || c.email || c.id;
 
 const SCHEME_COLS: Column<SchemeOption>[] = [
   { key: 'name', header: 'Scheme', sortable: true, cell: (r) => <span className="font-medium">{r.name}</span> },
@@ -232,9 +238,7 @@ export function SchemeDetailPage() {
     queryKey: ['strata', 'lots', schemeId],
     enabled: perms.has('strata.lot.read'),
     queryFn: async () => {
-      const { data, error } = await api.GET('/strata/schemes/{id}/lots', { params: { path: { id: schemeId } } });
-      if (error || !data) throw problemOf(error);
-      return ((data as { data?: LotRow[] }).data ?? []) as LotRow[];
+      return allPages<LotRow>((query) => api.GET('/strata/schemes/{id}/lots', { params: { path: { id: schemeId }, query: query as never } }));
     },
   });
 
@@ -429,7 +433,7 @@ export function SchemeDetailPage() {
               {ownerships.data.map((o) => (
                 <li key={o.id} className="flex items-center justify-between py-2">
                   <div>
-                    <span className="font-medium">{o.contactName ?? o.contactId}</span>{' '}
+                    <span className="font-medium">{o.contactName || o.contactId}</span>{' '}
                     <span className="text-slate-600">
                       ({o.ownershipType ?? 'owner'}, {o.sharePct ?? 100}% · from {o.validFrom}
                       {o.validTo ? ` to ${o.validTo}` : ''})
@@ -456,7 +460,7 @@ export function SchemeDetailPage() {
                 <option value="">Select contact…</option>
                 {(contacts.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.displayName ?? c.email ?? c.id}
+                    {contactLabel(c)}
                   </option>
                 ))}
               </select>
@@ -509,8 +513,9 @@ export function OwnersPage() {
           kind: 'person',
           firstName: String(f.get('firstName')),
           lastName: String(f.get('lastName')),
-          email: String(f.get('email') || ''),
-          phone: String(f.get('phone') || ''),
+          // Optional fields are left out when blank: the API rejects an empty email (BACKEND_AUDIT B4).
+          ...(String(f.get('email') ?? '').trim() ? { email: String(f.get('email')).trim() } : {}),
+          ...(String(f.get('phone') ?? '').trim() ? { phone: String(f.get('phone')).trim() } : {}),
         },
       });
       if (error) throw problemOf(error);
@@ -568,7 +573,7 @@ export function OwnersPage() {
               <tbody>
                 {contacts.data.map((c) => (
                   <tr key={c.id}>
-                    <td className="px-4 py-2 font-medium">{c.displayName ?? c.id}</td>
+                    <td className="px-4 py-2 font-medium">{contactLabel(c)}</td>
                     <td className="px-4 py-2">{c.kind}</td>
                     <td className="px-4 py-2">{c.email ?? '—'}</td>
                     <td className="px-4 py-2">{c.phone ?? '—'}</td>

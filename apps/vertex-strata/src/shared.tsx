@@ -17,6 +17,24 @@ export interface SchemeOption {
 export const problemOf = (e: unknown): ProblemLike =>
   e && typeof e === 'object' ? (e as ProblemLike) : { detail: String(e) };
 
+/**
+ * Fetches every page of a cursor-paged list ({ data, nextCursor }) at the API's maximum page size, so pickers and
+ * lot lists are not cut off at the default 25 (BACKEND_AUDIT B9). Stops after `maxPages` as a guard.
+ */
+export async function allPages<T>(fetchPage: (query: { limit: number; cursor?: string }) => Promise<{ data?: unknown; error?: unknown }>, maxPages = 50): Promise<T[]> {
+  const out: T[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < maxPages; i++) {
+    const { data, error } = await fetchPage({ limit: 100, ...(cursor ? { cursor } : {}) });
+    if (error || !data) throw problemOf(error);
+    const page = data as { data?: T[]; nextCursor?: string | null };
+    out.push(...(page.data ?? []));
+    if (!page.nextCursor) break;
+    cursor = page.nextCursor;
+  }
+  return out;
+}
+
 /** Saves a file the API produced (report CSV/PDF) in the browser. */
 export function saveFile(name: string, data: Blob) {
   const url = URL.createObjectURL(data);
@@ -53,9 +71,7 @@ export function SchemeSelector({
   const schemes = useQuery({
     queryKey: ['strata', 'schemes', 'options'],
     queryFn: async () => {
-      const { data, error } = await api.GET('/strata/schemes');
-      if (error || !data) throw problemOf(error);
-      return ((data as { data?: SchemeOption[] }).data ?? []) as SchemeOption[];
+      return allPages<SchemeOption>((query) => api.GET('/strata/schemes', { params: { query: query as never } }));
     },
   });
 

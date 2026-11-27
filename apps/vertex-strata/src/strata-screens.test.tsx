@@ -4,13 +4,12 @@
  * states, the permission gate and accessibility (axe: no serious or critical issues).
  */
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { fakeAuth, jsonFetch, meFixture, ok, renderProduct } from '@vertex/web-platform/testing';
+import { fakeAuth, jsonFetch, meFixture, ok, renderProduct, apiPath } from '@vertex/web-platform/testing';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { strataProduct } from './product';
 import { STATEMENT_CSV_HEADER } from './strata-screens';
 
-const API = 'https://api.vertex.test/api/v1';
 const session = () => fakeAuth({ accessToken: 'tok', expired: false });
 const PERMS = ['strata.scheme.read', 'strata.payment.create', 'strata.bank.reconcile', 'strata.invoice.code'];
 const SCHEMES = { data: [{ id: 's1', name: 'Harbour View', registrationNo: 'SP-100' }], nextCursor: null };
@@ -28,7 +27,7 @@ describe('VX-063: Receipts, Banking and Invoices screens', () => {
   it('Receipts: picks the lot from the scheme and posts a manual receipt in cents', async () => {
     const sent: Array<Record<string, unknown>> = [];
     const api = asyncFetch(async (req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
       if (url === '/strata/schemes/s1/lots') return ok({ data: [{ id: 'l1', lotNumber: '1', unitLabel: 'Unit 1' }, { id: 'l2', lotNumber: '2', unitLabel: null }] });
@@ -52,7 +51,7 @@ describe('VX-063: Receipts, Banking and Invoices screens', () => {
 
   it('Receipts: shows an empty state when the scheme has no lots, and the API error on failure', async () => {
     renderProduct(strataProduct, '/app/strata/receipts', session(), jsonFetch((req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
       return ok({ data: [] });
@@ -61,7 +60,7 @@ describe('VX-063: Receipts, Banking and Invoices screens', () => {
 
     cleanup();
     renderProduct(strataProduct, '/app/strata/receipts', session(), jsonFetch((req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
       if (url === '/strata/schemes/s1/lots') return ok({ data: [{ id: 'l1', lotNumber: '1' }] });
@@ -74,7 +73,7 @@ describe('VX-063: Receipts, Banking and Invoices screens', () => {
   it('Banking: picks the scheme bank account, sends format csv with the real header, and shows the match summary', async () => {
     const sent: Array<{ url: string; body: Record<string, unknown> }> = [];
     const api = asyncFetch(async (req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
       if (url === '/strata/schemes/s1/bank-accounts') return ok({ data: [{ id: 'b1', bank: 'Mock Bank', bsb: '062-000', accountLast4: '1234' }] });
@@ -97,7 +96,7 @@ describe('VX-063: Receipts, Banking and Invoices screens', () => {
 
   it('Banking: a scheme without a bank account shows an empty state', async () => {
     renderProduct(strataProduct, '/app/strata/banking', session(), jsonFetch((req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
       return ok({ data: [] });
@@ -107,7 +106,7 @@ describe('VX-063: Receipts, Banking and Invoices screens', () => {
 
   it('Invoices: lists the scheme invoices from the API, with empty and error states and axe', async () => {
     const api = jsonFetch((req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
       if (url === '/strata/schemes/s1/invoices') return ok({ items: [{ id: 'i1', invoiceNo: 'INV-77', invoiceDate: '2026-11-20', amountCents: 300_000, status: 'pending_approval' }] });
@@ -120,7 +119,7 @@ describe('VX-063: Receipts, Banking and Invoices screens', () => {
 
     cleanup();
     renderProduct(strataProduct, '/app/strata/invoices', session(), jsonFetch((req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
       return ok({ items: [] });
@@ -129,7 +128,7 @@ describe('VX-063: Receipts, Banking and Invoices screens', () => {
 
     cleanup();
     renderProduct(strataProduct, '/app/strata/invoices', session(), jsonFetch((req) => {
-      const url = req.url.replace(API, '');
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], PERMS));
       if (url === '/strata/schemes') return ok(SCHEMES);
       return json(500, { title: 'DB down', status: 500 });

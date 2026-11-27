@@ -1196,7 +1196,8 @@ export interface paths {
                                 lotId?: string;
                                 /** Format: uuid */
                                 contactId?: string;
-                                contactName?: string;
+                                /** @description Owner display name: company name, or first and last name */
+                                contactName?: string | null;
                                 /** Format: date */
                                 validFrom?: string;
                                 validTo?: string | null;
@@ -1319,8 +1320,11 @@ export interface paths {
                             data?: {
                                 /** Format: uuid */
                                 id?: string;
-                                kind?: string;
-                                displayName?: string;
+                                /** @enum {string} */
+                                kind?: "person" | "company";
+                                firstName?: string | null;
+                                lastName?: string | null;
+                                companyName?: string | null;
                                 email?: string | null;
                                 phone?: string | null;
                             }[];
@@ -1494,7 +1498,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
+                /** @description One schedule per approved budget, with its instalments (finance.service.ts schedules) */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1506,11 +1510,16 @@ export interface paths {
                                 id?: string;
                                 /** Format: uuid */
                                 budgetId?: string;
-                                instalment?: number;
-                                /** Format: date */
-                                dueDate?: string;
-                                fund?: string;
-                                totalCents?: number;
+                                type?: string;
+                                status?: string;
+                                instalments?: {
+                                    instalment?: number;
+                                    /** Format: date */
+                                    dueDate?: string;
+                                    /** @enum {string} */
+                                    fund?: "admin" | "capital_works";
+                                    total?: components["schemas"]["Money"];
+                                }[];
                             }[];
                         };
                     };
@@ -2059,14 +2068,27 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
+                /** @description Arrears cases, largest balance first (arrears.service.ts listCases) */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            data?: components["schemas"]["ArrearsCase"][];
+                            items?: {
+                                /** Format: uuid */
+                                id?: string;
+                                /** Format: uuid */
+                                lotId?: string;
+                                lotNumber?: string;
+                                unitLabel?: string | null;
+                                level?: number;
+                                status?: string;
+                                holdReason?: string | null;
+                                balanceCents?: number;
+                                /** Format: date-time */
+                                updatedAt?: string;
+                            }[];
                         };
                     };
                 };
@@ -3458,10 +3480,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Properties the caller may raise work orders on (create form picker) */
+        /** Property picker. Default lists properties in the caller's fm.workorder.read reach (screen filters); purpose=create lists fm.workorder.manage reach (create form) and needs that permission */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    purpose?: "read" | "create";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
