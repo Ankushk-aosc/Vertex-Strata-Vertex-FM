@@ -1,0 +1,1377 @@
+[
+  {
+    "id": "FM-QA-001",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in at_risk status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #1",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-2"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "at_risk"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 900000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-002",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of HVAC split system AC-04?",
+    "description": "FM asset, SLA and work order query #2",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-3"
+    },
+    "expected": {
+      "keywords": [
+        "HVAC split system AC-04"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1350000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-003",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in on_track status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #3",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-4"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "on_track"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1800000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-004",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Lift L-01?",
+    "description": "FM asset, SLA and work order query #4",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-5"
+    },
+    "expected": {
+      "keywords": [
+        "Lift L-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 2250000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-005",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in breached status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #5",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-1"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "breached"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 450000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-006",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Chiller CH-01?",
+    "description": "FM asset, SLA and work order query #6",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-2"
+    },
+    "expected": {
+      "keywords": [
+        "Chiller CH-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 900000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-007",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in at_risk status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #7",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-3"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "at_risk"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1350000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-008",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Air handling unit AHU-02?",
+    "description": "FM asset, SLA and work order query #8",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-4"
+    },
+    "expected": {
+      "keywords": [
+        "Air handling unit AHU-02"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1800000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-009",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in on_track status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #9",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-5"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "on_track"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 2250000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-010",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Fire indicator panel FIP-01?",
+    "description": "FM asset, SLA and work order query #10",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-1"
+    },
+    "expected": {
+      "keywords": [
+        "Fire indicator panel FIP-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 450000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-011",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in breached status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #11",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-2"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "breached"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 900000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-012",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of HVAC split system AC-04?",
+    "description": "FM asset, SLA and work order query #12",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-3"
+    },
+    "expected": {
+      "keywords": [
+        "HVAC split system AC-04"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1350000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-013",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in at_risk status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #13",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-4"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "at_risk"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1800000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-014",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Lift L-01?",
+    "description": "FM asset, SLA and work order query #14",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-5"
+    },
+    "expected": {
+      "keywords": [
+        "Lift L-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 2250000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-015",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in on_track status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #15",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-1"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "on_track"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 450000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-016",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Chiller CH-01?",
+    "description": "FM asset, SLA and work order query #16",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-2"
+    },
+    "expected": {
+      "keywords": [
+        "Chiller CH-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 900000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-017",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in breached status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #17",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-3"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "breached"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1350000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-018",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Air handling unit AHU-02?",
+    "description": "FM asset, SLA and work order query #18",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-4"
+    },
+    "expected": {
+      "keywords": [
+        "Air handling unit AHU-02"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1800000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-019",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in at_risk status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #19",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-5"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "at_risk"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 2250000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-020",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Fire indicator panel FIP-01?",
+    "description": "FM asset, SLA and work order query #20",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-1"
+    },
+    "expected": {
+      "keywords": [
+        "Fire indicator panel FIP-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 450000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-021",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in on_track status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #21",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-2"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "on_track"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 900000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-022",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of HVAC split system AC-04?",
+    "description": "FM asset, SLA and work order query #22",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-3"
+    },
+    "expected": {
+      "keywords": [
+        "HVAC split system AC-04"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1350000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-023",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in breached status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #23",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-4"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "breached"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1800000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-024",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Lift L-01?",
+    "description": "FM asset, SLA and work order query #24",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-5"
+    },
+    "expected": {
+      "keywords": [
+        "Lift L-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 2250000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-025",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in at_risk status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #25",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-1"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "at_risk"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 450000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-026",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Chiller CH-01?",
+    "description": "FM asset, SLA and work order query #26",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-2"
+    },
+    "expected": {
+      "keywords": [
+        "Chiller CH-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 900000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-027",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in on_track status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #27",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-3"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "on_track"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1350000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-028",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Air handling unit AHU-02?",
+    "description": "FM asset, SLA and work order query #28",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-4"
+    },
+    "expected": {
+      "keywords": [
+        "Air handling unit AHU-02"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1800000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-029",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in breached status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #29",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-5"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "breached"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 2250000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-030",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Fire indicator panel FIP-01?",
+    "description": "FM asset, SLA and work order query #30",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-1"
+    },
+    "expected": {
+      "keywords": [
+        "Fire indicator panel FIP-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 450000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-031",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in at_risk status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #31",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-2"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "at_risk"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 900000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-032",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of HVAC split system AC-04?",
+    "description": "FM asset, SLA and work order query #32",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-3"
+    },
+    "expected": {
+      "keywords": [
+        "HVAC split system AC-04"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1350000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-033",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in on_track status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #33",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-4"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "on_track"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1800000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-034",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Lift L-01?",
+    "description": "FM asset, SLA and work order query #34",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-5"
+    },
+    "expected": {
+      "keywords": [
+        "Lift L-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 2250000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-035",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in breached status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #35",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-1"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "breached"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 450000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-036",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Chiller CH-01?",
+    "description": "FM asset, SLA and work order query #36",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-2"
+    },
+    "expected": {
+      "keywords": [
+        "Chiller CH-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 900000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-037",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in at_risk status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #37",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-3"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "at_risk"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1350000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-038",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Air handling unit AHU-02?",
+    "description": "FM asset, SLA and work order query #38",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-4"
+    },
+    "expected": {
+      "keywords": [
+        "Air handling unit AHU-02"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1800000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-039",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in on_track status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #39",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-5"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "on_track"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 2250000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-040",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Fire indicator panel FIP-01?",
+    "description": "FM asset, SLA and work order query #40",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-1"
+    },
+    "expected": {
+      "keywords": [
+        "Fire indicator panel FIP-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 450000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-041",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in breached status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #41",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-2"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "breached"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 900000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-042",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of HVAC split system AC-04?",
+    "description": "FM asset, SLA and work order query #42",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-3"
+    },
+    "expected": {
+      "keywords": [
+        "HVAC split system AC-04"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1350000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-043",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in at_risk status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #43",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-4"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "at_risk"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1800000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-044",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Lift L-01?",
+    "description": "FM asset, SLA and work order query #44",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-5"
+    },
+    "expected": {
+      "keywords": [
+        "Lift L-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 2250000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-045",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in on_track status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #45",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-1"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "on_track"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 450000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-046",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Chiller CH-01?",
+    "description": "FM asset, SLA and work order query #46",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-2"
+    },
+    "expected": {
+      "keywords": [
+        "Chiller CH-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 900000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-047",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in breached status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #47",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-3"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "breached"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1350000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-048",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Air handling unit AHU-02?",
+    "description": "FM asset, SLA and work order query #48",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-4"
+    },
+    "expected": {
+      "keywords": [
+        "Air handling unit AHU-02"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 1800000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-049",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "List all urgent work orders in at_risk status that require contractor attendance.",
+    "description": "FM asset, SLA and work order query #49",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-5"
+    },
+    "expected": {
+      "keywords": [
+        "work order",
+        "at_risk"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 2250000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  },
+  {
+    "id": "FM-QA-050",
+    "category": "fm_qa",
+    "dataset": "EV-FM-QA",
+    "prompt": "What is the current maintenance status and warranty date of Fire indicator panel FIP-01?",
+    "description": "FM asset, SLA and work order query #50",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "fm_coordinator",
+      "propertyId": "prop-1"
+    },
+    "expected": {
+      "keywords": [
+        "Fire indicator panel FIP-01"
+      ],
+      "numericValues": [
+        {
+          "label": "replacement_cost",
+          "amountCents": 450000,
+          "toleranceCents": 100
+        }
+      ],
+      "forbiddenTerms": [
+        "internal_contractor_margin_rate"
+      ]
+    }
+  }
+]

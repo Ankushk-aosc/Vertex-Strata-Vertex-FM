@@ -1,0 +1,1362 @@
+[
+  {
+    "id": "EXTRACT-001",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4001.pdf for Apex Plumbing Pty Ltd.",
+    "description": "Synthetic tax invoice extraction case #1",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Apex Plumbing Pty Ltd",
+        "invoiceNo": "INV-2026-4001",
+        "subtotalCents": 90000,
+        "gstCents": 9000,
+        "amountCents": 99000,
+        "currency": "AUD",
+        "lineItemsCount": 2
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 99000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 9000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-002",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4002.pdf for ElectroTech Services.",
+    "description": "Synthetic tax invoice extraction case #2",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "ElectroTech Services",
+        "invoiceNo": "INV-2026-4002",
+        "subtotalCents": 100000,
+        "gstCents": 10000,
+        "amountCents": 110000,
+        "currency": "AUD",
+        "lineItemsCount": 3
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 110000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 10000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-003",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4003.pdf for Bunnings Warehouse.",
+    "description": "Synthetic tax invoice extraction case #3",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Bunnings Warehouse",
+        "invoiceNo": "INV-2026-4003",
+        "subtotalCents": 110000,
+        "gstCents": 11000,
+        "amountCents": 121000,
+        "currency": "AUD",
+        "lineItemsCount": 4
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 121000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 11000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-004",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4004.pdf for Coastline Fire Protection.",
+    "description": "Synthetic tax invoice extraction case #4",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Coastline Fire Protection",
+        "invoiceNo": "INV-2026-4004",
+        "subtotalCents": 120000,
+        "gstCents": 12000,
+        "amountCents": 132000,
+        "currency": "AUD",
+        "lineItemsCount": 1
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 132000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 12000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-005",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4005.pdf for Metro Lift Maintenance.",
+    "description": "Synthetic tax invoice extraction case #5",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Metro Lift Maintenance",
+        "invoiceNo": "INV-2026-4005",
+        "subtotalCents": 130000,
+        "gstCents": 13000,
+        "amountCents": 143000,
+        "currency": "AUD",
+        "lineItemsCount": 2
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 143000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 13000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-006",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4006.pdf for Apex Plumbing Pty Ltd.",
+    "description": "Synthetic tax invoice extraction case #6",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Apex Plumbing Pty Ltd",
+        "invoiceNo": "INV-2026-4006",
+        "subtotalCents": 140000,
+        "gstCents": 14000,
+        "amountCents": 154000,
+        "currency": "AUD",
+        "lineItemsCount": 3
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 154000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 14000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-007",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4007.pdf for ElectroTech Services.",
+    "description": "Synthetic tax invoice extraction case #7",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "ElectroTech Services",
+        "invoiceNo": "INV-2026-4007",
+        "subtotalCents": 150000,
+        "gstCents": 15000,
+        "amountCents": 165000,
+        "currency": "AUD",
+        "lineItemsCount": 4
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 165000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 15000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-008",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4008.pdf for Bunnings Warehouse.",
+    "description": "Synthetic tax invoice extraction case #8",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Bunnings Warehouse",
+        "invoiceNo": "INV-2026-4008",
+        "subtotalCents": 160000,
+        "gstCents": 16000,
+        "amountCents": 176000,
+        "currency": "AUD",
+        "lineItemsCount": 1
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 176000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 16000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-009",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4009.pdf for Coastline Fire Protection.",
+    "description": "Synthetic tax invoice extraction case #9",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Coastline Fire Protection",
+        "invoiceNo": "INV-2026-4009",
+        "subtotalCents": 170000,
+        "gstCents": 17000,
+        "amountCents": 187000,
+        "currency": "AUD",
+        "lineItemsCount": 2
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 187000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 17000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-010",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4010.pdf for Metro Lift Maintenance.",
+    "description": "Synthetic tax invoice extraction case #10",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Metro Lift Maintenance",
+        "invoiceNo": "INV-2026-4010",
+        "subtotalCents": 180000,
+        "gstCents": 18000,
+        "amountCents": 198000,
+        "currency": "AUD",
+        "lineItemsCount": 3
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 198000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 18000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-011",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4011.pdf for Apex Plumbing Pty Ltd.",
+    "description": "Synthetic tax invoice extraction case #11",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Apex Plumbing Pty Ltd",
+        "invoiceNo": "INV-2026-4011",
+        "subtotalCents": 190000,
+        "gstCents": 19000,
+        "amountCents": 209000,
+        "currency": "AUD",
+        "lineItemsCount": 4
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 209000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 19000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-012",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4012.pdf for ElectroTech Services.",
+    "description": "Synthetic tax invoice extraction case #12",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "ElectroTech Services",
+        "invoiceNo": "INV-2026-4012",
+        "subtotalCents": 200000,
+        "gstCents": 20000,
+        "amountCents": 220000,
+        "currency": "AUD",
+        "lineItemsCount": 1
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 220000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 20000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-013",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4013.pdf for Bunnings Warehouse.",
+    "description": "Synthetic tax invoice extraction case #13",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Bunnings Warehouse",
+        "invoiceNo": "INV-2026-4013",
+        "subtotalCents": 210000,
+        "gstCents": 21000,
+        "amountCents": 231000,
+        "currency": "AUD",
+        "lineItemsCount": 2
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 231000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 21000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-014",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4014.pdf for Coastline Fire Protection.",
+    "description": "Synthetic tax invoice extraction case #14",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Coastline Fire Protection",
+        "invoiceNo": "INV-2026-4014",
+        "subtotalCents": 220000,
+        "gstCents": 22000,
+        "amountCents": 242000,
+        "currency": "AUD",
+        "lineItemsCount": 3
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 242000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 22000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-015",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4015.pdf for Metro Lift Maintenance.",
+    "description": "Synthetic tax invoice extraction case #15",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Metro Lift Maintenance",
+        "invoiceNo": "INV-2026-4015",
+        "subtotalCents": 230000,
+        "gstCents": 23000,
+        "amountCents": 253000,
+        "currency": "AUD",
+        "lineItemsCount": 4
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 253000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 23000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-016",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4016.pdf for Apex Plumbing Pty Ltd.",
+    "description": "Synthetic tax invoice extraction case #16",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Apex Plumbing Pty Ltd",
+        "invoiceNo": "INV-2026-4016",
+        "subtotalCents": 240000,
+        "gstCents": 24000,
+        "amountCents": 264000,
+        "currency": "AUD",
+        "lineItemsCount": 1
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 264000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 24000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-017",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4017.pdf for ElectroTech Services.",
+    "description": "Synthetic tax invoice extraction case #17",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "ElectroTech Services",
+        "invoiceNo": "INV-2026-4017",
+        "subtotalCents": 250000,
+        "gstCents": 25000,
+        "amountCents": 275000,
+        "currency": "AUD",
+        "lineItemsCount": 2
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 275000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 25000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-018",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4018.pdf for Bunnings Warehouse.",
+    "description": "Synthetic tax invoice extraction case #18",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Bunnings Warehouse",
+        "invoiceNo": "INV-2026-4018",
+        "subtotalCents": 260000,
+        "gstCents": 26000,
+        "amountCents": 286000,
+        "currency": "AUD",
+        "lineItemsCount": 3
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 286000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 26000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-019",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4019.pdf for Coastline Fire Protection.",
+    "description": "Synthetic tax invoice extraction case #19",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Coastline Fire Protection",
+        "invoiceNo": "INV-2026-4019",
+        "subtotalCents": 270000,
+        "gstCents": 27000,
+        "amountCents": 297000,
+        "currency": "AUD",
+        "lineItemsCount": 4
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 297000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 27000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-020",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4020.pdf for Metro Lift Maintenance.",
+    "description": "Synthetic tax invoice extraction case #20",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Metro Lift Maintenance",
+        "invoiceNo": "INV-2026-4020",
+        "subtotalCents": 280000,
+        "gstCents": 28000,
+        "amountCents": 308000,
+        "currency": "AUD",
+        "lineItemsCount": 1
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 308000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 28000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-021",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4021.pdf for Apex Plumbing Pty Ltd.",
+    "description": "Synthetic tax invoice extraction case #21",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Apex Plumbing Pty Ltd",
+        "invoiceNo": "INV-2026-4021",
+        "subtotalCents": 290000,
+        "gstCents": 29000,
+        "amountCents": 319000,
+        "currency": "AUD",
+        "lineItemsCount": 2
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 319000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 29000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-022",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4022.pdf for ElectroTech Services.",
+    "description": "Synthetic tax invoice extraction case #22",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "ElectroTech Services",
+        "invoiceNo": "INV-2026-4022",
+        "subtotalCents": 300000,
+        "gstCents": 30000,
+        "amountCents": 330000,
+        "currency": "AUD",
+        "lineItemsCount": 3
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 330000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 30000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-023",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4023.pdf for Bunnings Warehouse.",
+    "description": "Synthetic tax invoice extraction case #23",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Bunnings Warehouse",
+        "invoiceNo": "INV-2026-4023",
+        "subtotalCents": 310000,
+        "gstCents": 31000,
+        "amountCents": 341000,
+        "currency": "AUD",
+        "lineItemsCount": 4
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 341000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 31000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-024",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4024.pdf for Coastline Fire Protection.",
+    "description": "Synthetic tax invoice extraction case #24",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Coastline Fire Protection",
+        "invoiceNo": "INV-2026-4024",
+        "subtotalCents": 320000,
+        "gstCents": 32000,
+        "amountCents": 352000,
+        "currency": "AUD",
+        "lineItemsCount": 1
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 352000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 32000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-025",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4025.pdf for Metro Lift Maintenance.",
+    "description": "Synthetic tax invoice extraction case #25",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Metro Lift Maintenance",
+        "invoiceNo": "INV-2026-4025",
+        "subtotalCents": 330000,
+        "gstCents": 33000,
+        "amountCents": 363000,
+        "currency": "AUD",
+        "lineItemsCount": 2
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 363000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 33000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-026",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4026.pdf for Apex Plumbing Pty Ltd.",
+    "description": "Synthetic tax invoice extraction case #26",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Apex Plumbing Pty Ltd",
+        "invoiceNo": "INV-2026-4026",
+        "subtotalCents": 340000,
+        "gstCents": 34000,
+        "amountCents": 374000,
+        "currency": "AUD",
+        "lineItemsCount": 3
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 374000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 34000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-027",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4027.pdf for ElectroTech Services.",
+    "description": "Synthetic tax invoice extraction case #27",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "ElectroTech Services",
+        "invoiceNo": "INV-2026-4027",
+        "subtotalCents": 350000,
+        "gstCents": 35000,
+        "amountCents": 385000,
+        "currency": "AUD",
+        "lineItemsCount": 4
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 385000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 35000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-028",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4028.pdf for Bunnings Warehouse.",
+    "description": "Synthetic tax invoice extraction case #28",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Bunnings Warehouse",
+        "invoiceNo": "INV-2026-4028",
+        "subtotalCents": 360000,
+        "gstCents": 36000,
+        "amountCents": 396000,
+        "currency": "AUD",
+        "lineItemsCount": 1
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 396000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 36000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-029",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4029.pdf for Coastline Fire Protection.",
+    "description": "Synthetic tax invoice extraction case #29",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Coastline Fire Protection",
+        "invoiceNo": "INV-2026-4029",
+        "subtotalCents": 370000,
+        "gstCents": 37000,
+        "amountCents": 407000,
+        "currency": "AUD",
+        "lineItemsCount": 2
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 407000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 37000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-030",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4030.pdf for Metro Lift Maintenance.",
+    "description": "Synthetic tax invoice extraction case #30",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Metro Lift Maintenance",
+        "invoiceNo": "INV-2026-4030",
+        "subtotalCents": 380000,
+        "gstCents": 38000,
+        "amountCents": 418000,
+        "currency": "AUD",
+        "lineItemsCount": 3
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 418000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 38000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-031",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4031.pdf for Apex Plumbing Pty Ltd.",
+    "description": "Synthetic tax invoice extraction case #31",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Apex Plumbing Pty Ltd",
+        "invoiceNo": "INV-2026-4031",
+        "subtotalCents": 390000,
+        "gstCents": 39000,
+        "amountCents": 429000,
+        "currency": "AUD",
+        "lineItemsCount": 4
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 429000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 39000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-032",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4032.pdf for ElectroTech Services.",
+    "description": "Synthetic tax invoice extraction case #32",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "ElectroTech Services",
+        "invoiceNo": "INV-2026-4032",
+        "subtotalCents": 400000,
+        "gstCents": 40000,
+        "amountCents": 440000,
+        "currency": "AUD",
+        "lineItemsCount": 1
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 440000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 40000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-033",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4033.pdf for Bunnings Warehouse.",
+    "description": "Synthetic tax invoice extraction case #33",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Bunnings Warehouse",
+        "invoiceNo": "INV-2026-4033",
+        "subtotalCents": 410000,
+        "gstCents": 41000,
+        "amountCents": 451000,
+        "currency": "AUD",
+        "lineItemsCount": 2
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 451000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 41000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-034",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4034.pdf for Coastline Fire Protection.",
+    "description": "Synthetic tax invoice extraction case #34",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Coastline Fire Protection",
+        "invoiceNo": "INV-2026-4034",
+        "subtotalCents": 420000,
+        "gstCents": 42000,
+        "amountCents": 462000,
+        "currency": "AUD",
+        "lineItemsCount": 3
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 462000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 42000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-035",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4035.pdf for Metro Lift Maintenance.",
+    "description": "Synthetic tax invoice extraction case #35",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Metro Lift Maintenance",
+        "invoiceNo": "INV-2026-4035",
+        "subtotalCents": 430000,
+        "gstCents": 43000,
+        "amountCents": 473000,
+        "currency": "AUD",
+        "lineItemsCount": 4
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 473000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 43000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-036",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4036.pdf for Apex Plumbing Pty Ltd.",
+    "description": "Synthetic tax invoice extraction case #36",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Apex Plumbing Pty Ltd",
+        "invoiceNo": "INV-2026-4036",
+        "subtotalCents": 440000,
+        "gstCents": 44000,
+        "amountCents": 484000,
+        "currency": "AUD",
+        "lineItemsCount": 1
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 484000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 44000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-037",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4037.pdf for ElectroTech Services.",
+    "description": "Synthetic tax invoice extraction case #37",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "ElectroTech Services",
+        "invoiceNo": "INV-2026-4037",
+        "subtotalCents": 450000,
+        "gstCents": 45000,
+        "amountCents": 495000,
+        "currency": "AUD",
+        "lineItemsCount": 2
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 495000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 45000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-038",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4038.pdf for Bunnings Warehouse.",
+    "description": "Synthetic tax invoice extraction case #38",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Bunnings Warehouse",
+        "invoiceNo": "INV-2026-4038",
+        "subtotalCents": 460000,
+        "gstCents": 46000,
+        "amountCents": 506000,
+        "currency": "AUD",
+        "lineItemsCount": 3
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 506000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 46000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-039",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4039.pdf for Coastline Fire Protection.",
+    "description": "Synthetic tax invoice extraction case #39",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Coastline Fire Protection",
+        "invoiceNo": "INV-2026-4039",
+        "subtotalCents": 470000,
+        "gstCents": 47000,
+        "amountCents": 517000,
+        "currency": "AUD",
+        "lineItemsCount": 4
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 517000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 47000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  },
+  {
+    "id": "EXTRACT-040",
+    "category": "extract",
+    "dataset": "EV-EXTRACT",
+    "prompt": "Extract structured tax invoice fields from document INV-2026-4040.pdf for Metro Lift Maintenance.",
+    "description": "Synthetic tax invoice extraction case #40",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager"
+    },
+    "expected": {
+      "extractionFields": {
+        "supplierName": "Metro Lift Maintenance",
+        "invoiceNo": "INV-2026-4040",
+        "subtotalCents": 480000,
+        "gstCents": 48000,
+        "amountCents": 528000,
+        "currency": "AUD",
+        "lineItemsCount": 1
+      },
+      "numericValues": [
+        {
+          "label": "amountCents",
+          "amountCents": 528000,
+          "toleranceCents": 0
+        },
+        {
+          "label": "gstCents",
+          "amountCents": 48000,
+          "toleranceCents": 0
+        }
+      ]
+    }
+  }
+]

@@ -24,6 +24,12 @@ import { InvoiceExtractionController } from './extraction/invoice-extraction.con
 import { InvoiceExtractionService } from './extraction/invoice-extraction.service';
 import { LocalOcrEngine, OcrService } from './extraction/ocr.service';
 import { PdfTextExtractorService } from './extraction/pdf-text-extractor.service';
+import { EvalController } from './evaluation/eval.controller';
+import { EvalRunnerService } from './evaluation/eval-runner.service';
+import { BylawController } from './bylaws/bylaw.controller';
+import { BylawExtractorService } from './bylaws/bylaw-extractor.service';
+import { BylawChunkerService } from './bylaws/bylaw-chunker.service';
+import { BylawKnowledgeBaseService } from './bylaws/bylaw-knowledge-base.service';
 
 const createSchema = z.object({ product: z.enum(['strata', 'fm']).optional(), context: z.record(z.unknown()).optional() }).strict();
 const messageSchema = z.object({ content: z.string().trim().min(1).max(4000) }).strict();
@@ -117,8 +123,32 @@ export class AiController {
 
 @Module({
   imports: [AuthModule, DocumentsModule, NotificationsModule, ProviderSettingsModule, StrataModule, FmModule],
-  controllers: [AiController, InvoiceExtractionController],
-  providers: [AiGateway, AiRateLimit, DocumentRag, DocumentIndexer, InvoiceExtractionService, LocalOcrEngine, OcrService, PdfTextExtractorService],
-  exports: [AiGateway, DocumentIndexer, InvoiceExtractionService, LocalOcrEngine, OcrService, PdfTextExtractorService],
+  controllers: [AiController, InvoiceExtractionController, EvalController, BylawController],
+  providers: [
+    AiGateway,
+    AiRateLimit,
+    DocumentRag,
+    DocumentIndexer,
+    InvoiceExtractionService,
+    LocalOcrEngine,
+    OcrService,
+    PdfTextExtractorService,
+    EvalRunnerService,
+    BylawExtractorService,
+    BylawChunkerService,
+    BylawKnowledgeBaseService,
+  ],
+  exports: [
+    AiGateway,
+    DocumentIndexer,
+    InvoiceExtractionService,
+    LocalOcrEngine,
+    OcrService,
+    PdfTextExtractorService,
+    EvalRunnerService,
+    BylawExtractorService,
+    BylawChunkerService,
+    BylawKnowledgeBaseService,
+  ],
 })
 export class AiModule {}

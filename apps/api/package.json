@@ -10,6 +10,7 @@
     "start:worker": "node dist/worker.js",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
+    "eval:ci": "tsx scripts/run-eval-gates.ts",
     "migrate": "node scripts/migrate.mjs up",
     "migrate:status": "node scripts/migrate.mjs status",
     "test:db": "vitest run --config vitest.db.config.ts",
@@ -45,6 +46,7 @@
     "@vertex/contracts": "workspace:*",
     "fast-check": "3.23.2",
     "node-pg-migrate": "^7.9.1",
+    "tsx": "^4.23.15",
     "typescript": "~5.9.0",
     "unplugin-swc": "^1.5.1",
     "vitest": "^3.0.0"

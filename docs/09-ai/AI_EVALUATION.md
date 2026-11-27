@@ -26,3 +26,28 @@
 | Latency | p95 full answer | < 15 s |
 
 Runs: on PRs touching `src/ai/**` or prompts (mocked deterministic subset + live run nightly). Results stored in `ai_eval_runs` and shown on SCR-304.
+
+## Running Evaluations Locally
+
+Developers can run evaluations and CI quality gates locally using `pnpm eval:ci`:
+
+```bash
+# Run full evaluation suite (all 305 items across 7 datasets)
+pnpm eval:ci --all
+
+# Run dry run with deterministic mock responses (fast verification)
+pnpm eval:ci --dry-run
+
+# Run targeted categories
+pnpm eval:ci --categories=strata_qa,rag,security_injection
+
+# Run targeted evaluation based on staged or modified files
+pnpm eval:ci --changed-files="apps/api/src/ai/ai.gateway.ts,apps/api/src/ai/document-rag.ts"
+
+# Run with custom regression baseline file
+pnpm eval:ci --baseline=.evals/baseline.json
+
+# Run unit and integration tests for CI evaluation gates
+pnpm --filter @vertex/api test run src/ai/evaluation/ci-gate-runner.test.ts
+```
+

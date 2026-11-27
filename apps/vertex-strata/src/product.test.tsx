@@ -88,3 +88,92 @@ describe('Strata dashboard & Aged Debtors (VX-070)', () => {
     expect(screen.getByText(/This report is gross of GST/)).toBeTruthy();
   });
 });
+
+describe('AI Evaluation Dashboard Integration (FX-18 Phase 4; SCR-304)', () => {
+  const evalApi = () =>
+    jsonFetch((req) => {
+      const url = req.url.replace(API, '');
+      if (url === '/me') return ok(meFixture(['strata'], ['ai.settings.manage']));
+      if (url.startsWith('/ai/evaluations/summary')) {
+        return ok({
+          totalDatasets: 7,
+          totalCases: 305,
+          totalRuns: 1,
+          latestRun: {
+            id: 'run-1',
+            gitSha: 'sha123',
+            branch: 'main',
+            triggerType: 'ci_pr',
+            datasetVersion: 'v1.0.0',
+            totalItems: 305,
+            passedItems: 300,
+            failedItems: 5,
+            passed: true,
+            durationMs: 1200,
+            createdAt: '2026-11-27T08:00:00Z',
+            metrics: {
+              overallScore: 0.984,
+              gatesPassed: true,
+              provider: 'ai-gateway',
+              model: 'configured-models',
+              categories: {},
+            },
+          },
+          datasets: [
+            {
+              name: 'EV-STRATA-QA',
+              category: 'strata_qa',
+              displayName: 'Strata By-Law Q&A',
+              size: 60,
+              description: 'Questions over seed data',
+            },
+          ],
+        });
+      }
+      if (url.startsWith('/ai/evaluations/datasets')) {
+        return ok({
+          datasets: [
+            {
+              name: 'EV-STRATA-QA',
+              category: 'strata_qa',
+              displayName: 'Strata By-Law Q&A',
+              size: 60,
+              description: 'Questions over seed data',
+            },
+          ],
+          totalDatasets: 7,
+          totalCases: 305,
+        });
+      }
+      if (url.startsWith('/ai/evaluations')) {
+        return ok({
+          items: [
+            {
+              id: 'run-1',
+              gitSha: 'sha123',
+              branch: 'main',
+              triggerType: 'ci_pr',
+              datasetVersion: 'v1.0.0',
+              totalItems: 305,
+              passedItems: 300,
+              failedItems: 5,
+              passed: true,
+              durationMs: 1200,
+              createdAt: '2026-11-27T08:00:00Z',
+              metrics: { overallScore: 0.984, gatesPassed: true },
+            },
+          ],
+          count: 1,
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
+
+  it('renders AI evaluation dashboard at /app/settings/ai-eval with real API data', async () => {
+    renderProduct(strataProduct, '/app/settings/ai-eval', session(), evalApi());
+    expect(await screen.findByRole('heading', { name: /AI Evaluation & Governance/i })).toBeTruthy();
+    expect(await screen.findByTestId('stat-total-datasets')).toBeTruthy();
+    expect(screen.getByTestId('stat-total-datasets').textContent).toBe('7');
+    expect(screen.getByTestId('stat-total-cases').textContent).toBe('305');
+  });
+});

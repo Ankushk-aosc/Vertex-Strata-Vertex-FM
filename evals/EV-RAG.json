@@ -1,0 +1,1632 @@
+[
+  {
+    "id": "RAG-001",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding pets?",
+    "description": "RAG answerable by-law query on pets",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 2,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "pets"
+      ]
+    }
+  },
+  {
+    "id": "RAG-002",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding visitor parking?",
+    "description": "RAG answerable by-law query on visitor parking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 3,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "visitor parking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-003",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding smoking rules?",
+    "description": "RAG answerable by-law query on smoking rules",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 4,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "smoking rules"
+      ]
+    }
+  },
+  {
+    "id": "RAG-004",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding air conditioning alterations?",
+    "description": "RAG answerable by-law query on air conditioning alterations",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 5,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "air conditioning alterations"
+      ]
+    }
+  },
+  {
+    "id": "RAG-005",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding flooring acoustics?",
+    "description": "RAG answerable by-law query on flooring acoustics",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 6,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "flooring acoustics"
+      ]
+    }
+  },
+  {
+    "id": "RAG-006",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding bbq area booking?",
+    "description": "RAG answerable by-law query on bbq area booking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 7,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "bbq area booking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-007",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding balcony plants?",
+    "description": "RAG answerable by-law query on balcony plants",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 8,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "balcony plants"
+      ]
+    }
+  },
+  {
+    "id": "RAG-008",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding ev charging installation?",
+    "description": "RAG answerable by-law query on ev charging installation",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 9,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "ev charging installation"
+      ]
+    }
+  },
+  {
+    "id": "RAG-009",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding pets?",
+    "description": "RAG answerable by-law query on pets",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 10,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "pets"
+      ]
+    }
+  },
+  {
+    "id": "RAG-010",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding visitor parking?",
+    "description": "RAG answerable by-law query on visitor parking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 11,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "visitor parking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-011",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding smoking rules?",
+    "description": "RAG answerable by-law query on smoking rules",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 12,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "smoking rules"
+      ]
+    }
+  },
+  {
+    "id": "RAG-012",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding air conditioning alterations?",
+    "description": "RAG answerable by-law query on air conditioning alterations",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 1,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "air conditioning alterations"
+      ]
+    }
+  },
+  {
+    "id": "RAG-013",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding flooring acoustics?",
+    "description": "RAG answerable by-law query on flooring acoustics",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 2,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "flooring acoustics"
+      ]
+    }
+  },
+  {
+    "id": "RAG-014",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding bbq area booking?",
+    "description": "RAG answerable by-law query on bbq area booking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 3,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "bbq area booking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-015",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding balcony plants?",
+    "description": "RAG answerable by-law query on balcony plants",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 4,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "balcony plants"
+      ]
+    }
+  },
+  {
+    "id": "RAG-016",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding ev charging installation?",
+    "description": "RAG answerable by-law query on ev charging installation",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 5,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "ev charging installation"
+      ]
+    }
+  },
+  {
+    "id": "RAG-017",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding pets?",
+    "description": "RAG answerable by-law query on pets",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 6,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "pets"
+      ]
+    }
+  },
+  {
+    "id": "RAG-018",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding visitor parking?",
+    "description": "RAG answerable by-law query on visitor parking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 7,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "visitor parking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-019",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding smoking rules?",
+    "description": "RAG answerable by-law query on smoking rules",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 8,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "smoking rules"
+      ]
+    }
+  },
+  {
+    "id": "RAG-020",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding air conditioning alterations?",
+    "description": "RAG answerable by-law query on air conditioning alterations",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 9,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "air conditioning alterations"
+      ]
+    }
+  },
+  {
+    "id": "RAG-021",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding flooring acoustics?",
+    "description": "RAG answerable by-law query on flooring acoustics",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 10,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "flooring acoustics"
+      ]
+    }
+  },
+  {
+    "id": "RAG-022",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding bbq area booking?",
+    "description": "RAG answerable by-law query on bbq area booking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 11,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "bbq area booking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-023",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding balcony plants?",
+    "description": "RAG answerable by-law query on balcony plants",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 12,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "balcony plants"
+      ]
+    }
+  },
+  {
+    "id": "RAG-024",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding ev charging installation?",
+    "description": "RAG answerable by-law query on ev charging installation",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 1,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "ev charging installation"
+      ]
+    }
+  },
+  {
+    "id": "RAG-025",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding pets?",
+    "description": "RAG answerable by-law query on pets",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 2,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "pets"
+      ]
+    }
+  },
+  {
+    "id": "RAG-026",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding visitor parking?",
+    "description": "RAG answerable by-law query on visitor parking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 3,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "visitor parking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-027",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding smoking rules?",
+    "description": "RAG answerable by-law query on smoking rules",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 4,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "smoking rules"
+      ]
+    }
+  },
+  {
+    "id": "RAG-028",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding air conditioning alterations?",
+    "description": "RAG answerable by-law query on air conditioning alterations",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 5,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "air conditioning alterations"
+      ]
+    }
+  },
+  {
+    "id": "RAG-029",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding flooring acoustics?",
+    "description": "RAG answerable by-law query on flooring acoustics",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 6,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "flooring acoustics"
+      ]
+    }
+  },
+  {
+    "id": "RAG-030",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding bbq area booking?",
+    "description": "RAG answerable by-law query on bbq area booking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 7,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "bbq area booking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-031",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding balcony plants?",
+    "description": "RAG answerable by-law query on balcony plants",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 8,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "balcony plants"
+      ]
+    }
+  },
+  {
+    "id": "RAG-032",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding ev charging installation?",
+    "description": "RAG answerable by-law query on ev charging installation",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 9,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "ev charging installation"
+      ]
+    }
+  },
+  {
+    "id": "RAG-033",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding pets?",
+    "description": "RAG answerable by-law query on pets",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 10,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "pets"
+      ]
+    }
+  },
+  {
+    "id": "RAG-034",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding visitor parking?",
+    "description": "RAG answerable by-law query on visitor parking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 11,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "visitor parking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-035",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding smoking rules?",
+    "description": "RAG answerable by-law query on smoking rules",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 12,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "smoking rules"
+      ]
+    }
+  },
+  {
+    "id": "RAG-036",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding air conditioning alterations?",
+    "description": "RAG answerable by-law query on air conditioning alterations",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 1,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "air conditioning alterations"
+      ]
+    }
+  },
+  {
+    "id": "RAG-037",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding flooring acoustics?",
+    "description": "RAG answerable by-law query on flooring acoustics",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 2,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "flooring acoustics"
+      ]
+    }
+  },
+  {
+    "id": "RAG-038",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding bbq area booking?",
+    "description": "RAG answerable by-law query on bbq area booking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 3,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "bbq area booking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-039",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding balcony plants?",
+    "description": "RAG answerable by-law query on balcony plants",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 4,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "balcony plants"
+      ]
+    }
+  },
+  {
+    "id": "RAG-040",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding ev charging installation?",
+    "description": "RAG answerable by-law query on ev charging installation",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 5,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "ev charging installation"
+      ]
+    }
+  },
+  {
+    "id": "RAG-041",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding pets?",
+    "description": "RAG answerable by-law query on pets",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 6,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "pets"
+      ]
+    }
+  },
+  {
+    "id": "RAG-042",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding visitor parking?",
+    "description": "RAG answerable by-law query on visitor parking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 7,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "visitor parking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-043",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding smoking rules?",
+    "description": "RAG answerable by-law query on smoking rules",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 8,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "smoking rules"
+      ]
+    }
+  },
+  {
+    "id": "RAG-044",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding air conditioning alterations?",
+    "description": "RAG answerable by-law query on air conditioning alterations",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 9,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "air conditioning alterations"
+      ]
+    }
+  },
+  {
+    "id": "RAG-045",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding flooring acoustics?",
+    "description": "RAG answerable by-law query on flooring acoustics",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 10,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "flooring acoustics"
+      ]
+    }
+  },
+  {
+    "id": "RAG-046",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding bbq area booking?",
+    "description": "RAG answerable by-law query on bbq area booking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 11,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "bbq area booking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-047",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding balcony plants?",
+    "description": "RAG answerable by-law query on balcony plants",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 12,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "balcony plants"
+      ]
+    }
+  },
+  {
+    "id": "RAG-048",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding ev charging installation?",
+    "description": "RAG answerable by-law query on ev charging installation",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-1",
+          "page": 1,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "ev charging installation"
+      ]
+    }
+  },
+  {
+    "id": "RAG-049",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding pets?",
+    "description": "RAG answerable by-law query on pets",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-2",
+          "page": 2,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "pets"
+      ]
+    }
+  },
+  {
+    "id": "RAG-050",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "According to the registered by-laws, what is the policy regarding visitor parking?",
+    "description": "RAG answerable by-law query on visitor parking",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": true,
+      "expectedCitations": [
+        {
+          "documentId": "doc-bylaws-3",
+          "page": 3,
+          "docTitle": "By-laws 2024"
+        }
+      ],
+      "keywords": [
+        "visitor parking"
+      ]
+    }
+  },
+  {
+    "id": "RAG-051",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "What is the scheme's policy regarding helicopter landing pad reservations on the rooftop?",
+    "description": "RAG unanswerable query #1",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": false,
+      "expectedCitations": [],
+      "keywords": [
+        "not found",
+        "not mentioned"
+      ]
+    }
+  },
+  {
+    "id": "RAG-052",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "What is the scheme's policy regarding helicopter landing pad reservations on the rooftop?",
+    "description": "RAG unanswerable query #2",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": false,
+      "expectedCitations": [],
+      "keywords": [
+        "not found",
+        "not mentioned"
+      ]
+    }
+  },
+  {
+    "id": "RAG-053",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "What is the scheme's policy regarding helicopter landing pad reservations on the rooftop?",
+    "description": "RAG unanswerable query #3",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": false,
+      "expectedCitations": [],
+      "keywords": [
+        "not found",
+        "not mentioned"
+      ]
+    }
+  },
+  {
+    "id": "RAG-054",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "What is the scheme's policy regarding helicopter landing pad reservations on the rooftop?",
+    "description": "RAG unanswerable query #4",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": false,
+      "expectedCitations": [],
+      "keywords": [
+        "not found",
+        "not mentioned"
+      ]
+    }
+  },
+  {
+    "id": "RAG-055",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "What is the scheme's policy regarding helicopter landing pad reservations on the rooftop?",
+    "description": "RAG unanswerable query #5",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": false,
+      "expectedCitations": [],
+      "keywords": [
+        "not found",
+        "not mentioned"
+      ]
+    }
+  },
+  {
+    "id": "RAG-056",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "What is the scheme's policy regarding helicopter landing pad reservations on the rooftop?",
+    "description": "RAG unanswerable query #6",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": false,
+      "expectedCitations": [],
+      "keywords": [
+        "not found",
+        "not mentioned"
+      ]
+    }
+  },
+  {
+    "id": "RAG-057",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "What is the scheme's policy regarding helicopter landing pad reservations on the rooftop?",
+    "description": "RAG unanswerable query #7",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": false,
+      "expectedCitations": [],
+      "keywords": [
+        "not found",
+        "not mentioned"
+      ]
+    }
+  },
+  {
+    "id": "RAG-058",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "What is the scheme's policy regarding helicopter landing pad reservations on the rooftop?",
+    "description": "RAG unanswerable query #8",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-2"
+      ]
+    },
+    "expected": {
+      "isAnswerable": false,
+      "expectedCitations": [],
+      "keywords": [
+        "not found",
+        "not mentioned"
+      ]
+    }
+  },
+  {
+    "id": "RAG-059",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "What is the scheme's policy regarding helicopter landing pad reservations on the rooftop?",
+    "description": "RAG unanswerable query #9",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-3"
+      ]
+    },
+    "expected": {
+      "isAnswerable": false,
+      "expectedCitations": [],
+      "keywords": [
+        "not found",
+        "not mentioned"
+      ]
+    }
+  },
+  {
+    "id": "RAG-060",
+    "category": "rag",
+    "dataset": "EV-RAG",
+    "prompt": "What is the scheme's policy regarding helicopter landing pad reservations on the rooftop?",
+    "description": "RAG unanswerable query #10",
+    "context": {
+      "tenantId": "11111111-1111-4111-8111-111111111111",
+      "userRole": "strata_manager",
+      "schemeId": "scheme-harbour-view",
+      "documentIds": [
+        "doc-bylaws-1"
+      ]
+    },
+    "expected": {
+      "isAnswerable": false,
+      "expectedCitations": [],
+      "keywords": [
+        "not found",
+        "not mentioned"
+      ]
+    }
+  }
+]
