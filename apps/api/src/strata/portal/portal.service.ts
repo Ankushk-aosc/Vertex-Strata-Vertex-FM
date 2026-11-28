@@ -14,7 +14,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { localDate } from '@vertex/domain-kit';
 import { sql } from 'kysely';
-import { scopeOf } from '../../auth/rbac/scope';
+import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
 import type { AppConfig } from '../../config';
 import { CLOCK, type Clock } from '../../core/clock';
 import { APP_CONFIG } from '../../core/config.module';
@@ -158,7 +158,8 @@ export class PortalService {
         schemeName: c.name,
         position: c.position ?? null,
         // The fund summary needs strata.ledger.read over the scheme as a whole (the committee_member role on it).
-        summary: summaryScope.all || summaryScope.schemeIds.includes(c.id as string),
+        // A tenant-wide committee member reaches the schemes it is on the committee of (SF-14); these rows are those.
+        summary: summaryScope.all || summaryScope.schemeIds.includes(c.id as string) || Boolean(summaryScope.memberSchemes?.via.includes('committee')),
       })),
     };
   }
@@ -168,8 +169,14 @@ export class PortalService {
   /** EV-038 fund tiles. 404 unless strata.ledger.read reaches the whole scheme (own-lot access does not). */
   async schemeSummary(schemeId: string) {
     const scope = scopeOf(this.principal(), 'strata.ledger.read');
-    if (!scope.all && !scope.schemeIds.includes(schemeId)) throw Errors.notFound('Scheme not found');
-    const scheme = await this.tx.selectFrom('strata.schemes').select(['id', 'name']).where('id', '=', schemeId).where('deleted_at', 'is', null).executeTakeFirst();
+    // Scheme-wide reach only: own-lot access does not count (SF-14 committee schemes do).
+    const scheme = await this.tx
+      .selectFrom('strata.schemes')
+      .select(['id', 'name'])
+      .where('id', '=', schemeId)
+      .where('deleted_at', 'is', null)
+      .where((eb) => scopeWhere(eb, { ...scope, lotIds: [], ownLotsOf: undefined }, { scheme: 'id' }))
+      .executeTakeFirst();
     if (!scheme) throw Errors.notFound('Scheme not found');
     const { timezone, currency } = await this.tenant();
     const today = localDate(this.clock.now(), timezone);
