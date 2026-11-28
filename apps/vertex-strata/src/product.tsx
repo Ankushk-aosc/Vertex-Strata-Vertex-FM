@@ -4,7 +4,7 @@
  * suppliers/approvals/settings — comes from @vertex/web-platform; nothing FM-specific lives in this app.
  * Strata screens (VX-063, VX-065) are added here under /app/strata/*, /portal and /pay.
  */
-import { ApprovalsPage, type ProductDefinition, SuppliersPage, appPage, placeholderArea } from '@vertex/web-platform';
+import { ApprovalsPage, type ProductDefinition, SuppliersPage, appPage, areaPage } from '@vertex/web-platform';
 import { AgedDebtorsPage, StrataDashboardPage } from './dashboard';
 import { ArrearsPage, LeviesPage } from './levies-arrears';
 import { OwnersPage, SchemeDetailPage, SchemesPage } from './schemes';
@@ -13,6 +13,8 @@ import { BankingPage, InvoicesPage, ReceiptsPage } from './strata-screens';
 import { CommsPage } from './comms';
 import { InsurancePage } from './insurance';
 import { MeetingsPage } from './meetings';
+import { PayPage } from './pay';
+import { PortalPage } from './portal';
 import { WorksPage } from './works';
 
 export const strataProduct: ProductDefinition = {
@@ -54,16 +56,16 @@ export const strataProduct: ProductDefinition = {
       appPage(parents, '/strata/works', WorksPage),
       appPage(parents, '/strata/meetings', MeetingsPage),
       appPage(parents, '/strata/comms', CommsPage),
-  appPage(parents, '/strata/insurance', InsurancePage),
+      appPage(parents, '/strata/insurance', InsurancePage),
       appPage(parents, '/strata/reports', AgedDebtorsPage),
       appPage(parents, '/strata/ledger', LedgerPage),
       appPage(parents, '/common/approvals', ApprovalsPage),
       appPage(parents, '/common/suppliers', SuppliersPage),
     ],
     root: [
-      // Owner portal PWA (VX-065) and the public pay-link page (no session; the token authorises).
-      placeholderArea(parents, '/portal', 'Owner portal'),
-      placeholderArea(parents, '/pay/$token', 'Pay levy', { public: true }),
+      // Owner portal (BACKEND_AUDIT M6) and the public pay-link page (no session; the token authorises).
+      areaPage(parents, '/portal', PortalPage),
+      areaPage(parents, '/pay/$token', PayPage, { public: true }),
     ],
   }),
 };

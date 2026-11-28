@@ -260,6 +260,19 @@ export function placeholderArea(parents: ProductRouteParents, path: string, titl
   });
 }
 
+/**
+ * A built top-level area outside the staff shell (e.g. the owner portal /portal, the public pay page /pay/$token).
+ * Protected (session required, deep link kept) unless `public`.
+ */
+export function areaPage(parents: ProductRouteParents, path: string, component: () => JSX.Element | null, opts: { public?: boolean } = {}) {
+  return createRoute({
+    getParentRoute: () => parents.root,
+    path,
+    ...(opts.public ? {} : { beforeLoad: parents.requireSession }),
+    component,
+  });
+}
+
 /** A product page inside the /app staff shell (e.g. /app/fm/work-orders). */
 export function appPage(parents: ProductRouteParents, path: string, component: () => JSX.Element | null) {
   return createRoute({ getParentRoute: () => parents.app, path, component });

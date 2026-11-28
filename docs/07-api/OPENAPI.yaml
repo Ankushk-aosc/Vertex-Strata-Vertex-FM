@@ -3555,36 +3555,65 @@ paths:
                   - periodClosed
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /portal/home:
+    get:
+      tags: [Portal]
+      x-permission: strata.scheme.read
+      summary: 'The caller’s portal home: own lots (owned and occupied today) with what is owed, and committee seats'
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/PortalHome'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.scheme.read}
 
   /portal/schemes/{id}/summary:
     get:
       tags: [Portal]
-      x-planned: true
-      x-permission: committee_member (scheme)
+      x-permission: strata.ledger.read
+      summary: Committee fund summary for one scheme. Needs strata.ledger.read over the whole scheme (committee members of it, staff); own-lot access (owners) gets 404.
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
         '200':
-          description: Fund summary tiles (EV-038)
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/PortalSchemeSummary'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.ledger.read}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /portal/payments/intent:
+    post:
+      tags: [Portal]
+      x-permission: strata.payment.create
+      summary: 'Start a provider checkout for open charges of a lot the caller owns today (all of them when chargeIds is omitted). Nothing is recorded: the payment.succeeded webhook posts the payment. 404 for any other lot; 422 NOT_OPEN_CHARGE / NOTHING_TO_PAY.'
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lotId]
+              properties:
+                lotId: &a32 {type: string, format: uuid}
+                chargeIds: {type: array, items: *a32, minItems: 1, maxItems: 50}
+      responses:
+        '201':
+          description: Checkout started
           content:
             application/json:
               schema:
                 type: object
+                required: [checkoutSessionId, checkoutUrl, amount, chargeIds]
                 properties:
-                  adminCash: {$ref: '#/components/schemas/Money'}
-                  capitalWorksCash: {$ref: '#/components/schemas/Money'}
-                  bankBalance: {$ref: '#/components/schemas/Money'}
-                  investments: {$ref: '#/components/schemas/Money'}
-                  schemeArrears: {$ref: '#/components/schemas/Money'}
-                  asAt: {type: string, format: date-time}
-  /portal/payments/intent:
-    post:
-      tags: [Portal]
-      x-planned: true
-      x-permission: owner (own lot)
-      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
-      requestBody: {content: {application/json: {schema: {type: object, required: [chargeIds], properties: {chargeIds: {type: array, items: {type: string, format: uuid}, minItems: 1}}}}}}
-      responses:
-        '201': {description: Redirect URL to payment provider, content: {application/json: {schema: {type: object, properties: {checkoutUrl: {type: string, format: uri}, amount: {$ref: '#/components/schemas/Money'}}}}}}
+                  checkoutSessionId: {type: string}
+                  checkoutUrl: {type: string, format: uri}
+                  amount: {$ref: '#/components/schemas/Money'}
+                  chargeIds: {type: array, items: *a32}
+        '400': {description: Idempotency-Key missing}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.payment.create}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: Idempotency-Key reused with another body}
+        '422': {$ref: '#/components/responses/ValidationError'}
 
   /approvals:
     get:
@@ -7043,3 +7072,77 @@ components:
         completedAt: {type: [string, 'null'], format: date-time}
         createdAt: &a24 {type: string, format: date-time}
         updatedAt: *a24
+    PortalHome:
+      type: object
+      description: 'The caller’s own portal home (F-ST-12, EV-034), from their contact records: lots owned or occupied today and committee seats. outstanding / overdue / nextDueDate come from the lot’s open charges and are shown for owned lots only.'
+      required: [asAt, currency, lots, committee]
+      properties:
+        asAt: {type: string, format: date}
+        currency: {type: string}
+        lots:
+          type: array
+          items:
+            type: object
+            required:
+              - lotId
+              - lotNumber
+              - unitLabel
+              - schemeId
+              - schemeName
+              - relation
+              - crn
+              - outstanding
+              - overdue
+              - nextDueDate
+              - openCharges
+              - canPay
+            properties:
+              lotId: &a35 {type: string, format: uuid}
+              lotNumber: {type: string}
+              unitLabel: {type: [string, 'null']}
+              schemeId: *a35
+              schemeName: {type: string}
+              relation: {type: string, enum: [owner, occupier]}
+              crn: {type: [string, 'null']}
+              outstanding: &a36 {anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]}
+              overdue: *a36
+              nextDueDate: {type: [string, 'null'], format: date}
+              openCharges: {type: integer}
+              canPay: {type: boolean}
+        committee:
+          type: array
+          items:
+            type: object
+            required: [schemeId, schemeName, position, summary]
+            properties:
+              schemeId: *a35
+              schemeName: {type: string}
+              position: {type: [string, 'null']}
+              summary: {type: boolean, description: 'whether GET /portal/schemes/{id}/summary is available to the caller'}
+    PortalSchemeSummary:
+      type: object
+      description: 'Committee fund tiles (EV-038), read-only from the trust ledger with the staff dashboard’s definitions (KPI-ST-05): trust cash (account 1000) in total and by fund tag (receipts post without a fund, so their cash is unassignedCash), investments (account 1010), arrears (overdue open charges), and the bank balance from the latest imported statement of each bank account (null before any import).'
+      required:
+        - schemeId
+        - schemeName
+        - asAt
+        - trustCash
+        - adminCash
+        - capitalWorksCash
+        - unassignedCash
+        - bankBalance
+        - bankStatementDate
+        - investments
+        - schemeArrears
+      properties:
+        schemeId: {type: string, format: uuid}
+        schemeName: {type: string}
+        asAt: {type: string, format: date}
+        trustCash: &a31 {$ref: '#/components/schemas/Money'}
+        adminCash: *a31
+        capitalWorksCash: *a31
+        unassignedCash: *a31
+        bankBalance: {anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]}
+        bankStatementDate: {type: [string, 'null'], format: date}
+        investments: *a31
+        schemeArrears: *a31

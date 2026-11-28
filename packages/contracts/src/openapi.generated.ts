@@ -7264,6 +7264,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/portal/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller’s portal home: own lots (owned and occupied today) with what is owed, and committee seats */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PortalHome"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.scheme.read */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/portal/schemes/{id}/summary": {
         parameters: {
             query?: never;
@@ -7271,6 +7315,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Committee fund summary for one scheme. Needs strata.ledger.read over the whole scheme (committee members of it, staff); own-lot access (owners) gets 404. */
         get: {
             parameters: {
                 query?: never;
@@ -7282,23 +7327,24 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Fund summary tiles (EV-038) */
+                /** @description OK */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            adminCash?: components["schemas"]["Money"];
-                            capitalWorksCash?: components["schemas"]["Money"];
-                            bankBalance?: components["schemas"]["Money"];
-                            investments?: components["schemas"]["Money"];
-                            schemeArrears?: components["schemas"]["Money"];
-                            /** Format: date-time */
-                            asAt?: string;
-                        };
+                        "application/json": components["schemas"]["PortalSchemeSummary"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.ledger.read */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
             };
         };
         put?: never;
@@ -7318,6 +7364,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Start a provider checkout for open charges of a lot the caller owns today (all of them when chargeIds is omitted). Nothing is recorded: the payment.succeeded webhook posts the payment. 404 for any other lot; 422 NOT_OPEN_CHARGE / NOTHING_TO_PAY. */
         post: {
             parameters: {
                 query?: never;
@@ -7327,27 +7374,55 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
-                        chargeIds: string[];
+                        /** Format: uuid */
+                        lotId: string;
+                        chargeIds?: string[];
                     };
                 };
             };
             responses: {
-                /** @description Redirect URL to payment provider */
+                /** @description Checkout started */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
+                            checkoutSessionId: string;
                             /** Format: uri */
-                            checkoutUrl?: string;
-                            amount?: components["schemas"]["Money"];
+                            checkoutUrl: string;
+                            amount: components["schemas"]["Money"];
+                            chargeIds: string[];
                         };
                     };
                 };
+                /** @description Idempotency-Key missing */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment.create */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                /** @description Idempotency-Key reused with another body */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -13195,6 +13270,55 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description The caller’s own portal home (F-ST-12, EV-034), from their contact records: lots owned or occupied today and committee seats. outstanding / overdue / nextDueDate come from the lot’s open charges and are shown for owned lots only. */
+        PortalHome: {
+            /** Format: date */
+            asAt: string;
+            currency: string;
+            lots: {
+                /** Format: uuid */
+                lotId: string;
+                lotNumber: string;
+                unitLabel: string | null;
+                /** Format: uuid */
+                schemeId: string;
+                schemeName: string;
+                /** @enum {string} */
+                relation: "owner" | "occupier";
+                crn: string | null;
+                outstanding: components["schemas"]["Money"] | null;
+                overdue: components["schemas"]["Money"] | null;
+                /** Format: date */
+                nextDueDate: string | null;
+                openCharges: number;
+                canPay: boolean;
+            }[];
+            committee: {
+                /** Format: uuid */
+                schemeId: string;
+                schemeName: string;
+                position: string | null;
+                /** @description whether GET /portal/schemes/{id}/summary is available to the caller */
+                summary: boolean;
+            }[];
+        };
+        /** @description Committee fund tiles (EV-038), read-only from the trust ledger with the staff dashboard’s definitions (KPI-ST-05): trust cash (account 1000) in total and by fund tag (receipts post without a fund, so their cash is unassignedCash), investments (account 1010), arrears (overdue open charges), and the bank balance from the latest imported statement of each bank account (null before any import). */
+        PortalSchemeSummary: {
+            /** Format: uuid */
+            schemeId: string;
+            schemeName: string;
+            /** Format: date */
+            asAt: string;
+            trustCash: components["schemas"]["Money"];
+            adminCash: components["schemas"]["Money"];
+            capitalWorksCash: components["schemas"]["Money"];
+            unassignedCash: components["schemas"]["Money"];
+            bankBalance: components["schemas"]["Money"] | null;
+            /** Format: date */
+            bankStatementDate: string | null;
+            investments: components["schemas"]["Money"];
+            schemeArrears: components["schemas"]["Money"];
         };
     };
     responses: {
