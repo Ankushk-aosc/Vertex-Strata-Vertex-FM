@@ -15,6 +15,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { PermissionKey } from '../../auth/rbac/catalog.generated';
 import { can } from '../../auth/rbac/rbac';
+import { TENANT_WIDE_NONE } from '../../auth/rbac/scope';
 import { CLOCK, type Clock } from '../../core/clock';
 import { TenantTransaction } from '../../core/database';
 import { AppError, Errors } from '../../core/errors';
@@ -79,6 +80,7 @@ const committeeSchemesSql = (userId: string | ReturnType<typeof sql.ref>) => sql
 function covers(a: RoleGrant, s: ApproverScope, committeeSchemes: ReadonlySet<string>) {
   if (!s.roles.includes(a.role)) return false;
   if (a.scopeType === 'tenant') {
+    if (a.role === TENANT_WIDE_NONE) return false; // a tenant-wide fm_client is no client's approver (INFERRED)
     if (a.role !== COMMITTEE_ROLE) return true;
     return s.scopeType === 'scheme' && Boolean(s.scopeId) && committeeSchemes.has(s.scopeId!);
   }
@@ -140,6 +142,7 @@ export class ApprovalsService {
           ? sql<boolean>`NOT (r.role = ${COMMITTEE_ROLE} AND r.scope_type = 'tenant') OR ${s.scopeId}::uuid IN ${committeeSchemesSql(sql.ref('m.user_id'))}`
           : sql<boolean>`NOT (r.role = ${COMMITTEE_ROLE} AND r.scope_type = 'tenant')`,
       )
+      .where(sql<boolean>`NOT (r.role = ${TENANT_WIDE_NONE} AND r.scope_type = 'tenant')`)
       .execute();
     return rows.map((r) => r.user_id as string);
   }
@@ -187,7 +190,7 @@ export class ApprovalsService {
         const roleMatch = sql<boolean>`a.approver_scope->'roles' ? ${g.role}`;
         if (g.scopeType === 'tenant' && g.role === COMMITTEE_ROLE && p?.actorId)
           ors.push(sql<boolean>`(${roleMatch} AND a.approver_scope->>'scopeType' = 'scheme' AND (a.approver_scope->>'scopeId')::uuid IN ${committeeSchemesSql(p.actorId)})`);
-        else if (g.scopeType === 'tenant') ors.push(roleMatch);
+        else if (g.scopeType === 'tenant' && g.role !== TENANT_WIDE_NONE) ors.push(roleMatch);
         else ors.push(sql<boolean>`(${roleMatch} AND a.approver_scope->>'scopeType' = ${g.scopeType} AND a.approver_scope->>'scopeId' = ${g.scopeId ?? ''})`);
       }
       return eb.or(ors);

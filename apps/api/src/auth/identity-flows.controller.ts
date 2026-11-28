@@ -30,7 +30,13 @@ const inviteRoleSchema = z
     scopeId: z.string().uuid().nullable().optional(),
     approvalLimitCents: z.number().int().nonnegative().nullable().optional(),
   })
-  .strict();
+  .strict()
+  // An fm_client belongs to a client only through a scoped assignment; tenant-wide it would reach nothing (INFERRED).
+  .superRefine((v, ctx) => {
+    if (v.role === 'fm_client' && !(['client', 'property'] as string[]).includes(v.scopeType)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['scopeType'], message: 'an fm_client must be scoped to a client or a property' });
+    }
+  });
 
 const createInviteSchema = z
   .object({
