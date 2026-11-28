@@ -3358,6 +3358,206 @@ paths:
                   - grandTotal
         '404': {$ref: '#/components/responses/NotFound'}
       summary: Aged debtors report for a scheme (RPT-ST-01) as JSON, CSV or PDF. Other report keys are planned.
+  /strata/reports/levy-register:
+    get:
+      tags: [Strata]
+      x-permission: strata.report.run
+      summary: 'RPT-ST-02 Levy register: levy charges due in the period (default: the current fiscal year) with paid (allocations), written off and outstanding; void charges left out'
+      parameters:
+        - {name: schemeId, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: from, in: query, schema: &a39 {type: string, format: date}}
+        - {name: to, in: query, schema: *a39}
+        - {name: format, in: query, schema: {type: string, enum: [json, csv, pdf], default: json}}
+      responses:
+        '200':
+          description: The report (JSON), or the rendered CSV / PDF file
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/StrataReport'}}
+            text/csv: {schema: {type: string}}
+            application/pdf: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.report.run}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/reports/owner-statement:
+    get:
+      tags: [Strata]
+      x-permission: strata.report.run
+      summary: 'RPT-ST-03 Owner statement: the lot ledger between from and to with opening and closing balance and the payment reference. Needs strata.ledger.read over the whole scheme through a grant other than the committee’s summary; otherwise 404.'
+      parameters:
+        - {name: lotId, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: from, in: query, schema: &a40 {type: string, format: date}}
+        - {name: to, in: query, schema: *a40}
+        - {name: format, in: query, schema: {type: string, enum: [json, csv, pdf], default: json}}
+      responses:
+        '200':
+          description: The report (JSON), or the rendered CSV / PDF file
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/StrataReport'}}
+            text/csv: {schema: {type: string}}
+            application/pdf: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.report.run}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/reports/trial-balance:
+    get:
+      tags: [Strata]
+      x-permission: strata.report.run
+      summary: 'RPT-ST-04 Trial balance as at a date: debit or credit balance per account from the ledger; totals equal'
+      parameters:
+        - {name: schemeId, in: query, required: true, schema: {type: string, format: uuid}}
+        - name: asAt
+          in: query
+          schema: {type: string, format: date}
+          description: Defaults to today (tenant timezone)
+        - {name: format, in: query, schema: {type: string, enum: [json, csv, pdf], default: json}}
+      responses:
+        '200':
+          description: The report (JSON), or the rendered CSV / PDF file
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/StrataReport'}}
+            text/csv: {schema: {type: string}}
+            application/pdf: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.report.run}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/reports/income-expenditure:
+    get:
+      tags: [Strata]
+      x-permission: strata.report.run
+      summary: 'RPT-ST-05 Income and expenditure per fund for a fiscal year: actual (ledger), budget (highest approved version), variance (favourable positive), surplus. Not a statutory statement.'
+      parameters:
+        - {name: schemeId, in: query, required: true, schema: {type: string, format: uuid}}
+        - name: fiscalYear
+          in: query
+          schema: {type: integer, minimum: 2000, maximum: 2100}
+          description: The fiscal year starting in the scheme’s fy_start_month of that year; defaults to the current one
+        - {name: format, in: query, schema: {type: string, enum: [json, csv, pdf], default: json}}
+      responses:
+        '200':
+          description: The report (JSON), or the rendered CSV / PDF file
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/StrataReport'}}
+            text/csv: {schema: {type: string}}
+            application/pdf: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.report.run}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/reports/balance-sheet:
+    get:
+      tags: [Strata]
+      x-permission: strata.report.run
+      summary: "RPT-ST-06 Balance sheet as at a date: assets, liabilities and owners' funds (with the accumulated surplus) by fund column. Receipts carry no fund, so trust cash shows as Unassigned. Basic, not statutory."
+      parameters:
+        - {name: schemeId, in: query, required: true, schema: {type: string, format: uuid}}
+        - name: asAt
+          in: query
+          schema: {type: string, format: date}
+          description: Defaults to today (tenant timezone)
+        - {name: format, in: query, schema: {type: string, enum: [json, csv, pdf], default: json}}
+      responses:
+        '200':
+          description: The report (JSON), or the rendered CSV / PDF file
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/StrataReport'}}
+            text/csv: {schema: {type: string}}
+            application/pdf: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.report.run}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/reports/budget-vs-actual:
+    get:
+      tags: [Strata]
+      x-permission: strata.report.run
+      summary: 'RPT-ST-07 Budget vs actual per budget line and fund for a fiscal year: budget, actual, remaining, used %; open works orders are totalled in a note (they carry no fund or account)'
+      parameters:
+        - {name: schemeId, in: query, required: true, schema: {type: string, format: uuid}}
+        - name: fiscalYear
+          in: query
+          schema: {type: integer, minimum: 2000, maximum: 2100}
+          description: The fiscal year starting in the scheme’s fy_start_month of that year; defaults to the current one
+        - {name: format, in: query, schema: {type: string, enum: [json, csv, pdf], default: json}}
+      responses:
+        '200':
+          description: The report (JSON), or the rendered CSV / PDF file
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/StrataReport'}}
+            text/csv: {schema: {type: string}}
+            application/pdf: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.report.run}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/reports/bank-reconciliation:
+    get:
+      tags: [Strata]
+      x-permission: strata.report.run
+      summary: 'RPT-ST-08 Bank reconciliation for an account and month: the stored reconciliation (built on the Banking screen; never built here) and the bank lines not yet matched. 404 when none exists for the month.'
+      parameters:
+        - {name: bankAccountId, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: period, in: query, required: true, schema: {type: string, pattern: '^\d{4}-\d{2}$'}}
+        - {name: format, in: query, schema: {type: string, enum: [json, csv, pdf], default: json}}
+      responses:
+        '200':
+          description: The report (JSON), or the rendered CSV / PDF file
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/StrataReport'}}
+            text/csv: {schema: {type: string}}
+            application/pdf: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.report.run}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/reports/creditors-aged:
+    get:
+      tags: [Strata]
+      x-permission: strata.report.run
+      summary: 'RPT-ST-09 Creditors aged: approved and scheduled unpaid supplier invoices by supplier, aged from the due date (or invoice date) into not yet due, 1-30, 31-60, 61-90 and 91+ days; gross of GST'
+      parameters:
+        - {name: schemeId, in: query, required: true, schema: {type: string, format: uuid}}
+        - name: asAt
+          in: query
+          schema: {type: string, format: date}
+          description: Defaults to today (tenant timezone)
+        - {name: format, in: query, schema: {type: string, enum: [json, csv, pdf], default: json}}
+      responses:
+        '200':
+          description: The report (JSON), or the rendered CSV / PDF file
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/StrataReport'}}
+            text/csv: {schema: {type: string}}
+            application/pdf: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.report.run}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/reports/strata-roll:
+    get:
+      tags: [Strata]
+      x-permission: strata.report.run
+      summary: 'RPT-ST-10 Strata roll as at a date: lots, unit, building, type, entitlement, current owners (share, type, since) and address for service'
+      parameters:
+        - {name: schemeId, in: query, required: true, schema: {type: string, format: uuid}}
+        - name: asAt
+          in: query
+          schema: {type: string, format: date}
+          description: Defaults to today (tenant timezone)
+        - {name: format, in: query, schema: {type: string, enum: [json, csv, pdf], default: json}}
+      responses:
+        '200':
+          description: The report (JSON), or the rendered CSV / PDF file
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/StrataReport'}}
+            text/csv: {schema: {type: string}}
+            application/pdf: {schema: {type: string, format: binary}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.report.run}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/journals:
     post:
       tags: [Strata]
@@ -7267,3 +7467,61 @@ components:
               status: {type: string, enum: [pending, submitted, processed, failed, cancelled]}
               bankPaymentId: {type: [string, 'null']}
               failureReason: {type: [string, 'null']}
+    StrataReport:
+      type: object
+      description: A Strata report (RPT-ST-02..10) in one shape for screen, CSV and PDF (RR-01). Money cells are integer cents in the report currency. sections hold rows and an optional total row (keys = column keys); total is the grand total. notes say how figures were derived and what they leave out.
+      required:
+        - key
+        - title
+        - schemeId
+        - schemeName
+        - registrationNo
+        - address
+        - currency
+        - printedAt
+        - parameters
+        - columns
+        - sections
+        - total
+        - notes
+      properties:
+        key:
+          type: string
+          enum:
+            - levy-register
+            - owner-statement
+            - trial-balance
+            - income-expenditure
+            - balance-sheet
+            - budget-vs-actual
+            - bank-reconciliation
+            - creditors-aged
+            - strata-roll
+        title: {type: string}
+        schemeId: {type: string, format: uuid}
+        schemeName: {type: string}
+        registrationNo: {type: string}
+        address: {type: string}
+        currency: {type: string}
+        printedAt: {type: string, format: date}
+        parameters: {type: object, additionalProperties: {type: [string, number, boolean, 'null']}}
+        columns:
+          type: array
+          items:
+            type: object
+            required: [key, label, kind]
+            properties:
+              key: {type: string}
+              label: {type: string}
+              kind: {type: string, enum: [text, money, number, date]}
+        sections:
+          type: array
+          items:
+            type: object
+            required: [title, rows, total]
+            properties:
+              title: {type: [string, 'null']}
+              rows: {type: array, items: &a38 {type: object, additionalProperties: {type: [string, number, 'null']}}}
+              total: {anyOf: [*a38, {type: 'null'}]}
+        total: {anyOf: [*a38, {type: 'null'}]}
+        notes: {type: array, items: {type: string}}

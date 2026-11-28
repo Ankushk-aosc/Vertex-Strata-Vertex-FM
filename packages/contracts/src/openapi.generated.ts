@@ -6986,6 +6986,482 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strata/reports/levy-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-02 Levy register: levy charges due in the period (default: the current fiscal year) with paid (allocations), written off and outstanding; void charges left out */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    from?: string;
+                    to?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/owner-statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-03 Owner statement: the lot ledger between from and to with opening and closing balance and the payment reference. Needs strata.ledger.read over the whole scheme through a grant other than the committee’s summary; otherwise 404. */
+        get: {
+            parameters: {
+                query: {
+                    lotId: string;
+                    from?: string;
+                    to?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-04 Trial balance as at a date: debit or credit balance per account from the ledger; totals equal */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description Defaults to today (tenant timezone) */
+                    asAt?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/income-expenditure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-05 Income and expenditure per fund for a fiscal year: actual (ledger), budget (highest approved version), variance (favourable positive), surplus. Not a statutory statement. */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description The fiscal year starting in the scheme’s fy_start_month of that year; defaults to the current one */
+                    fiscalYear?: number;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/balance-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-06 Balance sheet as at a date: assets, liabilities and owners' funds (with the accumulated surplus) by fund column. Receipts carry no fund, so trust cash shows as Unassigned. Basic, not statutory. */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description Defaults to today (tenant timezone) */
+                    asAt?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/budget-vs-actual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-07 Budget vs actual per budget line and fund for a fiscal year: budget, actual, remaining, used %; open works orders are totalled in a note (they carry no fund or account) */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description The fiscal year starting in the scheme’s fy_start_month of that year; defaults to the current one */
+                    fiscalYear?: number;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/bank-reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-08 Bank reconciliation for an account and month: the stored reconciliation (built on the Banking screen; never built here) and the bank lines not yet matched. 404 when none exists for the month. */
+        get: {
+            parameters: {
+                query: {
+                    bankAccountId: string;
+                    period: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/creditors-aged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-09 Creditors aged: approved and scheduled unpaid supplier invoices by supplier, aged from the due date (or invoice date) into not yet due, 1-30, 31-60, 61-90 and 91+ days; gross of GST */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description Defaults to today (tenant timezone) */
+                    asAt?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/strata-roll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-10 Strata roll as at a date: lots, unit, building, type, entitlement, current owners (share, type, since) and address for service */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description Defaults to today (tenant timezone) */
+                    asAt?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/strata/journals": {
         parameters: {
             query?: never;
@@ -13549,6 +14025,42 @@ export interface components {
                 bankPaymentId: string | null;
                 failureReason: string | null;
             }[];
+        };
+        /** @description A Strata report (RPT-ST-02..10) in one shape for screen, CSV and PDF (RR-01). Money cells are integer cents in the report currency. sections hold rows and an optional total row (keys = column keys); total is the grand total. notes say how figures were derived and what they leave out. */
+        StrataReport: {
+            /** @enum {string} */
+            key: "levy-register" | "owner-statement" | "trial-balance" | "income-expenditure" | "balance-sheet" | "budget-vs-actual" | "bank-reconciliation" | "creditors-aged" | "strata-roll";
+            title: string;
+            /** Format: uuid */
+            schemeId: string;
+            schemeName: string;
+            registrationNo: string;
+            address: string;
+            currency: string;
+            /** Format: date */
+            printedAt: string;
+            parameters: {
+                [key: string]: string | number | boolean | null;
+            };
+            columns: {
+                key: string;
+                label: string;
+                /** @enum {string} */
+                kind: "text" | "money" | "number" | "date";
+            }[];
+            sections: {
+                title: string | null;
+                rows: {
+                    [key: string]: string | number | null;
+                }[];
+                total: {
+                    [key: string]: string | number | null;
+                } | null;
+            }[];
+            total: {
+                [key: string]: string | number | null;
+            } | null;
+            notes: string[];
         };
     };
     responses: {

@@ -5,7 +5,8 @@
  * Strata screens (VX-063, VX-065) are added here under /app/strata/*, /portal and /pay.
  */
 import { ApprovalsPage, type ProductDefinition, SuppliersPage, appPage, areaPage } from '@vertex/web-platform';
-import { AgedDebtorsPage, StrataDashboardPage } from './dashboard';
+import { StrataDashboardPage } from './dashboard';
+import { ReportsPage } from './reports';
 import { ArrearsPage, LeviesPage } from './levies-arrears';
 import { OwnersPage, SchemeDetailPage, SchemesPage } from './schemes';
 import { LedgerPage } from './ledger';
@@ -57,7 +58,7 @@ export const strataProduct: ProductDefinition = {
       appPage(parents, '/strata/meetings', MeetingsPage),
       appPage(parents, '/strata/comms', CommsPage),
       appPage(parents, '/strata/insurance', InsurancePage),
-      appPage(parents, '/strata/reports', AgedDebtorsPage),
+      appPage(parents, '/strata/reports', ReportsPage),
       appPage(parents, '/strata/ledger', LedgerPage),
       appPage(parents, '/common/approvals', ApprovalsPage),
       appPage(parents, '/common/suppliers', SuppliersPage),
