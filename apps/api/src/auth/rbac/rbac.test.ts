@@ -106,6 +106,25 @@ describe('API clients (service principals)', () => {
   });
 });
 
+describe('SF-14: R(scheme) for portal roles', () => {
+  it('a tenant-wide owner, occupier or committee member reaches only its own schemes, never the whole tenant', () => {
+    expect(scopeOf(who(grant('owner')), 'strata.scheme.read')).toMatchObject({ all: false, memberSchemes: { userId: 'u', via: ['owner'] } });
+    expect(scopeOf(who(grant('occupier')), 'strata.scheme.read')).toMatchObject({ all: false, memberSchemes: { via: ['occupier'] } });
+    expect(scopeOf(who(grant('owner'), grant('committee_member')), 'strata.scheme.read').memberSchemes?.via).toEqual(['owner', 'committee']);
+    for (const p of ['strata.lot.read', 'strata.ledger.read', 'strata.report.run'] as const) {
+      expect(scopeOf(who(grant('committee_member')), p), p).toMatchObject({ all: false, memberSchemes: { via: ['committee'] } });
+    }
+  });
+
+  it('scheme-scoped portal assignments and staff keep their scope', () => {
+    expect(scopeOf(who(grant('committee_member', 'scheme', 's1')), 'strata.scheme.read')).toMatchObject({ all: false, schemeIds: ['s1'] });
+    expect(scopeOf(who(grant('committee_member', 'scheme', 's1')), 'strata.scheme.read').memberSchemes).toBeUndefined();
+    expect(scopeOf(who(grant('strata_manager')), 'strata.scheme.read').all).toBe(true);
+    expect(scopeOf(who(grant('owner'), grant('strata_manager')), 'strata.scheme.read').all).toBe(true);
+    expect(scopeOf(who(grant('owner')), 'strata.ledger.read')).toMatchObject({ all: false, ownLotsOf: 'u' }); // own lot, unchanged
+  });
+});
+
 describe('API-PERM-01: route coverage', () => {
   it('every route in the application declares @Permission or @Public', async () => {
     const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
