@@ -10,7 +10,9 @@
  *   - R(scheme) grants of portal roles (catalog note "scheme…": owner / occupier / committee_member) on a tenant-wide
  *     assignment ⇒ only the user's own schemes, resolved in SQL (BRD SF-14): an owner's schemes are those of the lots
  *     they currently own, an occupier's those of the lots they currently occupy, a committee member's those where they
- *     hold a current committee membership. A scheme- or lot-scoped assignment keeps its own scope.
+ *     hold a current committee membership. A scheme- or lot-scoped assignment keeps its own scope;
+ *   - fm_client on a tenant-wide assignment ⇒ nothing (INFERRED, not signed off): RBAC.md gives it R(scope), its own
+ *     client or property, and a user belongs to a client only through an assignment scoped to it.
  * scopeWhere() turns that into a predicate over the caller's query columns. Out of scope rows are simply absent, so
  * by-id loads return 404 (no enumeration). Calls without a principal (worker, internal services) are not filtered.
  */
@@ -34,6 +36,9 @@ export interface Scope {
 }
 
 export type MemberVia = 'owner' | 'occupier' | 'committee';
+
+/** A tenant-wide assignment of this role reaches no record: its scope is the client or property it is scoped to. */
+export const TENANT_WIDE_NONE = 'fm_client';
 
 /** Portal roles whose "scheme" reads are limited to the user's own schemes, and how a scheme becomes theirs. */
 const MEMBER_VIA: Record<string, MemberVia> = { owner: 'owner', occupier: 'occupier', committee_member: 'committee' };
@@ -60,6 +65,7 @@ export function scopeOf(principal: Principal | undefined, permission: Permission
     // full, read and acl: the assignment's scope decides (acl rows are checked by the owning service, e.g. documents).
     switch (a.scopeType) {
       case 'tenant': {
+        if (a.role === TENANT_WIDE_NONE) break;
         const via = MEMBER_VIA[a.role];
         if (via && g.note?.startsWith('scheme')) {
           s.memberSchemes ??= { userId: principal.actorId, via: [] };

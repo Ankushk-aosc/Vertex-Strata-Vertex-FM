@@ -106,8 +106,10 @@ describe('assets (BR-FM-06, EV-091)', () => {
     const hist = (await fm('GET', `/fm/assets/${a.id}/history`)).json();
     expect(hist.events.map((e: { action: string }) => e.action)).toEqual(['fm.asset.updated', 'fm.asset.created']);
     expect((await fm('POST', '/fm/assets', { propertyId: propA, assetTypeId: typeHvac, code: 'T-1', name: 't' }, 'technician')).statusCode).toBe(201);
-    expect((await fm('GET', `/fm/assets/${a.id}`, undefined, 'fm_client')).statusCode).toBe(200);
-    expect((await fm('POST', '/fm/assets', { propertyId: propA, assetTypeId: typeHvac, code: 'C-1', name: 'c' }, 'fm_client')).statusCode).toBe(403);
+    // An fm_client scoped to the asset's property (a tenant-wide fm_client reaches no client's records: SEC-15).
+    const client = (await h.identity([{ role: 'fm_client', scopeType: 'property', scopeId: propA }])).token;
+    expect((await h.call('GET', `/fm/assets/${a.id}`, { token: client })).statusCode).toBe(200);
+    expect((await h.call('POST', '/fm/assets', { token: client, body: { propertyId: propA, assetTypeId: typeHvac, code: 'C-1', name: 'c' } })).statusCode).toBe(403);
     expect((await h.call('GET', `/fm/assets/${a.id}`, { role: 'fm_manager', tenant: 1 })).statusCode).toBe(404);
   });
 });

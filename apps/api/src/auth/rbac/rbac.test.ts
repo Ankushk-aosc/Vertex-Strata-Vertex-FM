@@ -125,6 +125,17 @@ describe('SF-14: R(scheme) for portal roles', () => {
   });
 });
 
+describe('SEC-15: fm_client reaches only its scoped client or property', () => {
+  it('a tenant-wide fm_client reaches nothing; client- and property-scoped ones keep their scope', () => {
+    for (const p of ['fm.workorder.read', 'fm.asset.read', 'fm.analytics.read', 'fm.request.create', 'document.read'] as const) {
+      expect(scopeOf(who(grant('fm_client')), p), p).toMatchObject({ all: false, clientIds: [], propertyIds: [] });
+    }
+    expect(scopeOf(who(grant('fm_client', 'client', 'c1')), 'fm.workorder.read')).toMatchObject({ all: false, clientIds: ['c1'] });
+    expect(scopeOf(who(grant('fm_client', 'property', 'p1')), 'fm.asset.read')).toMatchObject({ all: false, propertyIds: ['p1'] });
+    expect(scopeOf(who(grant('fm_client'), grant('fm_manager')), 'fm.workorder.read').all).toBe(true); // staff role unchanged
+  });
+});
+
 describe('API-PERM-01: route coverage', () => {
   it('every route in the application declares @Permission or @Public', async () => {
     const app = await NestFactory.createApplicationContext(AppModule, { logger: false });
