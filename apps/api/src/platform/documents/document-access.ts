@@ -184,9 +184,11 @@ export class DocumentAccess {
         ? await this.tx.selectFrom('strata.committee_memberships').select('scheme_id').where('contact_id', 'in', contactIds).where('valid_from', '<=', today).where((eb) => eb.or([eb('valid_to', 'is', null), eb('valid_to', '>=', today)])).execute()
         : [];
 
+      // An owner reads the schemes of the lots it currently owns, a committee member the schemes it sits on the committee
+      // of, plus any scheme its assignment is scoped to. A tenant-wide assignment (the default for portal users) adds
+      // nothing: it is not "every scheme" (RBAC.md R(scheme); BRD SF-14, same rule as scopeOf).
       const scoped = (role: string, from: Array<{ scheme_id: unknown }>): Set<string> | 'all' => {
         const gs = grants.filter((g) => g.role === role);
-        if (gs.some((g) => g.scopeType === 'tenant')) return 'all';
         const set = new Set(from.map((r) => r.scheme_id as string));
         for (const g of gs) if (g.scopeType === 'scheme' && g.scopeId) set.add(g.scopeId);
         return set;
