@@ -8,7 +8,7 @@ import { Errors } from '../../core/errors';
 import { type Principal, type Tx, currentContext } from '../../core/request-context';
 import { WorkOrdersService } from '../../fm/work/work-orders.service';
 import { contactReach, contactReachWhere } from '../contacts/contacts.controller';
-import { FULL_READ_ROLES } from '../documents/document-access';
+import { DocumentAccess, type DocRow } from '../documents/document-access';
 
 export const SEARCH_ENTITY_TYPES = ['scheme', 'lot', 'contact', 'property', 'asset', 'work_order', 'document'] as const;
 export type SearchEntityType = (typeof SEARCH_ENTITY_TYPES)[number];
@@ -105,9 +105,9 @@ export class SearchService {
       );
     }
     if (allowed('work_order')) add('work_order', this.workOrders.listQuery('fm.workorder.read').clearSelect().select('w.id'));
-    // Documents: only roles that read every tenant document today (DocumentAccess.readsEverything); ACL and "own"
-    // readers get none here (fails closed) until per-document reach is applied (BRD SF-04).
-    if (allowed('document') && (principal.roles ?? []).some((r) => FULL_READ_ROLES.has(r.role))) {
+    // Documents: candidates here; search() then keeps only those DocumentAccess.canRead allows, the same check as
+    // GET /documents/{id} and the document lists (BRD SF-04 reach: staff scope, ACL, visibility, own jobs).
+    if (allowed('document')) {
       add('document', tx.selectFrom('platform.documents as d').select('d.id').where('d.deleted_at', 'is', null));
     }
     return ors.length ? sql<SqlBool>`(${sql.join(ors, sql` OR `)})` : sql<SqlBool>`false`;
@@ -168,6 +168,10 @@ export class SearchService {
     if (!types.length) return { items: [] };
 
     const limit = Math.min(Math.max(opts.limit ?? 20, 1), 50);
+    // Document hits are checked one by one after the query (canRead), so fetch extra rows to fill the page. A page can
+    // still come back short when most matches are documents the caller may not open; it never shows one.
+    const checksDocuments = types.includes('document') && can(principal, SEARCH_PERMISSION.document).allowed;
+    const fetch = checksDocuments ? Math.min(limit * 4, 200) : limit;
     const likePattern = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
     const scopeClause = this.reachable(principal, types);
 
@@ -191,11 +195,12 @@ export class SearchService {
           OR COALESCE(subtitle, '') ILIKE ${likePattern}
         )
       ORDER BY score DESC, title ASC
-      LIMIT ${limit}
+      LIMIT ${fetch}
     `.execute(this.tx);
 
+    const rows = checksDocuments ? await this.readableDocumentsOnly(principal, res.rows) : res.rows;
     return {
-      items: res.rows.map((r) => ({
+      items: rows.slice(0, limit).map((r) => ({
         entityType: r.entity_type,
         entityId: r.entity_id,
         title: r.title,
@@ -203,6 +208,17 @@ export class SearchService {
         score: Number(r.score.toFixed(4)),
       })),
     };
+  }
+
+  /** Drops document hits the caller may not open (DocumentAccess.canRead, as GET /documents/{id}); keeps the order. */
+  private async readableDocumentsOnly<T extends { entity_type: SearchEntityType; entity_id: string }>(principal: Principal, rows: T[]): Promise<T[]> {
+    const ids = rows.filter((r) => r.entity_type === 'document').map((r) => r.entity_id);
+    if (!ids.length) return rows;
+    const docs = await this.tx.selectFrom('platform.documents').select(['id', 'visibility', 'scan_status', 'uploaded_by']).where('id', 'in', ids).where('deleted_at', 'is', null).execute();
+    const access = new DocumentAccess(this.tx, principal);
+    const readable = new Set<string>();
+    for (const d of docs) if (await access.canRead(d as DocRow)) readable.add(d.id as string);
+    return rows.filter((r) => r.entity_type !== 'document' || readable.has(r.entity_id));
   }
 
   /** Rebuilds the search index for all core Strata & FM entities in the current tenant. */
