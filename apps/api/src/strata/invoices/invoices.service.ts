@@ -12,9 +12,12 @@
  *   in its fiscal year, minus actuals posted to that account and fund in that year. Approved invoices are posted on
  *   approval, so they are already in the actuals; "approved-unpaid commitments" adds nothing more here (INFERRED).
  * - Payment batch (BR-ST-16): only approved invoices of suppliers that are not non-compliant and have bank details,
- *   otherwise 422 with one error per offending invoice. One bank payment per supplier per scheme; each item gets the
- *   bank's result. A rejected payment marks its items failed and returns their invoices to approved (INT-T-04);
- *   an accepted one marks them paid and posts DR 2000 / CR 1000.
+ *   otherwise 422 with one error per offending invoice. A batch starts as a draft (its invoices scheduled, SM-09) and
+ *   is sent only when approved, by another user than its drafter unless the tenant sets
+ *   settings.payments.requireSecondApprover = false (BACKEND_AUDIT M7; default used, not signed off); a draft can be
+ *   cancelled. On approval: one bank payment per supplier per scheme; each item gets the bank's result. A rejected
+ *   payment marks its items failed and returns their invoices to approved (INT-T-04); an accepted one marks them paid
+ *   and posts DR 2000 / CR 1000.
  * - Every route is limited to schemes the caller can reach for its permission; out of scope is 404.
  */
 import { randomUUID } from 'node:crypto';
@@ -37,6 +40,7 @@ import { LedgerService } from '../ledger/ledger.service';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 
+const isoTime = (d: unknown) => (d instanceof Date ? d.toISOString() : d == null ? null : String(d));
 const iso = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : d == null ? null : String(d));
 
 export const invoiceDto = (r: Row) => ({
@@ -316,16 +320,88 @@ export class InvoicesService implements OnModuleInit {
     return { invoiceId: id, status: 'pending_approval', route, approvalId: approval.id, budgetRemaining: budget };
   }
 
-  async submitPaymentBatch(invoiceIds: string[], actorId: string) {
+  // --------------------------------------------------------------------------------------------- payment batches
+  // BACKEND_AUDIT M7 / SM-11: draft -> submitted -> processed | partially_failed | failed, or draft -> cancelled.
+
+  private batchScope() {
+    return scopeOf(currentContext()?.principal, 'strata.payment_batch.submit');
+  }
+
+  /** Tenant setting (default on: default used, not signed off): the approver must not be the user who drafted it. */
+  private async requiresSecondApprover(): Promise<boolean> {
+    const t = await this.tx.selectFrom('platform.tenants').select('settings').where('id', '=', this.tenantId).executeTakeFirst();
+    return ((t?.settings as Row | null)?.payments?.requireSecondApprover ?? true) !== false;
+  }
+
+  /** The batch's items with their invoice, supplier and scheme. */
+  private async batchItems(batchId: string) {
+    return this.tx
+      .selectFrom('strata.payment_batch_items as b')
+      .innerJoin('strata.supplier_invoices as i', 'i.id', 'b.invoice_id')
+      .innerJoin('common.suppliers as s', 's.id', 'i.supplier_id')
+      .innerJoin('strata.schemes as sc', 'sc.id', 'i.scheme_id')
+      .select(['b.invoice_id', 'b.amount_cents', 'b.status', 'b.bank_payment_id', 'b.failure_reason', 'i.invoice_no', 'i.scheme_id', 'i.supplier_id', 's.name as supplier_name', 'sc.name as scheme_name'])
+      .where('b.batch_id', '=', batchId)
+      .orderBy('s.name')
+      .orderBy('i.invoice_no')
+      .execute();
+  }
+
+  /** A batch is in reach only when every one of its invoices' schemes is (a batch can span schemes); 404 otherwise. */
+  private async loadBatch(id: string, forUpdate = false) {
+    let q = this.tx.selectFrom('strata.payment_batches').selectAll().where('id', '=', id);
+    if (forUpdate) q = q.forUpdate();
+    const batch = await q.executeTakeFirst();
+    if (!batch) throw Errors.notFound('Payment batch not found');
+    const items = await this.batchItems(id);
+    const scope = this.batchScope();
+    if (!scope.all && items.some((it) => !scope.schemeIds.includes(it.scheme_id as string))) throw Errors.notFound('Payment batch not found');
+    return { batch: batch as Row, items };
+  }
+
+  private async batchDto(batch: Row, items: Row[]) {
+    const me = currentContext()?.principal?.actorId ?? null;
+    const second = await this.requiresSecondApprover();
+    const currency = ((await this.tx.selectFrom('platform.tenants').select('currency').where('id', '=', this.tenantId).executeTakeFirst())?.currency as string | undefined) ?? 'AUD';
+    const createdByMe = me !== null && batch.created_by === me;
+    return {
+      id: batch.id,
+      status: batch.status,
+      totalCents: Number(batch.total_cents),
+      currency,
+      count: items.length,
+      createdBy: batch.created_by ?? null,
+      createdAt: isoTime(batch.created_at),
+      createdByMe,
+      submittedBy: batch.submitted_by ?? null,
+      submittedAt: isoTime(batch.submitted_at),
+      cancelledAt: isoTime(batch.cancelled_at),
+      requiresSecondApprover: second,
+      canApprove: batch.status === 'draft' && !(second && createdByMe),
+      items: items.map((it) => ({
+        invoiceId: it.invoice_id,
+        invoiceNo: it.invoice_no,
+        supplierId: it.supplier_id,
+        supplierName: it.supplier_name,
+        schemeId: it.scheme_id,
+        schemeName: it.scheme_name,
+        amountCents: Number(it.amount_cents),
+        status: it.status,
+        bankPaymentId: it.bank_payment_id ?? null,
+        failureReason: it.failure_reason ?? null,
+      })),
+    };
+  }
+
+  /** BR-ST-16 checks, then a draft batch; its invoices are scheduled (SM-09) so no other batch can take them. */
+  async createPaymentBatch(invoiceIds: string[], actorId: string) {
     const unique = [...new Set(invoiceIds)];
     const invoices = await this.tx.selectFrom('strata.supplier_invoices').selectAll().where('id', 'in', unique).execute();
     // Invoices in schemes the caller cannot reach count as not found.
     const reachable: Row[] = [];
     for (const inv of invoices) if (await this.scheme(inv.scheme_id as string, 'strata.payment_batch.submit').catch(() => null)) reachable.push(inv);
     if (reachable.length !== unique.length) throw Errors.notFound('One or more invoices not found');
-
-    const supplierIds = [...new Set(reachable.map((i) => i.supplier_id as string))];
-    const suppliers = new Map((await this.tx.selectFrom('common.suppliers').selectAll().where('id', 'in', supplierIds).execute()).map((s) => [s.id as string, s as Row]));
+    const suppliers = await this.batchSuppliers(reachable);
     const errors = [];
     for (const inv of reachable) {
       const i = unique.indexOf(inv.id);
@@ -338,50 +414,124 @@ export class InvoicesService implements OnModuleInit {
 
     const batchId = randomUUID();
     const totalCents = reachable.reduce((s, i) => s + Number(i.amount_cents), 0);
-    await this.tx.insertInto('strata.payment_batches').values({ id: batchId, tenant_id: this.tenantId, status: 'submitted', total_cents: totalCents, submitted_by: actorId, submitted_at: this.clock.now() }).execute();
+    await this.tx.insertInto('strata.payment_batches').values({ id: batchId, tenant_id: this.tenantId, status: 'draft', total_cents: totalCents, created_by: actorId, created_at: this.clock.now() }).execute();
     for (const inv of reachable) {
-      await this.tx.insertInto('strata.payment_batch_items').values({ batch_id: batchId, invoice_id: inv.id, tenant_id: this.tenantId, amount_cents: Number(inv.amount_cents), status: 'submitted' }).execute();
+      await this.tx.insertInto('strata.payment_batch_items').values({ batch_id: batchId, invoice_id: inv.id, tenant_id: this.tenantId, amount_cents: Number(inv.amount_cents), status: 'pending' }).execute();
       await this.setStatus(inv, 'scheduled', 'strata.invoice.schedule', {});
     }
+    await this.changes.record(
+      this.tx,
+      { action: 'strata.payment_batch.create', entityType: 'payment_batch', entityId: batchId, after: { status: 'draft', totalCents, count: reachable.length } },
+      { type: 'strata.payment_batch.created', subject: { type: 'payment_batch', id: batchId }, data: { batchId, totalCents, invoiceIds: unique } },
+    );
+    const { batch, items } = await this.loadBatch(batchId);
+    return this.batchDto(batch, items);
+  }
+
+  private async batchSuppliers(invoices: Row[]) {
+    const supplierIds = [...new Set(invoices.map((i) => i.supplier_id as string))];
+    return new Map((await this.tx.selectFrom('common.suppliers').selectAll().where('id', 'in', supplierIds).execute()).map((s) => [s.id as string, s as Row]));
+  }
+
+  /** Batches whose every invoice is in the caller's reach, newest first (at most 200). */
+  async listPaymentBatches(status?: string) {
+    let q = this.tx.selectFrom('strata.payment_batches').selectAll().orderBy('created_at', 'desc').limit(200);
+    if (status) q = q.where('status', '=', status);
+    const batches = await q.execute();
+    const scope = this.batchScope();
+    const out = [];
+    for (const b of batches) {
+      const items = await this.batchItems(b.id as string);
+      if (!scope.all && items.some((it) => !scope.schemeIds.includes(it.scheme_id as string))) continue;
+      out.push(await this.batchDto(b as Row, items));
+    }
+    return { data: out };
+  }
+
+  async getPaymentBatch(id: string) {
+    const { batch, items } = await this.loadBatch(id);
+    return this.batchDto(batch, items);
+  }
+
+  /** Cancel a draft: its items are cancelled and their invoices return to approved. */
+  async cancelPaymentBatch(id: string, actorId: string) {
+    const { batch } = await this.loadBatch(id, true);
+    if (batch.status !== 'draft') throw new AppError(409, 'INVALID_STATE', { detail: `a ${batch.status} batch cannot be cancelled` });
+    await this.tx.updateTable('strata.payment_batch_items').set({ status: 'cancelled' }).where('batch_id', '=', id).execute();
+    for (const it of await this.batchItems(id)) {
+      const inv = await this.tx.selectFrom('strata.supplier_invoices').selectAll().where('id', '=', it.invoice_id).executeTakeFirstOrThrow();
+      if (inv.status === 'scheduled') await this.setStatus(inv, 'approved', 'strata.invoice.unschedule', {});
+    }
+    await this.tx.updateTable('strata.payment_batches').set({ status: 'cancelled', cancelled_by: actorId, cancelled_at: this.clock.now() }).where('id', '=', id).execute();
+    await this.changes.record(
+      this.tx,
+      { action: 'strata.payment_batch.cancel', entityType: 'payment_batch', entityId: id, before: { status: 'draft' }, after: { status: 'cancelled' } },
+      { type: 'strata.payment_batch.cancelled', subject: { type: 'payment_batch', id }, data: { batchId: id } },
+    );
+    return this.getPaymentBatch(id);
+  }
+
+  /**
+   * Approve a draft and send it to the bank. The row is locked, so two approvals cannot both send it. Unless the
+   * tenant switched it off, the approver must not be the drafter (403 SECOND_APPROVER_REQUIRED). BR-ST-16 is checked
+   * again (a supplier can lapse between draft and approval). Then, as before: one bank payment per supplier per scheme;
+   * accepted ⇒ items processed, invoices paid, DR 2000 / CR 1000; rejected ⇒ items failed, invoices back to approved.
+   */
+  async approvePaymentBatch(id: string, actorId: string) {
+    const { batch, items: rows } = await this.loadBatch(id, true);
+    if (batch.status !== 'draft') throw new AppError(409, 'INVALID_STATE', { detail: `a ${batch.status} batch cannot be approved` });
+    if (batch.created_by === actorId && (await this.requiresSecondApprover())) {
+      throw new AppError(403, 'SECOND_APPROVER_REQUIRED', { detail: 'another user must approve a payment batch you drafted' });
+    }
+    const invoices = (await this.tx.selectFrom('strata.supplier_invoices').selectAll().where('id', 'in', rows.map((r) => r.invoice_id as string)).execute()) as Row[];
+    const suppliers = await this.batchSuppliers(invoices);
+    const errors = [];
+    for (const [i, inv] of invoices.entries()) {
+      const s = suppliers.get(inv.supplier_id)!;
+      if (inv.status !== 'scheduled') errors.push({ path: `/items/${i}`, code: 'INVOICE_NOT_SCHEDULED', message: `invoice ${inv.invoice_no} is ${inv.status}` });
+      if (s.compliance_status === 'non_compliant') errors.push({ path: `/items/${i}`, code: 'SUPPLIER_NON_COMPLIANT', message: `supplier ${s.name} is not compliant` });
+      if (!s.bank_account_enc) errors.push({ path: `/items/${i}`, code: 'SUPPLIER_NO_BANK_DETAILS', message: `supplier ${s.name} has no bank details` });
+    }
+    if (errors.length) throw Errors.validation(errors);
+
+    await this.tx.updateTable('strata.payment_batches').set({ status: 'submitted', submitted_by: actorId, submitted_at: this.clock.now() }).where('id', '=', id).execute();
+    await this.tx.updateTable('strata.payment_batch_items').set({ status: 'submitted' }).where('batch_id', '=', id).execute();
 
     // One bank payment per supplier per scheme (PROCUREMENT_AND_INVOICES.md "Payment batch").
     const groups = new Map<string, Row[]>();
-    for (const inv of reachable) {
+    for (const inv of invoices) {
       const key = `${inv.supplier_id}:${inv.scheme_id}`;
       groups.set(key, [...(groups.get(key) ?? []), inv]);
     }
     const today = await this.today();
-    const items: Array<{ invoiceId: string; status: 'processed' | 'failed'; bankPaymentId: string | null; failureReason: string | null }> = [];
+    let failed = 0;
     for (const group of groups.values()) {
       const first = group[0]!;
       const amountCents = group.reduce((s, i) => s + Number(i.amount_cents), 0);
       const result = await this.pay(suppliers.get(first.supplier_id)!, amountCents, group.map((i) => i.invoice_no as string).join(','));
+      const ok = result.status === 'accepted';
       for (const inv of group) {
-        const ok = result.status === 'accepted';
         await this.tx
           .updateTable('strata.payment_batch_items')
           .set({ status: ok ? 'processed' : 'failed', bank_payment_id: result.id, failure_reason: ok ? null : result.reason })
-          .where('batch_id', '=', batchId)
+          .where('batch_id', '=', id)
           .where('invoice_id', '=', inv.id)
           .execute();
         const current = await this.tx.selectFrom('strata.supplier_invoices').selectAll().where('id', '=', inv.id).executeTakeFirstOrThrow();
         await this.setStatus(current, ok ? 'paid' : 'approved', ok ? 'strata.invoice.pay' : 'strata.invoice.payment_failed');
-        items.push({ invoiceId: inv.id, status: ok ? 'processed' : 'failed', bankPaymentId: result.id, failureReason: ok ? null : result.reason });
+        if (!ok) failed++;
       }
-      if (result.status === 'accepted') {
-        await this.ledger.supplierPayment({ schemeId: first.scheme_id, supplierId: first.supplier_id, amountCents, date: today, batchId, memo: `Payment batch ${batchId.slice(0, 8)}` });
-      }
+      if (ok) await this.ledger.supplierPayment({ schemeId: first.scheme_id, supplierId: first.supplier_id, amountCents, date: today, batchId: id, memo: `Payment batch ${id.slice(0, 8)}` });
     }
 
-    const failed = items.filter((i) => i.status === 'failed').length;
-    const status = failed === 0 ? 'processed' : failed === items.length ? 'failed' : 'partially_failed';
-    await this.tx.updateTable('strata.payment_batches').set({ status }).where('id', '=', batchId).execute();
+    const status = failed === 0 ? 'processed' : failed === invoices.length ? 'failed' : 'partially_failed';
+    await this.tx.updateTable('strata.payment_batches').set({ status }).where('id', '=', id).execute();
     await this.changes.record(
       this.tx,
-      { action: 'strata.payment_batch.submit', entityType: 'payment_batch', entityId: batchId, after: { totalCents, count: items.length, status, failed } },
-      { type: 'strata.payment_batch.submitted', subject: { type: 'payment_batch', id: batchId }, data: { batchId, totalCents, status, invoiceIds: unique } },
+      { action: 'strata.payment_batch.submit', entityType: 'payment_batch', entityId: id, before: { status: 'draft' }, after: { totalCents: Number(batch.total_cents), count: invoices.length, status, failed, approvedBy: actorId, draftedBy: batch.created_by ?? null } },
+      { type: 'strata.payment_batch.submitted', subject: { type: 'payment_batch', id }, data: { batchId: id, totalCents: Number(batch.total_cents), status, invoiceIds: invoices.map((i) => i.id) } },
     );
-    return { id: batchId, status, totalCents, count: items.length, items };
+    return this.getPaymentBatch(id);
   }
 
   /** One payment to the bank adapter (mock: POST /bank/payments). A transport error or non-2xx counts as rejected. */

@@ -2149,32 +2149,84 @@ paths:
     post:
       tags: [Strata]
       x-permission: strata.payment_batch.submit
+      summary: 'Draft a batch of approved invoices of compliant suppliers with bank details (BR-ST-16; 422 per offending invoice). Nothing is sent: the invoices are scheduled until the batch is approved or cancelled.'
       parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
-      requestBody: {content: {application/json: {schema: {type: object, required: [invoiceIds], properties: {invoiceIds: {type: array, minItems: 1, maxItems: 500, items: {type: string, format: uuid}}}}}}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoiceIds]
+              properties: {invoiceIds: {type: array, minItems: 1, maxItems: 100, items: {type: string, format: uuid}}}
       responses:
         '201':
           description: Draft batch
+          content: {application/json: {schema: {$ref: '#/components/schemas/PaymentBatch'}}}
+        '400': {description: Idempotency-Key missing}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.payment_batch.submit}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [Strata]
+      x-permission: strata.payment_batch.submit
+      summary: Batches whose every invoice is in the caller’s reach, newest first (at most 200)
+      parameters:
+        - name: status
+          in: query
+          schema: {type: string, enum: [draft, submitted, processed, partially_failed, failed, cancelled]}
+      responses:
+        '200':
+          description: OK
           content:
             application/json:
               schema:
                 type: object
-                properties:
-                  id: {type: string, format: uuid}
-                  status: {type: string}
-                  totalCents: {type: integer}
-                  count: {type: integer}
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        invoiceId: {type: string, format: uuid}
-                        status: {type: string}
-                        bankPaymentId: {type: string}
-                        failureReason: {type: ['null', string]}
-                      required: [invoiceId, status, bankPaymentId, failureReason]
-                required: [id, status, totalCents, count, items]
-        '422': {description: Includes non-approved invoice or non-compliant supplier}
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/PaymentBatch'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.payment_batch.submit}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/payment-batches/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.payment_batch.submit
+      summary: A batch with its items and their bank results
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentBatch'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.payment_batch.submit}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/payment-batches/{id}/approve:
+    post:
+      tags: [Strata]
+      x-permission: strata.payment_batch.submit
+      summary: 'Approve a draft and send it to the bank: one payment per supplier per scheme; accepted ⇒ items processed, invoices paid, DR 2000 / CR 1000; rejected ⇒ items failed, invoices back to approved (INT-T-04). BR-ST-16 is checked again. 403 SECOND_APPROVER_REQUIRED when the drafter approves and the tenant requires a second approver; 409 INVALID_STATE unless draft.'
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentBatch'}}}}
+        '400': {description: Idempotency-Key missing}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.payment_batch.submit, or SECOND_APPROVER_REQUIRED'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/payment-batches/{id}/cancel:
+    post:
+      tags: [Strata]
+      x-permission: strata.payment_batch.submit
+      summary: 'Cancel a draft: its items are cancelled and its invoices return to approved. 409 INVALID_STATE unless draft.'
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentBatch'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.payment_batch.submit}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
   /strata/schemes/{id}/quote-requests:
     post:
       tags: [Strata]
@@ -7146,3 +7198,61 @@ components:
         bankStatementDate: {type: [string, 'null'], format: date}
         investments: *a31
         schemeArrears: *a31
+    PaymentBatch:
+      type: object
+      description: 'Supplier payment batch (SM-11): draft → submitted → processed | partially_failed | failed, or draft → cancelled. A draft holds its invoices (scheduled) and sends nothing; approval sends one bank payment per supplier per scheme. requiresSecondApprover: the approver must be another user than the drafter (tenant settings.payments.requireSecondApprover, default true: default used, not signed off). canApprove is for the caller.'
+      required:
+        - id
+        - status
+        - totalCents
+        - currency
+        - count
+        - createdBy
+        - createdAt
+        - createdByMe
+        - submittedBy
+        - submittedAt
+        - cancelledAt
+        - requiresSecondApprover
+        - canApprove
+        - items
+      properties:
+        id: &a37 {type: string, format: uuid}
+        status: {type: string, enum: [draft, submitted, processed, partially_failed, failed, cancelled]}
+        totalCents: {type: integer}
+        currency: {type: string}
+        count: {type: integer}
+        createdBy: &a33 {type: [string, 'null'], format: uuid}
+        createdAt: {type: string, format: date-time}
+        createdByMe: {type: boolean}
+        submittedBy: *a33
+        submittedAt: &a34 {type: [string, 'null'], format: date-time}
+        cancelledAt: *a34
+        requiresSecondApprover: {type: boolean}
+        canApprove: {type: boolean}
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - invoiceId
+              - invoiceNo
+              - supplierId
+              - supplierName
+              - schemeId
+              - schemeName
+              - amountCents
+              - status
+              - bankPaymentId
+              - failureReason
+            properties:
+              invoiceId: *a37
+              invoiceNo: {type: string}
+              supplierId: *a37
+              supplierName: {type: string}
+              schemeId: *a37
+              schemeName: {type: string}
+              amountCents: {type: integer}
+              status: {type: string, enum: [pending, submitted, processed, failed, cancelled]}
+              bankPaymentId: {type: [string, 'null']}
+              failureReason: {type: [string, 'null']}

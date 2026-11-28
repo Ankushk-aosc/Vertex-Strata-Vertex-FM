@@ -53,4 +53,18 @@ export async function seedFixtures(h: Harness, tenant: number, into: Record<stri
   // Strata insurance & compliance register (M5).
   into.insurancePolicy = (await ok(c('POST', `/strata/schemes/${into.scheme}/insurance-policies`, { insurer: `${label} Insurer`, policyNo: `${label}-POL-1`, type: 'Building', startDate: '2026-07-01', endDate: '2027-06-30' }, 'strata_manager'))).id;
   into.complianceItem = (await ok(c('POST', `/strata/schemes/${into.scheme}/compliance-items`, { type: 'Annual fire safety statement', dueDate: '2027-03-31' }, 'strata_manager'))).id;
+  // Payment batches (M7): an approved invoice of the compliant supplier, in a draft batch.
+  const call = async (method: 'GET' | 'POST' | 'PUT', url: string, role: string, body?: unknown, headers?: Record<string, string>) => {
+    const r = await h.call(method, url, { role, tenant, body, headers });
+    if (r.statusCode >= 300) throw new Error(`${method} ${url} ${r.statusCode} ${r.body}`);
+    return r.json();
+  };
+  await call('PUT', `/suppliers/${into.supplier}/bank-details`, 'fm_manager', { bsb: '064-000', accountNo: '12345678', accountName: `${label} Electrical` });
+  const adminFund = (await call('GET', `/strata/schemes/${into.scheme}/funds`, 'strata_manager')).data.find((f: { type: string }) => f.type === 'admin').id;
+  const repairs = (await call('GET', `/strata/schemes/${into.scheme}/gl-accounts`, 'strata_accountant')).data.find((a: { code: string }) => a.code === '5200').id;
+  const invoice = (await call('POST', `/strata/schemes/${into.scheme}/invoices`, 'strata_accountant', { supplierId: into.supplier, invoiceNo: `${label}-INV-1`, invoiceDate: '2026-11-20', amountCents: 150_000 })).id;
+  await call('POST', `/strata/invoices/${invoice}/code`, 'strata_accountant', { fundId: adminFund, accountId: repairs });
+  const approvalId = (await call('POST', `/strata/invoices/${invoice}/submit`, 'strata_accountant')).approvalId;
+  await call('POST', `/approvals/${approvalId}/decision`, 'strata_manager', { decision: 'approve' });
+  into.paymentBatch = (await call('POST', '/strata/payment-batches', 'strata_accountant', { invoiceIds: [invoice] }, { 'idempotency-key': `fixture-batch-${label}-${tenant}` })).id;
 }
