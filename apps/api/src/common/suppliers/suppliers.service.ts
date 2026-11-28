@@ -11,6 +11,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { localDate } from '@vertex/domain-kit';
+import { sql } from 'kysely';
 import { TenantTransaction } from '../../core/database';
 import { mapUnique } from '../../core/db-errors';
 import { AppError, Errors } from '../../core/errors';
@@ -79,15 +80,31 @@ export class SuppliersService {
     return localDate(new Date(), (t?.timezone as string) ?? 'Australia/Brisbane');
   }
 
-  /** A contractor only reaches their own supplier (role scope supplier); staff reach all. Otherwise 404. */
-  private assertReach(supplierId: string) {
+  /**
+   * The suppliers the caller reaches: 'all' for staff and internal calls (no principal: a worker job, or a domain
+   * service such as WO assignment); otherwise a contractor's own suppliers (role scope supplier).
+   */
+  private reach(): 'all' | string[] {
     const principal = currentContext()?.principal;
-    // No principal: an internal call (worker job, or a domain service such as WO assignment) — not a user reach check.
-    if (!principal) return;
+    if (!principal) return 'all';
     const roles = principal.roles ?? [];
-    if (roles.some((r) => STAFF.has(r.role))) return;
-    if (roles.some((r) => r.role === 'contractor' && r.scopeType === 'supplier' && r.scopeId === supplierId)) return;
-    throw Errors.notFound();
+    if (roles.some((r) => STAFF.has(r.role))) return 'all';
+    return roles.filter((r) => r.role === 'contractor' && r.scopeType === 'supplier' && r.scopeId).map((r) => r.scopeId!);
+  }
+
+  /** A contractor only reaches their own supplier; staff reach all. Otherwise 404. */
+  private assertReach(supplierId: string) {
+    const reach = this.reach();
+    if (reach !== 'all' && !reach.includes(supplierId)) throw Errors.notFound();
+  }
+
+  /**
+   * Staff-only supplier actions (BRD SF-08). A contractor's supplier.manage is "own" = O(profile) in RBAC.md: its own
+   * supplier's profile, not creating suppliers, changing their status, or changing payee bank details (a staff action
+   * under step-up MFA and dual control, SECURITY_ARCHITECTURE.md).
+   */
+  private assertStaff(detail: string) {
+    if (this.reach() !== 'all') throw Errors.forbidden(detail);
   }
 
   // ---------------------------------------------------------------- types
@@ -109,6 +126,7 @@ export class SuppliersService {
   // ---------------------------------------------------------------- suppliers
 
   async create(input: { name: string; taxId?: string; trades?: string[]; email?: string; phone?: string; address?: Record<string, string> }) {
+    this.assertStaff('Only staff can add suppliers');
     const id = randomUUID();
     const row = await mapUnique(
       () =>
@@ -130,12 +148,17 @@ export class SuppliersService {
     return row as Row;
   }
 
+  /** Suppliers in the caller's reach: all for staff, a contractor's own supplier(s) only (BRD SF-08). */
   listQuery() {
-    return this.tx.selectFrom('common.suppliers').selectAll().where('deleted_at', 'is', null);
+    const reach = this.reach();
+    const qb = this.tx.selectFrom('common.suppliers').selectAll().where('deleted_at', 'is', null);
+    if (reach === 'all') return qb;
+    return reach.length ? qb.where('id', 'in', reach) : qb.where(sql<boolean>`false`);
   }
 
   async update(id: string, patch: { name?: string; trades?: string[]; email?: string | null; phone?: string | null; address?: Record<string, string> | null; status?: 'active' | 'inactive' }) {
     const before = await this.get(id);
+    if (patch.status !== undefined) this.assertStaff("Only staff can change a supplier's status");
     const set: Row = {};
     for (const [k, col] of Object.entries({ name: 'name', trades: 'trades', email: 'email', phone: 'phone', status: 'status' })) if ((patch as Row)[k] !== undefined) set[col] = (patch as Row)[k];
     if (patch.address !== undefined) set.address = patch.address ? JSON.stringify(patch.address) : null;
@@ -148,6 +171,7 @@ export class SuppliersService {
   /** PUT /suppliers/{id}/bank-details — ciphertext + last4; the number never leaves the service or reaches audit. */
   async setBankDetails(id: string, input: { bsb: string; accountNo: string; accountName: string }) {
     const before = await this.get(id);
+    this.assertStaff('Only staff can change payee bank details');
     const plain = JSON.stringify({ bsb: input.bsb, accountNo: input.accountNo, accountName: input.accountName });
     const row = await this.tx
       .updateTable('common.suppliers')
