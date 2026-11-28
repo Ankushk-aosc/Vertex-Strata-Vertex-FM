@@ -2390,6 +2390,288 @@ paths:
         '403': {description: Members do not moderate}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/schemes/{id}/insurance-policies:
+    get:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: A scheme’s insurance policies, latest end first
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/InsurancePolicy'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: 'Record a policy (end after start: 422 END_BEFORE_START; documentId must be a live, clean document: 422 UNKNOWN_DOCUMENT / DOCUMENT_INFECTED). Inside the renewal window the BR-ST-22 task is created at once.'
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [insurer, policyNo, type, startDate, endDate]
+              properties:
+                insurer: {type: string, minLength: 1, maxLength: 200}
+                policyNo: {type: string, minLength: 1, maxLength: 100}
+                type: {type: string, minLength: 1, maxLength: 100}
+                sumInsuredCents: &a25 {type: [integer, 'null'], minimum: 0}
+                premiumCents: *a25
+                startDate: &a26 {type: string, format: date}
+                endDate: *a26
+                documentId: {type: [string, 'null'], format: uuid}
+                notes: {type: [string, 'null'], maxLength: 2000}
+      responses:
+        '201':
+          description: Created
+          content: {application/json: {schema: {$ref: '#/components/schemas/InsurancePolicy'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/insurance-policies:
+    get:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: The insurance register across every scheme in the caller’s reach, soonest end first (at most 1000); status=expiring is the expiring-policies report
+      parameters:
+        - name: status
+          in: query
+          schema: {type: string, enum: [pending, active, expiring, expired, renewed]}
+        - {name: schemeId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/InsurancePolicy'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/insurance-policies/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: A policy
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/InsurancePolicy'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: 'Correct a policy. Its renewal task follows the end date: created inside the window, cancelled when moved out, due date kept in step.'
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                insurer: {type: string, minLength: 1, maxLength: 200}
+                policyNo: {type: string, minLength: 1, maxLength: 100}
+                type: {type: string, minLength: 1, maxLength: 100}
+                sumInsuredCents: &a27 {type: [integer, 'null'], minimum: 0}
+                premiumCents: *a27
+                startDate: &a28 {type: string, format: date}
+                endDate: *a28
+                documentId: {type: [string, 'null'], format: uuid}
+                notes: {type: [string, 'null'], maxLength: 2000}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/InsurancePolicy'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/insurance-policies/{id}/renew:
+    post:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: 'Record the replacement policy (insurer, type and amounts default to the old one; start defaults to its end). The old policy becomes renewed and its renewal task done. A policy renews once: 409 ALREADY_RENEWED.'
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [policyNo, endDate]
+              properties:
+                insurer: {type: string, minLength: 1, maxLength: 200}
+                policyNo: {type: string, minLength: 1, maxLength: 100}
+                type: {type: string, minLength: 1, maxLength: 100}
+                sumInsuredCents: &a29 {type: [integer, 'null'], minimum: 0}
+                premiumCents: *a29
+                startDate: &a30 {type: string, format: date}
+                endDate: *a30
+                documentId: {type: string, format: uuid}
+                notes: {type: string, maxLength: 2000}
+      responses:
+        '201':
+          description: Renewed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [previous, policy]
+                properties:
+                  previous: {$ref: '#/components/schemas/InsurancePolicy'}
+                  policy: {$ref: '#/components/schemas/InsurancePolicy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: ALREADY_RENEWED}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/schemes/{id}/compliance-items:
+    get:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: A scheme’s compliance items, soonest due first
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/ComplianceItem'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: Record a compliance obligation; inside the reminder window its reminder task is created at once
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [type, dueDate]
+              properties:
+                type: {type: string, minLength: 1, maxLength: 200}
+                dueDate: {type: string, format: date}
+                documentId: {type: [string, 'null'], format: uuid}
+                notes: {type: [string, 'null'], maxLength: 2000}
+      responses:
+        '201':
+          description: Created
+          content: {application/json: {schema: {$ref: '#/components/schemas/ComplianceItem'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/compliance-items:
+    get:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: Compliance items across every scheme in the caller’s reach, soonest due first (at most 1000)
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [open, due_soon, overdue, completed]}}
+        - {name: schemeId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/ComplianceItem'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/compliance-items/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: A compliance item
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/ComplianceItem'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: 'Change an open item (completed ones are read-only: 409 INVALID_STATE); its reminder task follows the due date'
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                type: {type: string, minLength: 1, maxLength: 200}
+                dueDate: {type: string, format: date}
+                documentId: {type: [string, 'null'], format: uuid}
+                notes: {type: [string, 'null'], maxLength: 2000}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/ComplianceItem'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/compliance-items/{id}/complete:
+    post:
+      tags: [Strata]
+      x-permission: strata.insurance.manage
+      summary: 'Complete an item with its evidence; its reminder task is done. nextDueDate (after this due date: 422 NEXT_NOT_LATER) schedules the next occurrence. 409 INVALID_STATE when already completed.'
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                documentId: {type: string, format: uuid}
+                notes: {type: string, maxLength: 2000}
+                nextDueDate: {type: string, format: date}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, next]
+                properties:
+                  item: {$ref: '#/components/schemas/ComplianceItem'}
+                  next: {anyOf: [{$ref: '#/components/schemas/ComplianceItem'}, {type: 'null'}]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'No strata.insurance.manage, or a read-only grant (auditor) writing'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /strata/wall-posts/{id}/report:
     post:
       tags: [Strata, Portal]
@@ -6683,3 +6965,81 @@ components:
         createdAt: {type: string, format: date-time}
         hidden: {type: boolean}
         reportCount: {type: integer}
+    InsurancePolicy:
+      type: object
+      description: 'Strata insurance policy (WF-27). status is derived from the dates: pending (not started), active, expiring (inside the renewal window: renewalWindowDays, default 60, scheme settings.insurance.renewalDays), expired, renewed (replaced by renewedById). BR-ST-22: renewalTaskId is the renewal task created once the policy is inside the window.'
+      required:
+        - id
+        - schemeId
+        - schemeName
+        - insurer
+        - policyNo
+        - type
+        - sumInsuredCents
+        - premiumCents
+        - startDate
+        - endDate
+        - status
+        - daysToExpiry
+        - renewalWindowDays
+        - documentId
+        - notes
+        - renewedFromId
+        - renewedById
+        - renewalTaskId
+        - createdAt
+        - updatedAt
+      properties:
+        id: &a17 {type: string, format: uuid}
+        schemeId: *a17
+        schemeName: {type: string}
+        insurer: {type: string}
+        policyNo: {type: string}
+        type: {type: string, description: 'e.g. Building, Public liability, Office bearers (free text)'}
+        sumInsuredCents: &a18 {type: [integer, 'null'], minimum: 0}
+        premiumCents: *a18
+        startDate: &a19 {type: string, format: date}
+        endDate: *a19
+        status: {type: string, enum: [pending, active, expiring, expired, renewed]}
+        daysToExpiry: {type: integer, description: days from today (tenant timezone) to the end date; negative once ended}
+        renewalWindowDays: {type: integer}
+        documentId: &a20 {type: [string, 'null'], format: uuid}
+        notes: {type: [string, 'null']}
+        renewedFromId: *a20
+        renewedById: *a20
+        renewalTaskId: *a20
+        createdAt: &a21 {type: string, format: date-time}
+        updatedAt: *a21
+    ComplianceItem:
+      type: object
+      description: 'Strata compliance obligation, e.g. the annual fire safety statement (WF-27). status is derived: open, due_soon (inside the reminder window: reminderWindowDays, default 60 (INFERRED), scheme settings.compliance.reminderDays), overdue, completed. reminderTaskId is the reminder task created once inside the window.'
+      required:
+        - id
+        - schemeId
+        - schemeName
+        - type
+        - dueDate
+        - status
+        - daysToDue
+        - reminderWindowDays
+        - documentId
+        - notes
+        - reminderTaskId
+        - completedAt
+        - createdAt
+        - updatedAt
+      properties:
+        id: &a22 {type: string, format: uuid}
+        schemeId: *a22
+        schemeName: {type: string}
+        type: {type: string}
+        dueDate: {type: string, format: date}
+        status: {type: string, enum: [open, due_soon, overdue, completed]}
+        daysToDue: {type: integer}
+        reminderWindowDays: {type: integer}
+        documentId: &a23 {type: [string, 'null'], format: uuid}
+        notes: {type: [string, 'null']}
+        reminderTaskId: *a23
+        completedAt: {type: [string, 'null'], format: date-time}
+        createdAt: &a24 {type: string, format: date-time}
+        updatedAt: *a24

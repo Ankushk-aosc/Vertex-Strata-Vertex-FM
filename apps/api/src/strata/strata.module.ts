@@ -13,6 +13,8 @@ import { StrataReportsController } from './reports/strata-reports.controller';
 import { StrataReportsService } from './reports/strata-reports.service';
 import { CommsController } from './comms/comms.controller';
 import { CommsService } from './comms/comms.service';
+import { InsuranceController } from './insurance/insurance.controller';
+import { InsuranceRemindersJob, InsuranceService } from './insurance/insurance.service';
 import { MeetingsController } from './meetings/meetings.controller';
 import { MeetingsService } from './meetings/meetings.service';
 import { WorksController } from './works/works.controller';
@@ -21,8 +23,8 @@ import { WorksService } from './works/works.service';
 /** Strata domain (docs/15-build/REPOSITORY_STRUCTURE.md). Never imports fm/* internals. */
 @Module({
   imports: [ApprovalsModule, NotificationsModule],
-  controllers: [RegisterController, LedgerController, ArrearsController, InvoicesController, StrataReportsController, WorksController, MeetingsController, CommsController],
-  providers: [RegisterService, LedgerService, ArrearsService, ArrearsEscalationJob, InvoicesService, StrataReportsService, WorksService, MeetingsService, CommsService],
-  exports: [RegisterService, LedgerService, ArrearsService, ArrearsEscalationJob, InvoicesService, StrataReportsService],
+  controllers: [RegisterController, LedgerController, ArrearsController, InvoicesController, StrataReportsController, WorksController, MeetingsController, CommsController, InsuranceController],
+  providers: [RegisterService, LedgerService, ArrearsService, ArrearsEscalationJob, InvoicesService, StrataReportsService, WorksService, MeetingsService, CommsService, InsuranceService, InsuranceRemindersJob],
+  exports: [RegisterService, LedgerService, ArrearsService, ArrearsEscalationJob, InvoicesService, StrataReportsService, InsuranceRemindersJob],
 })
 export class StrataModule {}

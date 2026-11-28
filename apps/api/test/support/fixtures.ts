@@ -50,4 +50,7 @@ export async function seedFixtures(h: Harness, tenant: number, into: Record<stri
   into.motion = (await ok(c('POST', `/strata/meetings/${into.meeting}/motions`, { title: `${label} budget`, resolutionType: 'ordinary' }, 'strata_manager'))).id;
   // Strata Comms (M4): a draft campaign to the scheme's owners.
   into.campaign = (await ok(c('POST', '/strata/campaigns', { name: `${label} newsletter`, subject: 'News for {{scheme.name}}', body: 'Hello {{owner.first_name}}', audience: { schemeIds: [into.scheme], roles: ['owner'] } }, 'strata_manager'))).id;
+  // Strata insurance & compliance register (M5).
+  into.insurancePolicy = (await ok(c('POST', `/strata/schemes/${into.scheme}/insurance-policies`, { insurer: `${label} Insurer`, policyNo: `${label}-POL-1`, type: 'Building', startDate: '2026-07-01', endDate: '2027-06-30' }, 'strata_manager'))).id;
+  into.complianceItem = (await ok(c('POST', `/strata/schemes/${into.scheme}/compliance-items`, { type: 'Annual fire safety statement', dueDate: '2027-03-31' }, 'strata_manager'))).id;
 }
