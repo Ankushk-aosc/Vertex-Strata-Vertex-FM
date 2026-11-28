@@ -116,6 +116,38 @@ describe('product shell', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(message);
   });
 
+  it('P0-05: a staff user without two-step verification is sent to set it up, and comes back to the same page', async () => {
+    const fetchImpl = jsonFetch((req) => {
+      const url = req.url.replace('https://api.vertex.test/api/v1', '');
+      if (url === '/me') return ok(meFixture(['strata'], PERMS));
+      return new Response(JSON.stringify({ title: 'Two-step verification required', status: 403, code: 'MFA_REQUIRED' }), { status: 403, headers: { 'content-type': 'application/problem+json' } });
+    });
+    const auth = fakeAuth({ accessToken: 'tok', expired: false });
+    const { history } = renderProduct(TEST_PRODUCT, '/app/strata/arrears?status=open', auth, fetchImpl);
+    expect(await screen.findByRole('heading', { name: 'Two-step verification is required' })).toBeTruthy();
+    expect(history.location.pathname).toBe('/mfa');
+    fireEvent.click(screen.getByRole('button', { name: 'Set up authenticator app' }));
+    expect(auth.verify).toHaveBeenCalledWith('/app/strata/arrears?status=open', 'enrol');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in again with authenticator' }));
+    expect(auth.verify).toHaveBeenLastCalledWith('/app/strata/arrears?status=open', 'verify');
+  });
+
+  it('P0-05: a sensitive action without recent verification asks the user to sign in again (no enrolment offer)', async () => {
+    const auth = fakeAuth({ accessToken: 'tok', expired: false });
+    renderProduct(TEST_PRODUCT, '/mfa?reason=step-up&returnTo=%2Fapp%2Fstrata%2Fpayment-batches', auth, jsonFetch(() => ok({})));
+    expect(await screen.findByRole('heading', { name: 'Confirm it’s you' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Set up authenticator app' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in again with authenticator' }));
+    expect(auth.verify).toHaveBeenCalledWith('/app/strata/payment-batches', 'verify');
+  });
+
+  it('P0-05: the two-step page never sends the user to an outside address', async () => {
+    const auth = fakeAuth({ accessToken: 'tok', expired: false });
+    renderProduct(TEST_PRODUCT, '/mfa?returnTo=https%3A%2F%2Fevil.example', auth, jsonFetch(() => ok({})));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in again with authenticator' }));
+    expect(auth.verify).toHaveBeenCalledWith('/app', 'verify');
+  });
+
   it('calls the API at the configured API_BASE_URL (a different origin from the app)', async () => {
     const fetchImpl = meApi(meFixture(['strata'], PERMS));
     renderProduct(TEST_PRODUCT, '/app', fakeAuth({ accessToken: 'tok', expired: false }), fetchImpl);

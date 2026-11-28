@@ -146,6 +146,42 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
     },
   });
 
+  // Two-step verification (P0-05). The API refuses staff tokens without MFA (403 MFA_REQUIRED) and sensitive actions
+  // without a fresh one (403 STEP_UP_MFA_REQUIRED); the API client sends the user here. Nothing redirects on its own,
+  // so a user who cannot complete it is never caught in a redirect loop.
+  const mfaRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/mfa',
+    validateSearch: (s: Record<string, unknown>) => ({ returnTo: safeReturnTo(s.returnTo), reason: s.reason === 'step-up' ? ('step-up' as const) : ('required' as const) }),
+    component: function TwoStep() {
+      const { returnTo, reason } = useSearch({ strict: false }) as { returnTo: string; reason: 'required' | 'step-up' };
+      const { auth } = mfaRoute.useRouteContext();
+      return (
+        <AuthScreen product={def.product} busy={false}>
+          <div className="space-y-4 text-left">
+            <h1 className="text-lg font-semibold text-heading">{reason === 'step-up' ? 'Confirm it’s you' : 'Two-step verification is required'}</h1>
+            {reason === 'step-up' ? (
+              <p>This action needs a recent two-step verification. Sign in again with your authenticator app, then repeat the action.</p>
+            ) : (
+              <p>Staff accounts must use an authenticator app when signing in. Set one up now, or sign in again with the one you already use.</p>
+            )}
+            {reason === 'required' && (
+              <button type="button" className="vx-btn vx-btn-primary w-full" onClick={() => void auth.verify(returnTo, 'enrol')}>
+                Set up authenticator app
+              </button>
+            )}
+            <button type="button" className={`vx-btn ${reason === 'step-up' ? 'vx-btn-primary' : 'vx-btn-secondary'} w-full`} onClick={() => void auth.verify(returnTo, 'verify')}>
+              Sign in again with authenticator
+            </button>
+            <button type="button" className="vx-btn vx-btn-secondary w-full" onClick={() => void auth.logout()}>
+              Sign out
+            </button>
+          </div>
+        </AuthScreen>
+      );
+    },
+  });
+
   const callbackRoute = createRoute({
     getParentRoute: () => root,
     path: '/auth/callback',
@@ -245,7 +281,7 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
   });
 
   const product = def.routes?.({ root, app: appRoute, requireSession }) ?? {};
-  const routeTree = root.addChildren([indexRoute, loginRoute, inviteRoute, callbackRoute, appRoute.addChildren([appHome, ...(product.app ?? []), appAny]), ...(product.root ?? [])]);
+  const routeTree = root.addChildren([indexRoute, loginRoute, inviteRoute, mfaRoute, callbackRoute, appRoute.addChildren([appHome, ...(product.app ?? []), appAny]), ...(product.root ?? [])]);
 
   return createRouter({ routeTree, context, history, defaultNotFoundComponent: () => <NotBuiltYet title="Page not found" /> });
 }

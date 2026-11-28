@@ -4,6 +4,7 @@
  */
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { StepUpMfa } from '../../auth/mfa';
 import { Permission } from '../../auth/rbac/rbac';
 import { TenantTransaction } from '../../core/database';
 import { Errors } from '../../core/errors';
@@ -68,6 +69,7 @@ export class InvoicesController {
   // Payment batches (BACKEND_AUDIT M7, SM-11): draft → approve (sends to the bank) or cancel.
   @Post('payment-batches')
   @Permission('strata.payment_batch.submit')
+  @StepUpMfa()
   @Idempotent()
   createBatch(@Body(new ZodPipe(batchSchema)) body: z.infer<typeof batchSchema>) {
     const actorId = actor();
@@ -90,6 +92,7 @@ export class InvoicesController {
   @Post('payment-batches/:id/approve')
   @HttpCode(200)
   @Permission('strata.payment_batch.submit')
+  @StepUpMfa()
   @Idempotent({ ttlHours: 168 })
   approveBatch(@Param('id', ParseUUIDPipe) id: string) {
     const actorId = actor();

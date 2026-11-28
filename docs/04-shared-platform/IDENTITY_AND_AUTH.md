@@ -19,6 +19,13 @@ Evidence: SSO for Microsoft Azure AD exists (EV-006). Implementation UNKNOWN →
 ## Policies
 Password ≥ 12 chars, breached-password check (k-anonymity API optional), lockout 5/15 min, session idle 30 min staff. Logout revokes refresh token. Step-up MFA for: bank details change, payment batch submit, period close, SSO config.
 
+Enforcement (P0-05, default used, not signed off): the API, not only the login page, enforces this.
+- Staff roles (platform_admin, tenant_admin, strata_manager, strata_accountant, fm_manager, fm_coordinator, technician, auditor) need MFA evidence in the access token (`amr` from the Keycloak AMR mapper, or an MFA `acr`) on every route except `GET /me` and `POST /me/logout`, else 403 `MFA_REQUIRED`. Portal roles, and contractor (INFERRED), do not.
+- SSO tokens (`identity_provider` claim) skip the staff baseline: the corporate IdP owns MFA (INFERRED).
+- Step-up routes (`PUT /suppliers/{id}/bank-details`, `POST /strata/payment-batches`, `POST /strata/payment-batches/{id}/approve`, `POST /strata/schemes/{id}/periods/{month}/close`, SSO settings in `PATCH /platform/tenants/{id}`) need MFA with `auth_time` within 15 minutes, or for SSO a sign-in at the IdP within 15 minutes (INFERRED), else 403 `STEP_UP_MFA_REQUIRED`.
+- `MFA_ENFORCEMENT=required|off` (default required; production refuses off; off only switches off the staff baseline).
+- Keycloak (infra/keycloak/vertex-realm.json): browser flow "vertex browser" (password, then OTP for users who have one) with AMR references `pwd` / `otp`, and `amr` + `identity_provider` token mappers on vertex-strata and vertex-fm. The apps send a staff user without MFA to /mfa, which offers enrolment (`kc_action=CONFIGURE_TOTP`) or a fresh sign-in (`prompt=login`).
+
 ## Tables
 `users` (id, email unique, name, phone, status, kc_subject), `memberships` (user, tenant, status), `role_assignments`, `api_clients` (tenant, kc_client_id, scopes, status pending/active/revoked), `sessions_audit`.
 
