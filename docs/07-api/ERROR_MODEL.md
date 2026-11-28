@@ -17,7 +17,7 @@ RFC 9457 Problem Details, `Content-Type: application/problem+json`.
 |---|---|---|
 | 400 | `MALFORMED_REQUEST` | Unparseable JSON |
 | 401 | `UNAUTHENTICATED` | Missing/invalid token or signature |
-| 403 | `FORBIDDEN`, `PRODUCT_NOT_LICENSED`, `APPROVAL_LIMIT_EXCEEDED`, `NOT_ELIGIBLE`, `MFA_STEP_UP_REQUIRED` | Authenticated but not allowed. `PRODUCT_NOT_LICENSED`: a `/strata/*` or `/fm/*` route for a product the tenant does not license (FT-SH-01) |
+| 403 | `FORBIDDEN`, `PRODUCT_NOT_LICENSED`, `APPROVAL_LIMIT_EXCEEDED`, `NOT_ELIGIBLE`, `MFA_REQUIRED`, `STEP_UP_MFA_REQUIRED` | Authenticated but not allowed. `PRODUCT_NOT_LICENSED`: a `/strata/*` or `/fm/*` route for a product the tenant does not license (FT-SH-01). `MFA_REQUIRED`: a staff token without MFA evidence (P0-05). `STEP_UP_MFA_REQUIRED`: a step-up action without MFA in the last 15 minutes (P0-05; earlier written here as `MFA_STEP_UP_REQUIRED`, the API has always sent `STEP_UP_MFA_REQUIRED`) |
 | 404 | `NOT_FOUND` | Missing **or out of scope** |
 | 409 | `INVALID_STATE_TRANSITION`, `DUPLICATE_*`, `PERIOD_CLOSED`, `VERSION_CONFLICT`, `IDEMPOTENCY_KEY_REUSED`, `TEST_SEND_REQUIRED` | Conflicts |
 | 410 | `PROPOSAL_EXPIRED` | AI action expired |

@@ -72,6 +72,12 @@ export const configSchema = z.object({
   OIDC_JWKS_URL: url.optional(),
   /** How long resolved memberships and roles are cached (ADR-016: revocation takes effect within this window). */
   AUTH_ROLE_CACHE_SECONDS: z.coerce.number().int().min(0).max(300).default(60),
+  /**
+   * Staff MFA baseline (P0-05): "required" (default) refuses staff tokens without MFA evidence (403 MFA_REQUIRED).
+   * "off" is for local development against a Keycloak without the AMR mapper only; production refuses it.
+   * Step-up MFA on sensitive actions is always on.
+   */
+  MFA_ENFORCEMENT: z.enum(['required', 'off']).default('required'),
   /** Service-account client used only to switch a user's active tenant (Keycloak admin API). */
   KEYCLOAK_ADMIN_CLIENT_ID: z.string().min(1).default('vertex-api-admin'),
   KEYCLOAK_ADMIN_CLIENT_SECRET: z.string().optional(),
@@ -188,6 +194,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     for (const [key, value] of [['STRATA_APP_URL', c.STRATA_APP_URL], ['FM_APP_URL', c.FM_APP_URL], ...c.CORS_EXTRA_ORIGINS.map((o) => ['CORS_EXTRA_ORIGINS', o])] as const) {
       if (!value.startsWith('https://')) problems.push(`${key}: must use https in production`);
     }
+    if (c.MFA_ENFORCEMENT !== 'required') problems.push('MFA_ENFORCEMENT: must be "required" in production (staff MFA, P0-05)');
     for (const key of PRODUCTION_SECRETS) {
       if (c[key]?.startsWith('dev-only-')) problems.push(`${key}: the local dev value is not allowed in production`);
     }

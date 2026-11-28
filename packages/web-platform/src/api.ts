@@ -10,15 +10,20 @@ import type { Auth } from './auth';
 
 export type Api = ReturnType<typeof createApi>;
 
+export type MfaCode = 'MFA_REQUIRED' | 'STEP_UP_MFA_REQUIRED';
+const MFA_CODES: ReadonlySet<string> = new Set<MfaCode>(['MFA_REQUIRED', 'STEP_UP_MFA_REQUIRED']);
+
 export interface ApiOptions {
   auth: Auth;
   /** Called on 401: the session expired or was revoked. */
   onUnauthenticated: () => void;
+  /** Called on 403 MFA_REQUIRED / STEP_UP_MFA_REQUIRED (P0-05): the user must set up or repeat two-step verification. */
+  onMfaRequired?: (code: MfaCode) => void;
   baseUrl: string;
   fetch?: typeof fetch;
 }
 
-export function createApi({ auth, onUnauthenticated, baseUrl, fetch: fetchImpl }: ApiOptions) {
+export function createApi({ auth, onUnauthenticated, onMfaRequired, baseUrl, fetch: fetchImpl }: ApiOptions) {
   const client = createClient<paths>({ baseUrl, ...(fetchImpl ? { fetch: fetchImpl } : {}) });
   client.use({
     async onRequest({ request }) {
@@ -26,8 +31,12 @@ export function createApi({ auth, onUnauthenticated, baseUrl, fetch: fetchImpl }
       if (s && !s.expired) request.headers.set('Authorization', `Bearer ${s.accessToken}`);
       return request;
     },
-    onResponse({ response }) {
+    async onResponse({ response }) {
       if (response.status === 401) onUnauthenticated();
+      if (response.status === 403 && onMfaRequired) {
+        const code = ((await response.clone().json().catch(() => undefined)) as { code?: string } | undefined)?.code;
+        if (code && MFA_CODES.has(code)) onMfaRequired(code as MfaCode);
+      }
       return response;
     },
   });

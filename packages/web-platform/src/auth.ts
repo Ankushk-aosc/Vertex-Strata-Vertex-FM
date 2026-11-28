@@ -20,6 +20,11 @@ export interface Auth {
   login(returnTo: string): Promise<void>;
   /** Completes the redirect and returns the safe deep link to go back to. */
   completeLogin(): Promise<string>;
+  /**
+   * Two-step verification (P0-05): `enrol` asks Keycloak to set up an authenticator app (kc_action=CONFIGURE_TOTP);
+   * `verify` makes the user sign in again (prompt=login) so the token carries fresh MFA. `returnTo` is restored after.
+   */
+  verify(returnTo: string, mode: 'enrol' | 'verify'): Promise<void>;
   /** Gets fresh tokens after a tenant switch (refresh token; full sign-in if that fails). */
   refresh(returnTo: string): Promise<void>;
   logout(): Promise<void>;
@@ -63,6 +68,11 @@ export function createOidcAuth(cfg: OidcConfig): Auth {
       const user = await um.signinRedirectCallback();
       return safeReturnTo((user.state as { returnTo?: string } | undefined)?.returnTo);
     },
+    verify: (returnTo, mode) =>
+      um.signinRedirect({
+        state: { returnTo: safeReturnTo(returnTo) },
+        ...(mode === 'enrol' ? { extraQueryParams: { kc_action: 'CONFIGURE_TOTP' } } : { prompt: 'login' }),
+      }),
     async refresh(returnTo) {
       try {
         await um.signinSilent();

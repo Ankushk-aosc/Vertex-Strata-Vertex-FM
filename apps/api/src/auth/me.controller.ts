@@ -8,6 +8,7 @@ import type { Db } from '../core/request-context';
 import { ZodPipe } from '../core/validation';
 import { IdentityService } from './identity.service';
 import { KeycloakAdmin } from './keycloak-admin';
+import { MfaExempt } from './mfa';
 import { AUTHENTICATED, Permission, permissionsOf } from './rbac/rbac';
 
 const switchSchema = z.object({ tenantId: z.string().uuid() });
@@ -44,7 +45,9 @@ export class MeController {
     });
   }
 
+  /** Reachable without MFA (P0-05) so the app can tell a staff user to set up an authenticator. */
   @Get()
+  @MfaExempt()
   async me(@Req() req: FastifyRequest) {
     const p = req.principal;
     if (!p) throw Errors.unauthenticated();
@@ -84,6 +87,7 @@ export class MeController {
 
   /** Revokes refresh tokens in Keycloak and records the logout in sessions_audit (GAP-02). */
   @Post('logout')
+  @MfaExempt()
   @HttpCode(200)
   async logout(@Req() req: FastifyRequest) {
     const p = req.principal;

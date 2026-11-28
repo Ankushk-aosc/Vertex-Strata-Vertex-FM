@@ -68,6 +68,12 @@ describe('loadConfig', () => {
       ...PROVIDERS,
     };
 
+    it('P0-05: staff MFA is required by default and production refuses MFA_ENFORCEMENT=off', () => {
+      expect(loadConfig(prod).MFA_ENFORCEMENT).toBe('required');
+      expect(() => loadConfig({ ...prod, MFA_ENFORCEMENT: 'off' })).toThrow(/MFA_ENFORCEMENT: must be "required" in production/);
+      expect(loadConfig({ NODE_ENV: 'test', MFA_ENFORCEMENT: 'off' }).MFA_ENFORCEMENT).toBe('off'); // local development only
+    });
+
     it('starts with real https providers and smtps, and keeps ALLOW_MOCK_PROVIDERS off by default', () => {
       const cfg = loadConfig(prod);
       expect(cfg.ALLOW_MOCK_PROVIDERS).toBe(false);

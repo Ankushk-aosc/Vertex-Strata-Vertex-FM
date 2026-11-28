@@ -32,6 +32,12 @@ export function ProductApp({ definition, config, auth, history, fetch: fetchImpl
         if (r.state.location.pathname === '/login' || r.state.location.pathname === '/auth/callback') return;
         void r.navigate({ to: '/login', search: { returnTo: r.state.location.href } });
       },
+      // Staff without two-step verification, or a sensitive action needing a fresh one (P0-05): explain and offer
+      // to set it up or sign in again. Only the first of several parallel 403s navigates.
+      onMfaRequired: (code) => {
+        if (r.state.location.pathname === '/mfa') return;
+        void r.navigate({ to: '/mfa', search: { returnTo: r.state.location.href, reason: code === 'STEP_UP_MFA_REQUIRED' ? 'step-up' : 'required' } });
+      },
     });
     r = buildProductRouter(definition, config.appUrls, { auth, api, queryClient }, history);
     return { router: r, queryClient };

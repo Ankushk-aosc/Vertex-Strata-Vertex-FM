@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { StepUpMfa } from '../../auth/mfa';
 import { Permission } from '../../auth/rbac/rbac';
 import { TenantTransaction } from '../../core/database';
 import { mapUnique } from '../../core/db-errors';
@@ -55,6 +56,7 @@ export class LedgerController {
   @Post('schemes/:id/periods/:month/close')
   @HttpCode(200)
   @Permission('strata.period.close')
+  @StepUpMfa()
   close(@Param('id', ParseUUIDPipe) id: string, @Param('month', new ZodPipe(z.string().regex(/^\d{4}-\d{2}(-01)?$/, 'must be YYYY-MM'))) month: string) {
     return this.tenantTx.run(() => this.ledger.closePeriod(id, month.length === 7 ? `${month}-01` : month));
   }
