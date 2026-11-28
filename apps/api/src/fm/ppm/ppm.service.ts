@@ -189,7 +189,13 @@ export class PpmService {
           }
         }
 
-        const assigneeUserId = (plan.default_assignee as { userId?: string } | null)?.userId ?? null;
+        // defaultAssignee names a platform user; the assignment needs that user's fm.technicians row (the technician
+        // reach and job list join on technicians.id). A user who is not an active technician leaves the WO unassigned.
+        const defaultUserId = (plan.default_assignee as { userId?: string } | null)?.userId ?? null;
+        const technician = defaultUserId
+          ? await this.tx.selectFrom('fm.technicians').select('id').where('user_id', '=', defaultUserId).where('active', '=', true).executeTakeFirst()
+          : undefined;
+        const assigneeUserId = technician ? defaultUserId : null;
         const woId = randomUUID();
         const woNumber = `PPM-${today.replace(/-/g, '')}-${woId.slice(0, 6).toUpperCase()}`;
         await this.tx
@@ -211,7 +217,7 @@ export class PpmService {
             checklist: JSON.stringify(plan.checklist ?? []),
           })
           .execute();
-        if (assigneeUserId) {
+        if (technician && assigneeUserId) {
           await this.tx
             .insertInto('fm.assignments')
             .values({
@@ -219,7 +225,7 @@ export class PpmService {
               tenant_id: this.tenantId,
               work_order_id: woId,
               assignee_type: 'technician',
-              technician_id: assigneeUserId,
+              technician_id: technician.id,
               status: 'offered',
             })
             .execute();

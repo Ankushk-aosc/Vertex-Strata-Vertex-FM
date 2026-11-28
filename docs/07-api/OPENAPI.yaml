@@ -4994,14 +4994,14 @@ paths:
                   serviceRequestId: {type: [string, 'null'], format: uuid}
                   status: {type: string}
                   holdReason: {type: [string, 'null']}
-                  responseDueAt: {type: string, format: date-time}
-                  completeDueAt: {type: string, format: date-time}
+                  responseDueAt: {type: [string, 'null'], format: date-time}
+                  completeDueAt: {type: [string, 'null'], format: date-time}
                   slaState: {type: string}
                   sla:
                     type: object
                     properties:
-                      responseDueAt: {type: string, format: date-time}
-                      completeDueAt: {type: string, format: date-time}
+                      responseDueAt: {type: [string, 'null'], format: date-time}
+                      completeDueAt: {type: [string, 'null'], format: date-time}
                       respondedAt: {type: [string, 'null'], format: date-time}
                       completedAt: {type: [string, 'null'], format: date-time}
                       state: {type: string}
@@ -5103,14 +5103,14 @@ paths:
                   serviceRequestId: {type: ['null', string], format: uuid}
                   status: {type: string}
                   holdReason: {type: [string, 'null']}
-                  responseDueAt: {type: string, format: date-time}
-                  completeDueAt: {type: string, format: date-time}
+                  responseDueAt: {type: [string, 'null'], format: date-time}
+                  completeDueAt: {type: [string, 'null'], format: date-time}
                   slaState: {type: string}
                   sla:
                     type: object
                     properties:
-                      responseDueAt: {type: string, format: date-time}
-                      completeDueAt: {type: string, format: date-time}
+                      responseDueAt: {type: [string, 'null'], format: date-time}
+                      completeDueAt: {type: [string, 'null'], format: date-time}
                       respondedAt: {type: string, format: date-time}
                       completedAt: {type: [string, 'null'], format: date-time}
                       state: {type: string}
@@ -5215,14 +5215,14 @@ paths:
                   serviceRequestId: {type: [string, 'null'], format: uuid}
                   status: {type: string}
                   holdReason: {type: [string, 'null']}
-                  responseDueAt: {type: string, format: date-time}
-                  completeDueAt: {type: string, format: date-time}
+                  responseDueAt: {type: [string, 'null'], format: date-time}
+                  completeDueAt: {type: [string, 'null'], format: date-time}
                   slaState: {type: string}
                   sla:
                     type: object
                     properties:
-                      responseDueAt: {type: string, format: date-time}
-                      completeDueAt: {type: string, format: date-time}
+                      responseDueAt: {type: [string, 'null'], format: date-time}
+                      completeDueAt: {type: [string, 'null'], format: date-time}
                       respondedAt: {type: string, format: date-time}
                       completedAt: {type: [string, 'null'], format: date-time}
                       state: {type: string}
@@ -5374,14 +5374,14 @@ paths:
                       serviceRequestId: {type: [string, 'null'], format: uuid}
                       status: {type: string}
                       holdReason: {type: [string, 'null']}
-                      responseDueAt: {type: string, format: date-time}
-                      completeDueAt: {type: string, format: date-time}
+                      responseDueAt: {type: [string, 'null'], format: date-time}
+                      completeDueAt: {type: [string, 'null'], format: date-time}
                       slaState: {type: string}
                       sla:
                         type: object
                         properties:
-                          responseDueAt: {type: string, format: date-time}
-                          completeDueAt: {type: string, format: date-time}
+                          responseDueAt: {type: [string, 'null'], format: date-time}
+                          completeDueAt: {type: [string, 'null'], format: date-time}
                           respondedAt: {type: [string, 'null'], format: date-time}
                           completedAt: {type: [string, 'null'], format: date-time}
                           state: {type: string}
@@ -5550,14 +5550,14 @@ paths:
                         serviceRequestId: {type: [string, 'null'], format: uuid}
                         status: {type: string}
                         holdReason: {type: [string, 'null']}
-                        responseDueAt: {type: string, format: date-time}
-                        completeDueAt: {type: string, format: date-time}
+                        responseDueAt: {type: [string, 'null'], format: date-time}
+                        completeDueAt: {type: [string, 'null'], format: date-time}
                         slaState: {type: string}
                         sla:
                           type: object
                           properties:
-                            responseDueAt: {type: string, format: date-time}
-                            completeDueAt: {type: string, format: date-time}
+                            responseDueAt: {type: [string, 'null'], format: date-time}
+                            completeDueAt: {type: [string, 'null'], format: date-time}
                             respondedAt: {type: ['null', string], format: date-time}
                             completedAt: {type: ['null', string], format: date-time}
                             state: {type: string}
@@ -5979,18 +5979,29 @@ paths:
                   status: {type: string}
                   durationMs: {type: integer}
                   summary:
-                    type: object
-                    properties:
-                      schemeCount: {type: integer}
-                      schemes:
-                        type: array
-                        items:
-                          type: object
-                          properties: {id: {type: string, format: uuid}, name: {type: string}, registrationNo: {type: string}}
-                          required: [id, name, registrationNo]
-                      openArrearsCount: {type: integer}
-                      openArrearsCents: {type: integer}
-                    required: [schemeCount, schemes, openArrearsCount, openArrearsCents]
+                    description: "Only data in the caller's scope. strata_scheme_summary includes the arrears figures only for callers with strata.arrears.manage."
+                    oneOf:
+                      - title: StrataSchemeSummary
+                        type: object
+                        properties:
+                          schemeCount: {type: integer}
+                          schemes:
+                            type: array
+                            items:
+                              type: object
+                              properties: {id: {type: string, format: uuid}, name: {type: string}, registrationNo: {type: string}}
+                              required: [id, name, registrationNo]
+                          openArrearsCount: {type: integer}
+                          openArrearsCents: {type: integer}
+                        required: [schemeCount, schemes]
+                      - title: FmWorkOrderSummary
+                        type: object
+                        properties:
+                          total: {type: integer}
+                          open: {type: integer}
+                          atRisk: {type: integer}
+                          breached: {type: integer}
+                        required: [total, open, atRisk, breached]
                 required: [tool, status, durationMs, summary]
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -6685,8 +6696,8 @@ components:
         propertyId: {type: string}
         assetId: {type: [string, 'null']}
         description: {type: string}
-        responseDueAt: {type: string, format: date-time}
-        completeDueAt: {type: string, format: date-time}
+        responseDueAt: {type: [string, 'null'], format: date-time}
+        completeDueAt: {type: [string, 'null'], format: date-time}
         slaState: {type: string, enum: [ok, at_risk, breached, met]}
         underWarranty: {type: boolean}
         nte: {anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]}

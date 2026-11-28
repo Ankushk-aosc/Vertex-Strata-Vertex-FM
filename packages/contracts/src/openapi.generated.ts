@@ -9999,15 +9999,15 @@ export interface paths {
                             status: string;
                             holdReason: string | null;
                             /** Format: date-time */
-                            responseDueAt: string;
+                            responseDueAt: string | null;
                             /** Format: date-time */
-                            completeDueAt: string;
+                            completeDueAt: string | null;
                             slaState: string;
                             sla: {
                                 /** Format: date-time */
-                                responseDueAt: string;
+                                responseDueAt: string | null;
                                 /** Format: date-time */
-                                completeDueAt: string;
+                                completeDueAt: string | null;
                                 /** Format: date-time */
                                 respondedAt: string | null;
                                 /** Format: date-time */
@@ -10259,15 +10259,15 @@ export interface paths {
                             status: string;
                             holdReason: string | null;
                             /** Format: date-time */
-                            responseDueAt: string;
+                            responseDueAt: string | null;
                             /** Format: date-time */
-                            completeDueAt: string;
+                            completeDueAt: string | null;
                             slaState: string;
                             sla: {
                                 /** Format: date-time */
-                                responseDueAt: string;
+                                responseDueAt: string | null;
                                 /** Format: date-time */
-                                completeDueAt: string;
+                                completeDueAt: string | null;
                                 /** Format: date-time */
                                 respondedAt: string;
                                 /** Format: date-time */
@@ -10380,15 +10380,15 @@ export interface paths {
                             status: string;
                             holdReason: string | null;
                             /** Format: date-time */
-                            responseDueAt: string;
+                            responseDueAt: string | null;
                             /** Format: date-time */
-                            completeDueAt: string;
+                            completeDueAt: string | null;
                             slaState: string;
                             sla: {
                                 /** Format: date-time */
-                                responseDueAt: string;
+                                responseDueAt: string | null;
                                 /** Format: date-time */
-                                completeDueAt: string;
+                                completeDueAt: string | null;
                                 /** Format: date-time */
                                 respondedAt: string;
                                 /** Format: date-time */
@@ -10609,15 +10609,15 @@ export interface paths {
                                 status: string;
                                 holdReason: string | null;
                                 /** Format: date-time */
-                                responseDueAt: string;
+                                responseDueAt: string | null;
                                 /** Format: date-time */
-                                completeDueAt: string;
+                                completeDueAt: string | null;
                                 slaState: string;
                                 sla: {
                                     /** Format: date-time */
-                                    responseDueAt: string;
+                                    responseDueAt: string | null;
                                     /** Format: date-time */
-                                    completeDueAt: string;
+                                    completeDueAt: string | null;
                                     /** Format: date-time */
                                     respondedAt: string | null;
                                     /** Format: date-time */
@@ -10841,15 +10841,15 @@ export interface paths {
                                 status: string;
                                 holdReason: string | null;
                                 /** Format: date-time */
-                                responseDueAt: string;
+                                responseDueAt: string | null;
                                 /** Format: date-time */
-                                completeDueAt: string;
+                                completeDueAt: string | null;
                                 slaState: string;
                                 sla: {
                                     /** Format: date-time */
-                                    responseDueAt: string;
+                                    responseDueAt: string | null;
                                     /** Format: date-time */
-                                    completeDueAt: string;
+                                    completeDueAt: string | null;
                                     /** Format: date-time */
                                     respondedAt: null | string;
                                     /** Format: date-time */
@@ -11519,6 +11519,7 @@ export interface paths {
                             tool: string;
                             status: string;
                             durationMs: number;
+                            /** @description Only data in the caller's scope. strata_scheme_summary includes the arrears figures only for callers with strata.arrears.manage. */
                             summary: {
                                 schemeCount: number;
                                 schemes: {
@@ -11527,8 +11528,13 @@ export interface paths {
                                     name: string;
                                     registrationNo: string;
                                 }[];
-                                openArrearsCount: number;
-                                openArrearsCents: number;
+                                openArrearsCount?: number;
+                                openArrearsCents?: number;
+                            } | {
+                                total: number;
+                                open: number;
+                                atRisk: number;
+                                breached: number;
                             };
                         };
                     };
@@ -13033,9 +13039,9 @@ export interface components {
             assetId?: string | null;
             description?: string;
             /** Format: date-time */
-            responseDueAt?: string;
+            responseDueAt?: string | null;
             /** Format: date-time */
-            completeDueAt?: string;
+            completeDueAt?: string | null;
             /** @enum {string} */
             slaState?: "ok" | "at_risk" | "breached" | "met";
             underWarranty?: boolean;

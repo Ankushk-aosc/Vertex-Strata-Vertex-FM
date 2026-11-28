@@ -18,6 +18,9 @@ export interface AnalyticsFilters {
   to?: string;
 }
 
+/** Work-order states that count a planned occurrence as done. A cancelled work order does not. */
+const DONE_WO_STATUSES = new Set(['completed', 'verified', 'closed']);
+
 @Injectable()
 export class FmAnalyticsService {
   constructor(
@@ -36,7 +39,13 @@ export class FmAnalyticsService {
       .selectFrom('fm.maintenance_schedules as s')
       .innerJoin('fm.maintenance_plans as p', 'p.id', 's.plan_id')
       .innerJoin('fm.properties as pr', 'pr.id', 'p.property_id')
+      // A schedule is done when its generated work order is done (nothing sets maintenance_schedules.status to completed).
+      .leftJoin('fm.work_orders as swo', 'swo.id', 's.work_order_id')
       .where((eb) => scopeWhere(eb, scope, { property: 'p.property_id', region: 'pr.region_id', client: 'pr.client_id' }));
+  }
+
+  private static scheduleDone(s: { status: string; wo_status: string | null }) {
+    return s.status === 'completed' || DONE_WO_STATUSES.has(s.wo_status ?? '');
   }
 
   private get tx(): Tx {
@@ -62,7 +71,7 @@ export class FmAnalyticsService {
     const atRisk = openWos.filter((w) => w.sla_state === 'at_risk');
     const breached = openWos.filter((w) => w.sla_state === 'breached');
 
-    let schedQ = this.schedulesQuery('fm.workorder.read').select(['s.status']).where('s.due_date', '=', today);
+    let schedQ = this.schedulesQuery('fm.workorder.read').select(['s.status', 'swo.status as wo_status']).where('s.due_date', '=', today);
     if (filters.propertyId) schedQ = schedQ.where('p.property_id', '=', filters.propertyId);
     const todayScheds = await schedQ.execute();
 
@@ -87,7 +96,7 @@ export class FmAnalyticsService {
       },
       todayPlanned: {
         total: todayScheds.length,
-        done: todayScheds.filter((s) => s.status === 'completed').length,
+        done: todayScheds.filter((s) => FmAnalyticsService.scheduleDone(s)).length,
       },
       complianceAlerts: seesSuppliers
         ? {
@@ -114,8 +123,9 @@ export class FmAnalyticsService {
     const completed = wos.filter((w) => w.completed_at);
     const completionMet = completed.filter((w) => {
       if (!w.complete_due_at) return true;
-      const dueMs = new Date(w.complete_due_at).getTime() + Number(w.sla_paused_minutes ?? 0) * 60_000;
-      return new Date(w.completed_at!).getTime() <= dueMs;
+      // complete_due_at already excludes on_hold pauses (WorkOrdersService.recomputeDue, BR-FM-02); adding
+      // sla_paused_minutes again would count paused time twice and overstate the SLA %.
+      return new Date(w.completed_at!).getTime() <= new Date(w.complete_due_at).getTime();
     });
     const responded = wos.filter((w) => w.responded_at);
     const responseMet = responded.filter((w) => !w.response_due_at || new Date(w.responded_at!).getTime() <= new Date(w.response_due_at).getTime());
@@ -141,10 +151,10 @@ export class FmAnalyticsService {
       costMap.set(pid, cur);
     }
 
-    let schedQ = this.schedulesQuery('fm.analytics.read').select(['s.status']);
+    let schedQ = this.schedulesQuery('fm.analytics.read').select(['s.status', 'swo.status as wo_status']);
     if (filters.propertyId) schedQ = schedQ.where('p.property_id', '=', filters.propertyId);
     const scheds = await schedQ.execute();
-    const ppmCompleted = scheds.filter((s) => s.status === 'completed').length;
+    const ppmCompleted = scheds.filter((s) => FmAnalyticsService.scheduleDone(s)).length;
     const ppmCompliancePct = scheds.length ? Number(((ppmCompleted / scheds.length) * 100).toFixed(1)) : 100;
 
     const breakdownCount = wos.filter((w) => w.category === 'breakdown').length;
