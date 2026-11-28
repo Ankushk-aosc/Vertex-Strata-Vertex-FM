@@ -446,6 +446,8 @@ export class FinanceService {
 
   /** Renders a levy notice PDF for a given notice id (VX-023). */
   async levyNoticePdf(noticeId: string): Promise<{ filename: string; pdf: Buffer }> {
+    // BRD SF-06: the notice's scheme (or lot) must be in the caller's strata.levy.issue scope; 404 otherwise.
+    const scope = scopeOf(currentContext()?.principal, 'strata.levy.issue');
     const row = await this.tx
       .selectFrom('strata.levy_notices as n')
       .innerJoin('strata.levy_runs as r', 'r.id', 'n.levy_run_id')
@@ -453,6 +455,7 @@ export class FinanceService {
       .innerJoin('strata.lots as l', 'l.id', 'n.lot_id')
       .select(['n.id', 'n.total_cents', 'n.pay_link_url', 'r.period_due_date', 's.name as scheme_name', 's.registration_no', 'l.lot_number', 'l.unit_label', 'l.crn'])
       .where('n.id', '=', noticeId)
+      .where((eb) => scopeWhere(eb, { ...scope, ownLotsOf: undefined }, { scheme: 'r.scheme_id', lot: 'n.lot_id' }))
       .executeTakeFirst();
     if (!row) throw Errors.notFound('Levy notice not found');
     const currency = (await this.tenant()).currency;
