@@ -37,6 +37,89 @@ const PLAN = {
 
 afterEach(cleanup);
 
+const NO_TECHS = { date: '2026-12-01', data: [] };
+const TECHS = {
+  date: '2026-12-01',
+  data: [
+    { id: 't1', userId: 'u1', name: 'Eli Electric', email: null, trades: ['electrical'], hourlyRateCents: 9_000, regionId: null, regionName: null, calendarId: 'c1', calendarName: 'Weekdays', active: true, workload: { openAssignments: 1, inProgress: 0 }, availability: { date: '2026-12-01', workingMinutes: 480, bookedMinutes: 480, available: false }, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-01T00:00:00.000Z' },
+    { id: 't2', userId: 'u2', name: 'Pat Plumber', email: null, trades: ['plumbing', 'gas'], hourlyRateCents: 9_500, regionId: null, regionName: null, calendarId: 'c1', calendarName: 'Weekdays', active: true, workload: { openAssignments: 0, inProgress: 0 }, availability: { date: '2026-12-01', workingMinutes: 480, bookedMinutes: 90, available: true }, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-01T00:00:00.000Z' },
+    { id: 't3', userId: 'u3', name: 'Abe Anyjob', email: null, trades: ['carpentry'], hourlyRateCents: 8_000, regionId: null, regionName: null, calendarId: null, calendarName: null, active: true, workload: { openAssignments: 0, inProgress: 0 }, availability: { date: '2026-12-01', workingMinutes: null, bookedMinutes: 0, available: null }, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-01T00:00:00.000Z' },
+  ],
+};
+
+describe('BACKEND_AUDIT M9: dispatch to an in-house technician', () => {
+  it('lists technicians with trade match first and availability, re-reads it for the start date, and assigns', async () => {
+    const asked: string[] = [];
+    const sent: Array<Record<string, unknown>> = [];
+    const api = asyncFetch(async (req) => {
+      const url = req.url.replace(API, '');
+      if (url === '/me') return me(['fm.workorder.assign', 'supplier.manage']);
+      if (url.startsWith('/fm/work-orders?')) return ok({ data: [WO], nextCursor: null });
+      if (url.startsWith('/fm/technicians')) {
+        asked.push(url);
+        return ok(TECHS);
+      }
+      if (url.startsWith('/suppliers?')) return ok(SUPPLIERS);
+      if (url === '/fm/work-orders/w1/assign') {
+        sent.push((await req.json()) as Record<string, unknown>);
+        return ok({ ...WO, status: 'assigned' });
+      }
+      return new Response(null, { status: 404 });
+    });
+    const { container } = renderProduct(fmProduct, '/app/fm/dispatch', session(), api);
+    const tech = (await screen.findByLabelText('Technician')) as HTMLSelectElement;
+    expect((screen.getByLabelText('Assign to') as HTMLSelectElement).value).toBe('technician');
+    expect([...tech.options].map((o) => o.textContent)).toEqual([
+      'Pat Plumber · plumbing, gas (trade match) · 6.5 h free on 2026-12-01',
+      'Abe Anyjob · carpentry · no calendar',
+      'Eli Electric · electrical · fully booked on 2026-12-01',
+    ]);
+    expect(asked).toContain('/fm/technicians?active=true');
+    await noSerious(container);
+    fireEvent.change(screen.getByLabelText('Start'), { target: { value: '2026-12-03T09:00' } });
+    await waitFor(() => expect(asked).toContain('/fm/technicians?active=true&date=2026-12-03'));
+    fireEvent.click(screen.getByRole('button', { name: 'Assign WO-000101' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual({ technicianId: 't2', scheduledStart: new Date('2026-12-03T09:00').toISOString() });
+    // switching to a contractor still works
+    fireEvent.change(screen.getByLabelText('Assign to'), { target: { value: 'contractor' } });
+    expect(await screen.findByLabelText('Contractor')).toBeTruthy();
+  });
+
+  it('without supplier.manage, technicians can still be assigned; a technicians error is shown', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    renderProduct(fmProduct, '/app/fm/dispatch', session(), asyncFetch(async (req) => {
+      const url = req.url.replace(API, '');
+      if (url === '/me') return me(['fm.workorder.assign']);
+      if (url.startsWith('/fm/work-orders?')) return ok({ data: [WO], nextCursor: null });
+      if (url.startsWith('/fm/technicians')) return ok(TECHS);
+      if (url === '/fm/work-orders/w1/assign') {
+        sent.push((await req.json()) as Record<string, unknown>);
+        return ok({ ...WO, status: 'assigned' });
+      }
+      return new Response(null, { status: 404 });
+    }));
+    expect(await screen.findByText(/Contractors are not listed/)).toBeTruthy();
+    const mode = (await screen.findByLabelText('Assign to')) as HTMLSelectElement;
+    expect([...mode.options].find((o) => o.value === 'contractor')!.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Technician'), { target: { value: 't3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Assign WO-000101' }));
+    await waitFor(() => expect(sent).toEqual([{ technicianId: 't3' }]));
+    cleanup();
+
+    renderProduct(fmProduct, '/app/fm/dispatch', session(), jsonFetch((req) => {
+      const url = req.url.replace(API, '');
+      if (url === '/me') return me(['fm.workorder.assign', 'supplier.manage']);
+      if (url.startsWith('/fm/work-orders?')) return ok({ data: [WO], nextCursor: null });
+      if (url.startsWith('/suppliers?')) return ok(SUPPLIERS);
+      if (url.startsWith('/fm/technicians')) return json(503, { title: 'Unavailable', status: 503, detail: 'Technicians are unavailable' });
+      return new Response(null, { status: 404 });
+    }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Technicians are unavailable');
+    expect((screen.getByLabelText('Assign to') as HTMLSelectElement).value).toBe('contractor');
+  });
+});
+
 describe('FM dispatch (contractor assignment)', () => {
   it('lists unassigned work orders and assigns one to the chosen contractor with a schedule', async () => {
     const requested: string[] = [];
@@ -46,6 +129,7 @@ describe('FM dispatch (contractor assignment)', () => {
       requested.push(url);
       if (url === '/me') return me(['fm.workorder.read', 'fm.workorder.assign', 'supplier.manage']);
       if (url.startsWith('/fm/work-orders?')) return ok({ data: [WO], nextCursor: null });
+      if (url.startsWith('/fm/technicians')) return ok(NO_TECHS);
       if (url.startsWith('/suppliers?')) return ok(SUPPLIERS);
       if (url === '/fm/work-orders/w1/assign' && req.method === 'POST') {
         sent.push({ url, body: (await req.json()) as Record<string, unknown> });
@@ -73,6 +157,7 @@ describe('FM dispatch (contractor assignment)', () => {
       const url = req.url.replace(API, '');
       if (url === '/me') return me(['fm.workorder.assign', 'supplier.manage']);
       if (url.startsWith('/fm/work-orders?')) return ok({ data: [WO], nextCursor: null });
+      if (url.startsWith('/fm/technicians')) return ok(NO_TECHS);
       if (url.startsWith('/suppliers?')) return ok(SUPPLIERS);
       return json(422, { title: 'Unprocessable', status: 422, code: 'SUPPLIER_NON_COMPLIANT', detail: 'Supplier insurance has expired' });
     }));
@@ -85,8 +170,8 @@ describe('FM dispatch (contractor assignment)', () => {
     expect(await screen.findByText('No unassigned work orders')).toBeTruthy();
 
     cleanup();
-    renderProduct(fmProduct, '/app/fm/dispatch', session(), jsonFetch((req) => (req.url.endsWith('/me') ? me(['fm.workorder.assign']) : ok({ data: [WO], nextCursor: null }))));
-    expect((await screen.findByText(/needs the supplier.manage permission/)).textContent).toContain('supplier list');
+    renderProduct(fmProduct, '/app/fm/dispatch', session(), jsonFetch((req) => (req.url.endsWith('/me') ? me(['fm.workorder.assign']) : req.url.includes('/fm/technicians') ? ok(NO_TECHS) : ok({ data: [WO], nextCursor: null }))));
+    expect((await screen.findByText(/needs the supplier.manage permission/)).textContent).toContain('no active technicians');
 
     cleanup();
     renderProduct(fmProduct, '/app/fm/dispatch', session(), jsonFetch((req) => (req.url.endsWith('/me') ? me(['fm.workorder.assign']) : json(500, { title: 'DB down', status: 500 }))));

@@ -67,4 +67,7 @@ export async function seedFixtures(h: Harness, tenant: number, into: Record<stri
   const approvalId = (await call('POST', `/strata/invoices/${invoice}/submit`, 'strata_accountant')).approvalId;
   await call('POST', `/approvals/${approvalId}/decision`, 'strata_manager', { decision: 'approve' });
   into.paymentBatch = (await call('POST', '/strata/payment-batches', 'strata_accountant', { invoiceIds: [invoice] }, { 'idempotency-key': `fixture-batch-${label}-${tenant}` })).id;
+  // FM technicians (M9): a technician-role user with a profile in the fixture region.
+  const techUser = await h.identity([{ role: 'technician' }], tenant);
+  into.technician = (await call('POST', '/fm/technicians', 'fm_coordinator', { userId: techUser.userId, trades: ['plumbing'], hourlyRateCents: 9_000, regionId: into.region })).id;
 }
