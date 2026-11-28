@@ -1,12 +1,14 @@
 /**
  * Global search API (VX-011; FR-SH-10): GET /search, POST /search/reindex.
- * Scope-filtered by the caller's role assignments and tenant product licenses.
+ * Results are limited to the tenant's licensed products and, per entity type, to what the caller's read permission
+ * and its reach allow (SearchService.reachable; BRD SF-03).
  */
 import { Controller, Get, Module, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { AUTHENTICATED, Permission } from '../../auth/rbac/rbac';
 import { TenantTransaction } from '../../core/database';
 import { ZodPipe } from '../../core/validation';
+import { FmModule } from '../../fm/fm.module';
 import { SEARCH_ENTITY_TYPES, type SearchEntityType, SearchService } from './search.service';
 
 const querySchema = z
@@ -42,6 +44,7 @@ export class SearchController {
 }
 
 @Module({
+  imports: [FmModule], // WorkOrdersService.listQuery: work-order reach for search results (BRD SF-03)
   controllers: [SearchController],
   providers: [SearchService],
   exports: [SearchService],

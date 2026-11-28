@@ -14,6 +14,7 @@ import { sql } from 'kysely';
 import { TenantTransaction } from '../../core/database';
 import { AppError, Errors } from '../../core/errors';
 import { type Tx, currentContext } from '../../core/request-context';
+import type { PermissionKey } from '../../auth/rbac/catalog.generated';
 import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
 import { ChangeRecorder } from '../../events/outbox.service';
 
@@ -286,6 +287,27 @@ export class LedgerService {
       { type: 'strata.period.closed', subject: { type: 'scheme', id: schemeId }, data: { schemeId, month: period } },
     );
     return { schemeId, month: period, status: 'closed' as const };
+  }
+
+  // ---------------------------------------------------------------- route scope
+
+  /**
+   * BRD SF-05: the scheme must be in the caller's assignment scope for `permission` (scheme-level money is staff
+   * work, so lot and "own" scope do not count); 404 otherwise, before any state is read or changed. Called by the
+   * ledger routes only: post() and reverse() are also used by levy runs, receipts and invoices, whose own services
+   * check scope, so they stay unfiltered.
+   */
+  async schemeInReach(schemeId: string, permission: PermissionKey) {
+    const scope = scopeOf(currentContext()?.principal, permission);
+    const scheme = await this.tx.selectFrom('strata.schemes').select('id').where('id', '=', schemeId).where('deleted_at', 'is', null).where((eb) => scopeWhere(eb, { ...scope, lotIds: [], ownLotsOf: undefined }, { scheme: 'id' })).executeTakeFirst();
+    if (!scheme) throw Errors.notFound();
+  }
+
+  /** The scheme of a journal entry in the caller's reach for `permission` (404 otherwise). */
+  async entryInReach(entryId: string, permission: PermissionKey) {
+    const entry = await this.tx.selectFrom('strata.journal_entries').select('scheme_id').where('id', '=', entryId).executeTakeFirst();
+    if (!entry) throw Errors.notFound();
+    await this.schemeInReach(entry.scheme_id as string, permission);
   }
 
   // ---------------------------------------------------------------- queries

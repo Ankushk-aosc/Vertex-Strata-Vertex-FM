@@ -80,9 +80,11 @@ export class DocumentsService {
       const found = await tx.selectFrom(table).select('id').where('id', '=', l.entityId).executeTakeFirst();
       if (!found) throw Errors.validation([{ path: `/links/${i}/entityId`, code: 'NOT_FOUND', message: 'linked record not found' }]);
     }
+    const visibility = input.visibility ?? DEFAULT_VISIBILITY[input.kind] ?? 'staff';
+    // BRD SF-04: links within the caller's reach; technicians, contractors and FM clients only to their own jobs.
+    await new DocumentAccess(tx, this.principal()).assertCanWrite(input.links ?? [], visibility);
     const id = randomUUID();
     const key = `tenants/${tenantId}/documents/${id}/v1`;
-    const visibility = input.visibility ?? DEFAULT_VISIBILITY[input.kind] ?? 'staff';
     const row = await tx
       .insertInto('platform.documents')
       .values({ id, tenant_id: tenantId, kind: input.kind, title: input.title, mime: input.mime, size_bytes: input.sizeBytes, sha256: input.sha256, storage_key: key, visibility, uploaded_by: this.principal().actorId })
@@ -113,7 +115,7 @@ export class DocumentsService {
     if (!doc) throw Errors.notFound();
     const access = new DocumentAccess(tx, this.principal());
     if (!(await access.canRead(doc as never))) throw Errors.notFound();
-    if (opts.forWrite && doc.uploaded_by !== this.principal().actorId && !access.readsEverything) throw Errors.notFound();
+    if (opts.forWrite && doc.uploaded_by !== this.principal().actorId && !access.isStaff) throw Errors.notFound(); // staff here already passed the reach check
     return doc as Row;
   }
 

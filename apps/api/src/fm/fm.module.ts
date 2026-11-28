@@ -10,6 +10,8 @@ import { LifecycleController } from './lifecycle/lifecycle.controller';
 import { LifecycleService } from './lifecycle/lifecycle.service';
 import { PpmController } from './ppm/ppm.controller';
 import { PpmGeneratorJob, PpmService } from './ppm/ppm.service';
+import { TechniciansController } from './technicians/technicians.controller';
+import { TechniciansService } from './technicians/technicians.service';
 import { WorkOrdersController } from './work/work-orders.controller';
 import { ResidentAppsController } from './work/resident-apps.controller';
 import { ResidentAppWebhookConsumer } from './work/resident-webhook.consumer';
@@ -19,8 +21,8 @@ import { WorkOrdersService } from './work/work-orders.service';
 /** FM domain (docs/15-build/REPOSITORY_STRUCTURE.md). Never imports strata/* internals. */
 @Module({
   imports: [SuppliersModule, ApprovalsModule, DocumentsModule],
-  controllers: [FmRegisterController, WorkOrdersController, ResidentAppsController, PpmController, LifecycleController, FmAnalyticsController],
-  providers: [FmRegisterService, WorkOrdersService, SlaMonitorJob, ResidentAppWebhookConsumer, PpmService, PpmGeneratorJob, LifecycleService, FmAnalyticsService],
+  controllers: [FmRegisterController, WorkOrdersController, ResidentAppsController, PpmController, LifecycleController, FmAnalyticsController, TechniciansController],
+  providers: [FmRegisterService, WorkOrdersService, SlaMonitorJob, ResidentAppWebhookConsumer, PpmService, PpmGeneratorJob, LifecycleService, FmAnalyticsService, TechniciansService],
   exports: [FmRegisterService, WorkOrdersService, SlaMonitorJob, ResidentAppWebhookConsumer, PpmService, PpmGeneratorJob, LifecycleService, FmAnalyticsService],
 })
 export class FmModule {}
