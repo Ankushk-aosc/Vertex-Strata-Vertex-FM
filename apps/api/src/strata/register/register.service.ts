@@ -6,8 +6,9 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { addDays } from '@vertex/domain-kit';
-import { sql } from 'kysely';
+import { type SqlBool, sql } from 'kysely';
 import type { AppConfig } from '../../config';
+import { contactReach, contactReachWhere } from '../../platform/contacts/contacts.controller';
 import { APP_CONFIG } from '../../core/config.module';
 import { TenantTransaction } from '../../core/database';
 import { mapUnique } from '../../core/db-errors';
@@ -386,8 +387,34 @@ export class RegisterService {
 
   // ------------------------------------------------------------------ ownerships & occupancies
 
+  /**
+   * BRD SF-02: the ownership and occupancy register is staff work. Routes are gated by strata.contact.manage, which
+   * owners and occupiers hold as "own" (their profile only), so the register needs staff reach (tenant, scheme or lot
+   * scope): "own" only ⇒ 403; a lot outside the staff reach ⇒ 404. Returns the lot.
+   */
+  private async registerLot(lotId: string) {
+    const reach = contactReach(currentContext()?.principal);
+    if (!(reach.all || reach.schemeIds.length || reach.lotIds.length)) throw Errors.forbidden('Only staff can change or read the ownership register');
+    const row = await this.tx
+      .selectFrom('strata.lots')
+      .selectAll()
+      .where('id', '=', lotId)
+      .where('deleted_at', 'is', null)
+      .where(reach.all ? sql<SqlBool>`true` : sql<SqlBool>`(scheme_id = ANY(${reach.schemeIds}::uuid[]) OR id = ANY(${reach.lotIds}::uuid[]))`)
+      .executeTakeFirst();
+    if (!row) throw Errors.notFound();
+    return row as Row;
+  }
+
+  /** The contact must exist and be within the caller's contact reach (SF-01), else 422 as for a missing one. */
   private async assertContact(contactId: string) {
-    const c = await this.tx.selectFrom('platform.contacts').select('id').where('id', '=', contactId).where('deleted_at', 'is', null).executeTakeFirst();
+    const c = await this.tx
+      .selectFrom('platform.contacts')
+      .select('id')
+      .where('id', '=', contactId)
+      .where('deleted_at', 'is', null)
+      .where(contactReachWhere(contactReach(currentContext()?.principal)))
+      .executeTakeFirst();
     if (!c) throw Errors.validation([{ path: '/contactId', code: 'NOT_FOUND', message: 'contact not found' }]);
   }
 
@@ -396,7 +423,7 @@ export class RegisterService {
    * ends the day before `validFrom` (VX-021 AC; OPENAPI /strata/lots/{id}/ownerships).
    */
   async addOwnership(lotId: string, input: OwnershipInput) {
-    const lot = await this.getLot(lotId);
+    const lot = await this.registerLot(lotId);
     await this.assertContact(input.contactId);
     const tx = this.tx;
     const ended: Row[] = [];
@@ -440,7 +467,7 @@ export class RegisterService {
   }
 
   async ownerships(lotId: string) {
-    await this.getLot(lotId);
+    await this.registerLot(lotId);
     const rows = await this.tx
       .selectFrom('strata.ownerships as o')
       .leftJoin('platform.contacts as c', 'c.id', 'o.contact_id')
@@ -456,10 +483,10 @@ export class RegisterService {
   async endOwnership(id: string, validTo: string) {
     const o = await this.tx.selectFrom('strata.ownerships').selectAll().where('id', '=', id).forUpdate().executeTakeFirst();
     if (!o) throw Errors.notFound();
+    const lot = await this.registerLot(o.lot_id); // reach before any state is revealed or changed
     if (o.valid_to) throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: 'The ownership has already ended' });
     if (validTo < toDate(o.valid_from)!) throw Errors.validation([{ path: '/validTo', code: 'BEFORE_START', message: 'must not be before the ownership started' }]);
     const row = await this.tx.updateTable('strata.ownerships').set({ valid_to: validTo }).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
-    const lot = await this.getLot(o.lot_id);
     await this.changes.record(
       this.tx,
       { action: 'strata.ownership.changed', entityType: 'lot', entityId: o.lot_id, before: ownershipDto(o), after: ownershipDto(row) },
@@ -469,7 +496,7 @@ export class RegisterService {
   }
 
   async addOccupancy(lotId: string, input: { contactId: string; validFrom: string; validTo?: string }) {
-    await this.getLot(lotId);
+    await this.registerLot(lotId);
     await this.assertContact(input.contactId);
     if (input.validTo && input.validTo < input.validFrom) throw Errors.validation([{ path: '/validTo', code: 'BEFORE_START', message: 'must not be before validFrom' }]);
     const row = await this.tx
@@ -486,7 +513,7 @@ export class RegisterService {
   }
 
   async occupancies(lotId: string) {
-    await this.getLot(lotId);
+    await this.registerLot(lotId);
     const rows = await this.tx.selectFrom('strata.occupancies').selectAll().where('lot_id', '=', lotId).orderBy('valid_from', 'desc').execute();
     return rows.map((r) => ({ id: r.id, lotId, contactId: r.contact_id, validFrom: toDate(r.valid_from), validTo: toDate(r.valid_to) }));
   }
