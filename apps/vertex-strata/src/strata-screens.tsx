@@ -6,7 +6,8 @@
 import { EmptyState, ErrorState, PageTitle, Skeleton, formatMoney } from '@vertex/shared-ui';
 import { useApi, useMutation, useQuery, useTenantCurrency } from '@vertex/web-platform';
 import { type FormEvent, useState } from 'react';
-import { PermissionGate, allPages } from './shared';
+import { PaymentBatchesSection } from './payment-batches';
+import { PermissionGate, allPages, usePermissions } from './shared';
 
 interface SchemeItem {
   id: string;
@@ -197,6 +198,7 @@ function BankingScreen() {
 
 function InvoicesScreen() {
   const currency = useTenantCurrency();
+  const perms = usePermissions();
   const api = useApi();
   const schemes = useSchemeOptions();
   const [selected, setSelected] = useState('');
@@ -250,6 +252,7 @@ function InvoicesScreen() {
           )}
         </div>
       )}
+      {perms.has('strata.payment_batch.submit') && invoices.data ? <PaymentBatchesSection invoices={invoices.data} currency={currency} /> : null}
     </div>
   );
 }

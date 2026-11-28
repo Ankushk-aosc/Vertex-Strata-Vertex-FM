@@ -4452,8 +4452,43 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Batches whose every invoice is in the caller’s reach, newest first (at most 200) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "draft" | "submitted" | "processed" | "partially_failed" | "failed" | "cancelled";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PaymentBatch"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment_batch.submit */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
         put?: never;
+        /** Draft a batch of approved invoices of compliant suppliers with bank details (BR-ST-16; 422 per offending invoice). Nothing is sent: the invoices are scheduled until the batch is approved or cancelled. */
         post: {
             parameters: {
                 query?: never;
@@ -4463,7 +4498,7 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
                         invoiceIds: string[];
@@ -4477,29 +4512,179 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: uuid */
-                            id: string;
-                            status: string;
-                            totalCents: number;
-                            count: number;
-                            items: {
-                                /** Format: uuid */
-                                invoiceId: string;
-                                status: string;
-                                bankPaymentId: string;
-                                failureReason: null | string;
-                            }[];
-                        };
+                        "application/json": components["schemas"]["PaymentBatch"];
                     };
                 };
-                /** @description Includes non-approved invoice or non-compliant supplier */
-                422: {
+                /** @description Idempotency-Key missing */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment_batch.submit */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/payment-batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A batch with its items and their bank results */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentBatch"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment_batch.submit */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/payment-batches/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a draft and send it to the bank: one payment per supplier per scheme; accepted ⇒ items processed, invoices paid, DR 2000 / CR 1000; rejected ⇒ items failed, invoices back to approved (INT-T-04). BR-ST-16 is checked again. 403 SECOND_APPROVER_REQUIRED when the drafter approves and the tenant requires a second approver; 409 INVALID_STATE unless draft. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentBatch"];
+                    };
+                };
+                /** @description Idempotency-Key missing */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment_batch.submit, or SECOND_APPROVER_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/payment-batches/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a draft: its items are cancelled and its invoices return to approved. 409 INVALID_STATE unless draft. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentBatch"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment_batch.submit */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
             };
         };
         delete?: never;
@@ -13319,6 +13504,45 @@ export interface components {
             bankStatementDate: string | null;
             investments: components["schemas"]["Money"];
             schemeArrears: components["schemas"]["Money"];
+        };
+        /** @description Supplier payment batch (SM-11): draft → submitted → processed | partially_failed | failed, or draft → cancelled. A draft holds its invoices (scheduled) and sends nothing; approval sends one bank payment per supplier per scheme. requiresSecondApprover: the approver must be another user than the drafter (tenant settings.payments.requireSecondApprover, default true: default used, not signed off). canApprove is for the caller. */
+        PaymentBatch: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "draft" | "submitted" | "processed" | "partially_failed" | "failed" | "cancelled";
+            totalCents: number;
+            currency: string;
+            count: number;
+            /** Format: uuid */
+            createdBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdByMe: boolean;
+            /** Format: uuid */
+            submittedBy: string | null;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            requiresSecondApprover: boolean;
+            canApprove: boolean;
+            items: {
+                /** Format: uuid */
+                invoiceId: string;
+                invoiceNo: string;
+                /** Format: uuid */
+                supplierId: string;
+                supplierName: string;
+                /** Format: uuid */
+                schemeId: string;
+                schemeName: string;
+                amountCents: number;
+                /** @enum {string} */
+                status: "pending" | "submitted" | "processed" | "failed" | "cancelled";
+                bankPaymentId: string | null;
+                failureReason: string | null;
+            }[];
         };
     };
     responses: {
