@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { Permission } from '../auth/rbac/rbac';
 import { TenantTransaction } from '../core/database';
 import { ZodPipe } from '../core/validation';
+import { FmModule } from '../fm/fm.module';
 import { AiGateway } from './ai.gateway';
 
 const createSchema = z.object({ product: z.enum(['strata', 'fm']).optional(), context: z.record(z.unknown()).optional() }).strict();
@@ -85,5 +86,5 @@ export class AiController {
   }
 }
 
-@Module({ controllers: [AiController], providers: [AiGateway], exports: [AiGateway] })
+@Module({ imports: [FmModule], controllers: [AiController], providers: [AiGateway], exports: [AiGateway] })
 export class AiModule {}

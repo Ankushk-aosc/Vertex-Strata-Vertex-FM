@@ -12,6 +12,8 @@ let h: Harness;
 let propId: string;
 let assetId: string;
 let techUserId: string;
+let techToken: string;
+let technicianId: string;
 const fm = (method: 'GET' | 'POST' | 'PATCH', url: string, body?: unknown, role = 'fm_manager', tenant = 0) =>
   h.call(method, url, { role, body, tenant });
 
@@ -26,7 +28,12 @@ beforeAll(async () => {
   const aRes = await fm('POST', '/fm/assets', { propertyId: propId, assetTypeId: typeId, code: 'CH-1', name: 'Chiller 1' });
   expect(aRes.statusCode).toBe(201);
   assetId = aRes.json().id;
-  techUserId = randomUUID();
+  // A real technician: a user with the technician role and their fm.technicians row (as the seed and the API create them).
+  const tech = await h.identity([{ role: 'technician' }]);
+  techUserId = tech.userId;
+  techToken = tech.token;
+  technicianId = randomUUID();
+  await asTenant(h.db, h.tenants[0]!, "INSERT INTO fm.technicians (id, tenant_id, user_id, trades, hourly_rate_cents) VALUES ($1, $2, $3, ARRAY['hvac'], 9000)", [technicianId, h.tenants[0], techUserId]);
 });
 afterAll(async () => h?.close());
 
@@ -108,8 +115,50 @@ describe('VX-044: FM PPM anchor date, 52-week planner, assignee notification, is
     const payload = outbox.rows[0]!.payload as { assigneeUserId?: string };
     expect(payload.assigneeUserId).toBe(techUserId);
 
+    // The assignment points at the technician's fm.technicians row, so the job is in that technician's own job list.
+    const assigned = await asTenant(
+      h.db,
+      h.tenants[0]!,
+      "SELECT a.technician_id, w.id, w.status FROM fm.assignments a JOIN fm.work_orders w ON w.id = a.work_order_id WHERE w.description LIKE '%Assigned Filter Check%'",
+      [],
+    );
+    expect(assigned.rows.length).toBeGreaterThanOrEqual(1);
+    expect(assigned.rows.every((r) => r.technician_id === technicianId && r.status === 'assigned')).toBe(true);
+    const myJobs = await h.call('GET', '/fm/me/work-orders', { token: techToken });
+    expect(myJobs.statusCode).toBe(200);
+    const myIds = (myJobs.json().data as Array<{ id: string }>).map((w) => w.id);
+    expect(myIds).toEqual(expect.arrayContaining(assigned.rows.map((r) => r.id as string)));
+
     // Tenant isolation: Tenant 2 cannot read or generate Tenant 1's maintenance plan
     expect((await fm('GET', `/fm/maintenance-plans/${plan.id}`, undefined, 'fm_manager', 1)).statusCode).toBe(404);
     expect((await fm('POST', `/fm/maintenance-plans/${plan.id}/generate`, undefined, 'fm_manager', 1)).statusCode).toBe(404);
+  });
+
+  it('leaves the planned WO unassigned when the default assignee is not an active technician', async () => {
+    const notATechnician = randomUUID();
+    const createRes = await fm('POST', '/fm/maintenance-plans', {
+      name: 'Unmatched Assignee Check',
+      targetType: 'asset',
+      targetId: assetId,
+      propertyId: propId,
+      rrule: 'FREQ=MONTHLY',
+      startDate: new Date().toISOString().slice(0, 10),
+      leadDays: 35,
+      durationMinutes: 30,
+      defaultAssignee: { type: 'technician', userId: notATechnician },
+    });
+    expect(createRes.statusCode).toBe(201);
+    const gen = await fm('POST', `/fm/maintenance-plans/${createRes.json().id}/generate`);
+    expect(gen.statusCode).toBe(201);
+    expect(gen.json().workOrdersCreated).toBeGreaterThanOrEqual(1);
+
+    const rows = await asTenant(
+      h.db,
+      h.tenants[0]!,
+      "SELECT w.status, (SELECT count(*)::int FROM fm.assignments a WHERE a.work_order_id = w.id) AS assignments FROM fm.work_orders w WHERE w.description LIKE '%Unmatched Assignee Check%'",
+      [],
+    );
+    expect(rows.rows.length).toBeGreaterThanOrEqual(1);
+    expect(rows.rows.every((r) => r.status === 'new' && r.assignments === 0)).toBe(true);
   });
 });

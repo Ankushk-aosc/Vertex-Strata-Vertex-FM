@@ -12,12 +12,14 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'kysely';
 import { can } from '../auth/rbac/rbac';
+import { scopeOf, scopeWhere } from '../auth/rbac/scope';
 import type { AppConfig } from '../config';
 import { APP_CONFIG } from '../core/config.module';
 import { TenantTransaction } from '../core/database';
 import { AppError, Errors } from '../core/errors';
 import { type Tx, currentContext } from '../core/request-context';
 import { ChangeRecorder } from '../events/outbox.service';
+import { WorkOrdersService } from '../fm/work/work-orders.service';
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
@@ -89,6 +91,7 @@ export class AiGateway {
     private readonly tenantTx: TenantTransaction,
     private readonly changes: ChangeRecorder,
     @Inject(APP_CONFIG) config: AppConfig,
+    private readonly workOrders: WorkOrdersService,
   ) {
     this.providers = [];
     if (config.ANTHROPIC_API_KEY) this.providers.push(new MessagesApiProvider('anthropic', config.AI_PROVIDER_URL, config.AI_MODEL_MAIN, config.ANTHROPIC_API_KEY, config.AI_TIMEOUT_MS));
@@ -186,21 +189,39 @@ export class AiGateway {
         status = 'forbidden';
         summary = { error: 'Missing strata license or strata.scheme.read permission' };
       } else {
-        const schemes = await this.tx.selectFrom('strata.schemes').select(['id', 'name', 'registration_no']).where('deleted_at', 'is', null).execute();
-        const arrears = await this.tx.selectFrom('strata.arrears_cases').select(['id', 'balance_cents', 'status']).where('status', 'in', ['open', 'referred']).execute();
+        // Only the schemes the caller can read (VX-007 scope predicates; AIT-03): the tool sees what the user sees.
+        const schemeScope = scopeOf(p, 'strata.scheme.read');
+        const schemes = await this.tx
+          .selectFrom('strata.schemes as s')
+          .select(['s.id', 's.name', 's.registration_no'])
+          .where('s.deleted_at', 'is', null)
+          .where((eb) => scopeWhere(eb, schemeScope, { scheme: 's.id' }))
+          .execute();
         summary = {
           schemeCount: schemes.length,
           schemes: schemes.slice(0, 10).map((s) => ({ id: s.id, name: s.name, registrationNo: s.registration_no })),
-          openArrearsCount: arrears.length,
-          openArrearsCents: arrears.reduce((sum, a) => sum + Number(a.balance_cents), 0),
         };
+        // Arrears figures only for callers who manage arrears, and only on the lots in their arrears scope.
+        if (can(p, 'strata.arrears.manage').allowed) {
+          const arrearsScope = scopeOf(p, 'strata.arrears.manage');
+          const arrears = await this.tx
+            .selectFrom('strata.arrears_cases as a')
+            .innerJoin('strata.lots as l', 'l.id', 'a.lot_id')
+            .select(['a.id', 'a.balance_cents'])
+            .where('a.status', 'in', ['open', 'referred'])
+            .where((eb) => scopeWhere(eb, arrearsScope, { scheme: 'l.scheme_id', lot: 'l.id' }))
+            .execute();
+          summary.openArrearsCount = arrears.length;
+          summary.openArrearsCents = arrears.reduce((sum, a) => sum + Number(a.balance_cents), 0);
+        }
       }
     } else if (tool === 'fm_work_order_summary') {
       if (!(p.products ?? []).includes('fm') || !can(p, 'fm.workorder.read').allowed) {
         status = 'forbidden';
         summary = { error: 'Missing fm license or fm.workorder.read permission' };
       } else {
-        const wos = await this.tx.selectFrom('fm.work_orders').select(['id', 'status', 'sla_state', 'priority']).execute();
+        // The same reach as GET /fm/work-orders (property/region/client scope, or a technician's own jobs).
+        const wos = await this.workOrders.listQuery('fm.workorder.read').execute();
         summary = {
           total: wos.length,
           open: wos.filter((w) => !['completed', 'verified', 'closed', 'cancelled'].includes(w.status)).length,
