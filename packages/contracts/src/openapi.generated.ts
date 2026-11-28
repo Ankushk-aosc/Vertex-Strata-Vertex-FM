@@ -11240,20 +11240,75 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Batch-apply offline technician events (idempotent per clientEventId) */
+        /** Apply a technician’s or contractor’s queued offline actions (FR-FM-10), in order, through the same rules as the online endpoints. Each clientEventId is applied at most once (a replay returns the stored outcome, duplicate=true); a rejected event is rolled back on its own and the rest still apply. Photos are sent online (evidence needs the upload first). */
         post: {
             parameters: {
                 query?: never;
-                header: {
-                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
-                        events?: Record<string, never>[];
+                        /** @description each clientEventId once per batch */
+                        events: ({
+                            /** Format: uuid */
+                            clientEventId: string;
+                            /** Format: uuid */
+                            workOrderId: string;
+                            /** Format: date-time */
+                            occurredAt?: string;
+                            /** @constant */
+                            type: "transition";
+                            /** @enum {string} */
+                            to: "accepted" | "declined" | "in_progress" | "on_hold" | "completed";
+                            reason?: string;
+                            note?: string;
+                            geo?: {
+                                lat: number;
+                                lng: number;
+                                accuracyM?: number;
+                            };
+                        } | {
+                            /** Format: uuid */
+                            clientEventId: string;
+                            /** Format: uuid */
+                            workOrderId: string;
+                            /** Format: date-time */
+                            occurredAt?: string;
+                            /** @constant */
+                            type: "check_in";
+                            geo?: {
+                                lat: number;
+                                lng: number;
+                                accuracyM?: number;
+                            };
+                        } | {
+                            /** Format: uuid */
+                            clientEventId: string;
+                            /** Format: uuid */
+                            workOrderId: string;
+                            /** Format: date-time */
+                            occurredAt?: string;
+                            /** @constant */
+                            type: "checklist";
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                done: boolean;
+                            }[];
+                        } | {
+                            /** Format: uuid */
+                            clientEventId: string;
+                            /** Format: uuid */
+                            workOrderId: string;
+                            /** Format: date-time */
+                            occurredAt?: string;
+                            /** @constant */
+                            type: "time_entry";
+                            minutes: number;
+                        })[];
                     };
                 };
             };
@@ -11263,8 +11318,24 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
+                    content: {
+                        "application/json": {
+                            results: components["schemas"]["FieldSyncResult"][];
+                            applied: number;
+                            rejected: number;
+                            duplicates: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.execute */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
                     content?: never;
                 };
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -11366,6 +11437,147 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/portal/requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer portal: a request with its status timeline and completion summary (photos, minutes on site) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PortalRequestDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.request.create */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/portal/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer portal: requests on properties whose work orders the caller may read (an fm_client’s client properties) plus those raised as the caller’s own contact; newest first (at most 200) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "submitted" | "triaged" | "converted" | "rejected" | "duplicate" | "closed";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PortalRequest"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.request.create */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        /** Customer portal: raise a request as the caller (source portal, requester = the caller’s contact). The property must be one the caller may raise requests for (otherwise 422, code NOT_FOUND at /propertyId, as for POST /fm/service-requests). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        propertyId: string;
+                        /** Format: uuid */
+                        locationId?: string;
+                        category: string;
+                        description: string;
+                        accessConsent?: {
+                            granted: boolean;
+                            window?: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Raised */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PortalRequestDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.request.create */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -14344,6 +14556,58 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @description One queued event’s outcome. duplicate = this clientEventId was seen before and its stored outcome is returned unchanged (nothing applied again). A rejected event carries the API error code and message. */
+        FieldSyncResult: {
+            /** Format: uuid */
+            clientEventId: string;
+            /** Format: uuid */
+            workOrderId: string;
+            /** @enum {string} */
+            status: "applied" | "rejected";
+            duplicate: boolean;
+            code: string | null;
+            detail: string | null;
+            workOrderStatus: string | null;
+        };
+        /** @description A service request as the customer portal shows it (SCR-261). */
+        PortalRequest: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: uuid */
+            propertyId: string;
+            propertyName: string;
+            category: string;
+            description: string;
+            /** @enum {string} */
+            status: "submitted" | "triaged" | "converted" | "rejected" | "duplicate" | "closed";
+            /** Format: date-time */
+            createdAt: string;
+            requestedByMe: boolean;
+            workOrder: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                status: string;
+                /** Format: date-time */
+                scheduledStart: string | null;
+                /** Format: date-time */
+                completedAt: string | null;
+            } | null;
+        };
+        PortalRequestDetail: components["schemas"]["PortalRequest"] & {
+            /** @description What happened and when; never who (actors) or where (check-in coordinates). */
+            timeline: {
+                /** Format: date-time */
+                at: string | null;
+                step: string;
+                detail: string | null;
+            }[];
+            completion: {
+                photos: number;
+                minutesOnSite: number;
+            } | null;
         };
     };
     responses: {
