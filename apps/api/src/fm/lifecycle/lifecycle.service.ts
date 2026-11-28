@@ -90,6 +90,21 @@ export class LifecycleService {
   }
 
   async createPlan(input: CreateAssetPlanInput) {
+    // BRD SF-07: a property plan needs that property in fm.assetplan.manage reach (404); a tenant-wide plan covers every
+    // asset, so it needs tenant scope (403, INFERRED: the documented rule names no status for this case).
+    const reach = scopeOf(currentContext()?.principal, 'fm.assetplan.manage');
+    if (input.propertyId) {
+      const prop = await this.tx
+        .selectFrom('fm.properties')
+        .select('id')
+        .where('id', '=', input.propertyId)
+        .where('deleted_at', 'is', null)
+        .where((eb) => scopeWhere(eb, reach, { property: 'id', region: 'region_id', client: 'client_id' }))
+        .executeTakeFirst();
+      if (!prop) throw Errors.notFound('Property not found');
+    } else if (!reach.all) {
+      throw Errors.forbidden('A tenant-wide asset plan needs tenant-wide access; give a propertyId');
+    }
     const escalationPct = input.escalationPct ?? 3.0;
     const escalationBps = Math.round(escalationPct * 100);
     let q = this.tx
