@@ -27,8 +27,11 @@ describe('Vertex Strata app', () => {
 
   it('owns the owner portal (protected) and pay links (public)', async () => {
     const auth = fakeAuth(null);
-    renderProduct(strataProduct, '/pay/tok123', auth, meApi(meFixture(['strata'], [])));
-    expect(await screen.findByRole('heading', { name: 'Pay levy' })).toBeTruthy();
+    // No session: the pay page still loads (the token authorises) and asks the API, which refuses an unknown token.
+    renderProduct(strataProduct, '/pay/tok123', auth, jsonFetch((req) => (apiPath(req) === '/pay/tok123' ? new Response(JSON.stringify({ title: 'Not found', status: 404 }), { status: 404, headers: { 'content-type': 'application/problem+json' } }) : ok({}))));
+    expect(await screen.findByRole('heading', { name: 'Pay your levy' })).toBeTruthy();
+    expect(await screen.findByText('This payment link is invalid or has expired')).toBeTruthy();
+    expect(auth.login).not.toHaveBeenCalled();
     cleanup();
     renderProduct(strataProduct, '/portal', auth, meApi(meFixture(['strata'], [])));
     await waitFor(() => expect(auth.login).toHaveBeenCalledWith('/portal'));

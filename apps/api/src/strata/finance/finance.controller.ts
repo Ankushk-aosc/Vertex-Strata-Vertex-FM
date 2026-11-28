@@ -18,6 +18,8 @@ import { Idempotent } from '../../core/idempotency';
 import { ZodPipe } from '../../core/validation';
 import { NotificationsModule } from '../../platform/notifications/notifications.controller';
 import { LedgerService } from '../ledger/ledger.service';
+import { PortalController } from '../portal/portal.controller';
+import { CHECKOUT, PortalService } from '../portal/portal.service';
 import { BankService } from './bank.service';
 import { FinanceService, verifyPayToken } from './finance.service';
 
@@ -259,8 +261,9 @@ export class LevyRunJob {
 
 @Module({
   imports: [NotificationsModule],
-  controllers: [FinanceController, PayLinkController],
-  providers: [LedgerService, FinanceService, BankService, PaymentsProvider, LevyRunJob],
+  // The owner portal (BACKEND_AUDIT M6) shares the pay-link charge rules and the payments provider.
+  controllers: [FinanceController, PayLinkController, PortalController],
+  providers: [LedgerService, FinanceService, BankService, PaymentsProvider, LevyRunJob, PortalService, { provide: CHECKOUT, useExisting: PaymentsProvider }],
   exports: [FinanceService, BankService, LevyRunJob],
 })
 export class FinanceModule {}
