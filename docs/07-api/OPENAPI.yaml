@@ -5999,6 +5999,118 @@ paths:
                       required: [id, name]
                 required: [data]
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /fm/technicians:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.assign
+      summary: Technicians in the caller’s reach (region scope; technicians without a region are seen tenant-wide only), with workload and availability on a date, by name (at most 500)
+      parameters:
+        - {name: trade, in: query, schema: {type: string}}
+        - {name: regionId, in: query, schema: {type: string, format: uuid}}
+        - {name: active, in: query, schema: {type: string, enum: ['true', 'false']}}
+        - name: date
+          in: query
+          schema: &a43 {type: string, format: date}
+          description: The local date for availability; defaults to today (tenant timezone)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [date, data]
+                properties: {date: *a43, data: {type: array, items: {$ref: '#/components/schemas/Technician'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No fm.workorder.assign}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    post:
+      tags: [FM]
+      x-permission: fm.workorder.assign
+      summary: 'Create the technician profile of a technician-role member (422 NOT_A_TECHNICIAN; 409 TECHNICIAN_EXISTS: one per user). The region must be in reach (422 UNKNOWN_REGION; region-scoped callers must give one: REGION_REQUIRED); the calendar must exist (UNKNOWN_CALENDAR).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userId, trades, hourlyRateCents]
+              properties:
+                userId: {type: string, format: uuid}
+                trades: {type: array, items: {type: string, minLength: 1, maxLength: 50}, minItems: 1, maxItems: 20}
+                hourlyRateCents: {type: integer, minimum: 0, maximum: 10000000}
+                regionId: &a43 {type: [string, 'null'], format: uuid}
+                calendarId: *a43
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Technician'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No fm.workorder.assign}
+        '409': {description: TECHNICIAN_EXISTS}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /fm/technician-candidates:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.assign
+      summary: Technician-role members of the tenant who have no technician profile yet
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [userId, name, email]
+                      properties: {userId: {type: string, format: uuid}, name: {type: string}, email: {type: [string, 'null']}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No fm.workorder.assign}
+  /fm/technicians/{id}:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.assign
+      summary: A technician with workload and availability on a date
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - name: date
+          in: query
+          schema: {type: string, format: date}
+          description: The local date for availability; defaults to today (tenant timezone)
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Technician'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No fm.workorder.assign}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    patch:
+      tags: [FM]
+      x-permission: fm.workorder.assign
+      summary: Change trades, rate, region, calendar or active. An inactive technician cannot be assigned; their history stays.
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                trades: {type: array, items: {type: string, minLength: 1, maxLength: 50}, minItems: 1, maxItems: 20}
+                hourlyRateCents: {type: integer, minimum: 0, maximum: 10000000}
+                regionId: &a44 {type: [string, 'null'], format: uuid}
+                calendarId: *a44
+                active: {type: boolean}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Technician'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No fm.workorder.assign}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /fm/locations/{id}:
     patch:
       tags: [FM]
@@ -7525,3 +7637,48 @@ components:
               total: {anyOf: [*a38, {type: 'null'}]}
         total: {anyOf: [*a38, {type: 'null'}]}
         notes: {type: array, items: {type: string}}
+    Technician:
+      type: object
+      description: 'An in-house FM technician (FR-FM-11): a technician-role user with trades, hourly rate (costing), region and business calendar. workload counts live assignments (offered or accepted) and jobs in progress; availability is for one local date: the calendar’s working minutes, the minutes booked by live scheduled assignments, and available = working time left (null when the technician has no calendar).'
+      required:
+        - id
+        - userId
+        - name
+        - email
+        - trades
+        - hourlyRateCents
+        - regionId
+        - regionName
+        - calendarId
+        - calendarName
+        - active
+        - workload
+        - availability
+        - createdAt
+        - updatedAt
+      properties:
+        id: &a41 {type: string, format: uuid}
+        userId: *a41
+        name: {type: string}
+        email: {type: [string, 'null']}
+        trades: {type: array, items: {type: string}}
+        hourlyRateCents: {type: integer}
+        regionId: &a42 {type: [string, 'null'], format: uuid}
+        regionName: {type: [string, 'null']}
+        calendarId: *a42
+        calendarName: {type: [string, 'null']}
+        active: {type: boolean}
+        workload:
+          type: object
+          required: [openAssignments, inProgress]
+          properties: {openAssignments: {type: integer}, inProgress: {type: integer}}
+        availability:
+          type: object
+          required: [date, workingMinutes, bookedMinutes, available]
+          properties:
+            date: {type: string, format: date}
+            workingMinutes: {type: [integer, 'null']}
+            bookedMinutes: {type: integer}
+            available: {type: [boolean, 'null']}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
