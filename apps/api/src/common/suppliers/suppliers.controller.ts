@@ -4,6 +4,7 @@
  */
 import { Body, Controller, Get, HttpCode, Inject, Module, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { StepUpMfa } from '../../auth/mfa';
 import { Permission } from '../../auth/rbac/rbac';
 import type { AppConfig } from '../../config';
 import { APP_CONFIG } from '../../core/config.module';
@@ -68,6 +69,7 @@ export class SuppliersController {
 
   @Put('suppliers/:id/bank-details')
   @Permission('supplier.manage')
+  @StepUpMfa()
   bank(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(bankSchema)) body: z.infer<typeof bankSchema>) {
     return this.tenantTx.run(() => this.suppliers.setBankDetails(id, body));
   }

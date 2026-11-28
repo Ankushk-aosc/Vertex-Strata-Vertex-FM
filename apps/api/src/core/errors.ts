@@ -14,6 +14,10 @@ export const ERROR_TITLES = {
   FORBIDDEN: 'Forbidden',
   /** FT-SH-01: the tenant does not license the product whose route was called. */
   PRODUCT_NOT_LICENSED: 'Product not licensed',
+  /** P0-05: a staff account called without MFA evidence in its token. */
+  MFA_REQUIRED: 'Two-step verification required',
+  /** P0-05: a sensitive action needs MFA within the last 15 minutes. */
+  STEP_UP_MFA_REQUIRED: 'Recent two-step verification required',
   NOT_FOUND: 'Not found',
   VERSION_CONFLICT: 'Version conflict',
   IDEMPOTENCY_KEY_REUSED: 'Idempotency key reused',

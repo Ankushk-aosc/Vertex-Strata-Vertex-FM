@@ -44,13 +44,21 @@ export function isSsoToken(claims: AccessTokenClaims): boolean {
   return Array.isArray(claims.amr) && claims.amr.includes('sso');
 }
 
-/** True when the token carries MFA evidence within the step-up freshness window (15 min). */
-export function hasStepUpMfa(claims: AccessTokenClaims, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
+/** True when the token carries MFA evidence (amr otp/mfa/webauthn/..., or an MFA acr), of any age. */
+export function hasMfa(claims: AccessTokenClaims): boolean {
   const hasAmr = Array.isArray(claims.amr) && claims.amr.some((m) => MFA_AMR.has(m));
   const hasAcr = typeof claims.acr === 'string' && /mfa|aal2|otp/i.test(claims.acr);
-  if (!hasAmr && !hasAcr) return false;
-  if (typeof claims.auth_time === 'number' && nowSeconds - claims.auth_time > STEP_UP_MAX_AGE_SECONDS) return false;
-  return true;
+  return hasAmr || hasAcr;
+}
+
+/** True when the user authenticated within the step-up window (15 min). A token without auth_time is never fresh. */
+export function isFreshAuth(claims: AccessTokenClaims, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
+  return typeof claims.auth_time === 'number' && nowSeconds - claims.auth_time <= STEP_UP_MAX_AGE_SECONDS;
+}
+
+/** True when the token carries MFA evidence within the step-up freshness window (15 min, auth_time required). */
+export function hasStepUpMfa(claims: AccessTokenClaims, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
+  return hasMfa(claims) && isFreshAuth(claims, nowSeconds);
 }
 
 /**
