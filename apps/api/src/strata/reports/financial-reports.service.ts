@@ -354,8 +354,7 @@ export class FinancialReportsService {
     const scheme = await this.scheme(schemeId);
     const asAt = q.asAt ?? (await this.today());
     const bal = await this.accountBalances(schemeId, { asAt, byFund: true });
-    const FUNDS = ['admin', 'capital_works', 'unassigned'] as const;
-    const fundOf = (f: unknown): (typeof FUNDS)[number] => (f === 'admin' || f === 'capital_works' ? f : 'unassigned');
+    const fundOf = (f: unknown): 'admin' | 'capital_works' | 'unassigned' => (f === 'admin' || f === 'capital_works' ? f : 'unassigned');
     const blank = () => ({ admin: 0, capital_works: 0, unassigned: 0 });
     const byAccount = new Map<string, { code: string; name: string; type: string; v: ReturnType<typeof blank> }>();
     const surplus = blank();
