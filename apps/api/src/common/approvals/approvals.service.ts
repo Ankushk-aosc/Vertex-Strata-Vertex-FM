@@ -60,15 +60,33 @@ export const approvalDto = (r: Row, currency = 'AUD') => ({
   context: r.context,
 });
 
-/** Does the assignment cover the approver scope? Tenant-wide assignments cover every scope. */
-function covers(a: RoleGrant, s: ApproverScope) {
+/**
+ * A committee member approves for its own scheme's committee only (RBAC.md strata.invoice.approve "scheme, routed";
+ * BRD SF-14 follow-up). With a tenant-wide assignment (the default for portal users) that is the schemes where the user
+ * holds a current committee membership through their contact, not every scheme in the tenant.
+ */
+export const COMMITTEE_ROLE = 'committee_member';
+
+/** Schemes where the user currently sits on the committee (current membership through a contact linked to the user). */
+const committeeSchemesSql = (userId: string | ReturnType<typeof sql.ref>) => sql`(
+  SELECT cm.scheme_id FROM strata.committee_memberships cm JOIN platform.contacts c ON c.id = cm.contact_id
+  WHERE c.user_id = ${userId} AND c.deleted_at IS NULL AND cm.valid_from <= current_date AND (cm.valid_to IS NULL OR cm.valid_to >= current_date))`;
+
+/**
+ * Does the assignment cover the approver scope? Tenant-wide assignments cover every scope, except a tenant-wide
+ * committee member: it covers a scheme's request only when it is on that scheme's committee (`committeeSchemes`).
+ */
+function covers(a: RoleGrant, s: ApproverScope, committeeSchemes: ReadonlySet<string>) {
   if (!s.roles.includes(a.role)) return false;
-  if (a.scopeType === 'tenant') return true;
+  if (a.scopeType === 'tenant') {
+    if (a.role !== COMMITTEE_ROLE) return true;
+    return s.scopeType === 'scheme' && Boolean(s.scopeId) && committeeSchemes.has(s.scopeId!);
+  }
   return s.scopeType !== 'tenant' && a.scopeType === s.scopeType && a.scopeId === s.scopeId;
 }
 
-export function qualifying(principal: Principal | undefined, s: ApproverScope) {
-  return (principal?.roles ?? []).filter((a) => covers(a, s));
+export function qualifying(principal: Principal | undefined, s: ApproverScope, committeeSchemes: ReadonlySet<string> = new Set()) {
+  return (principal?.roles ?? []).filter((a) => covers(a, s, committeeSchemes));
 }
 
 @Injectable()
@@ -93,6 +111,14 @@ export class ApprovalsService {
     return currentContext()?.principal;
   }
 
+  /** The caller's committee schemes, loaded only when it holds a tenant-wide committee_member assignment. */
+  private async committeeSchemes(): Promise<Set<string>> {
+    const p = this.principal;
+    if (!p?.actorId || !(p.roles ?? []).some((g) => g.role === COMMITTEE_ROLE && g.scopeType === 'tenant')) return new Set();
+    const rows = await sql<{ scheme_id: string }>`SELECT scheme_id FROM ${committeeSchemesSql(p.actorId)} AS x`.execute(this.tx);
+    return new Set(rows.rows.map((r) => r.scheme_id));
+  }
+
   private async currency() {
     const t = await this.tx.selectFrom('platform.tenants').select('currency').where('id', '=', this.tenantTx.currentTenantId()).executeTakeFirst();
     return ((t?.currency as string) ?? 'AUD').trim();
@@ -108,6 +134,12 @@ export class ApprovalsService {
       .where('r.role', 'in', s.roles)
       .where('m.status', '=', 'active')
       .where((eb) => eb.or([eb('r.scope_type', '=', 'tenant'), ...(s.scopeType !== 'tenant' ? [eb.and([eb('r.scope_type', '=', s.scopeType), eb('r.scope_id', '=', s.scopeId!)])] : [])]))
+      // A tenant-wide committee member is notified only about its own committee's scheme (SF-14 follow-up).
+      .where(
+        s.scopeType === 'scheme' && s.scopeId
+          ? sql<boolean>`NOT (r.role = ${COMMITTEE_ROLE} AND r.scope_type = 'tenant') OR ${s.scopeId}::uuid IN ${committeeSchemesSql(sql.ref('m.user_id'))}`
+          : sql<boolean>`NOT (r.role = ${COMMITTEE_ROLE} AND r.scope_type = 'tenant')`,
+      )
       .execute();
     return rows.map((r) => r.user_id as string);
   }
@@ -153,7 +185,9 @@ export class ApprovalsService {
       if (p?.actorId) ors.push(sql<boolean>`a.requested_by = ${p.actorId}::uuid`);
       for (const g of p?.roles ?? []) {
         const roleMatch = sql<boolean>`a.approver_scope->'roles' ? ${g.role}`;
-        if (g.scopeType === 'tenant') ors.push(roleMatch);
+        if (g.scopeType === 'tenant' && g.role === COMMITTEE_ROLE && p?.actorId)
+          ors.push(sql<boolean>`(${roleMatch} AND a.approver_scope->>'scopeType' = 'scheme' AND (a.approver_scope->>'scopeId')::uuid IN ${committeeSchemesSql(p.actorId)})`);
+        else if (g.scopeType === 'tenant') ors.push(roleMatch);
         else ors.push(sql<boolean>`(${roleMatch} AND a.approver_scope->>'scopeType' = ${g.scopeType} AND a.approver_scope->>'scopeId' = ${g.scopeId ?? ''})`);
       }
       return eb.or(ors);
@@ -165,7 +199,8 @@ export class ApprovalsService {
     if (opts.status) q = q.where('a.status', '=', opts.status);
     const rows = await q.orderBy('a.created_at', 'desc').limit(200).execute();
     const currency = await this.currency();
-    const out = rows.filter((r) => !opts.mine || qualifying(this.principal, r.approver_scope as ApproverScope).length > 0);
+    const committee = await this.committeeSchemes();
+    const out = rows.filter((r) => !opts.mine || qualifying(this.principal, r.approver_scope as ApproverScope, committee).length > 0);
     return out.map((r) => approvalDto(r, currency));
   }
 
@@ -185,7 +220,7 @@ export class ApprovalsService {
     if (r.status !== 'pending') throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: `The approval request is already ${r.status}` });
     const scope = r.approver_scope as ApproverScope;
     const permission = SUBJECT_PERMISSION[r.subject_type as SubjectType];
-    const grants = qualifying(this.principal, scope);
+    const grants = qualifying(this.principal, scope, await this.committeeSchemes());
     if (!grants.length || !can(this.principal, permission, undefined, true).allowed) throw Errors.forbidden('You are not an approver for this request');
     if (decision === 'approve') {
       const limits = grants.map((g) => g.approvalLimitCents);
