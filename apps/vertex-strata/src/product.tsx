@@ -11,6 +11,7 @@ import { OwnersPage, SchemeDetailPage, SchemesPage } from './schemes';
 import { LedgerPage } from './ledger';
 import { BankingPage, InvoicesPage, ReceiptsPage } from './strata-screens';
 import { CommsPage } from './comms';
+import { InsurancePage } from './insurance';
 import { MeetingsPage } from './meetings';
 import { WorksPage } from './works';
 
@@ -33,6 +34,7 @@ export const strataProduct: ProductDefinition = {
         { label: 'Works', to: '/app/strata/works', icon: 'wrench', anyOf: ['strata.workorder.manage'] },
         { label: 'Meetings', to: '/app/strata/meetings', icon: 'calendar', anyOf: ['strata.meeting.manage'] },
         { label: 'Comms', to: '/app/strata/comms', icon: 'megaphone', anyOf: ['strata.campaign.send'] },
+        { label: 'Insurance & compliance', to: '/app/strata/insurance', icon: 'shield', anyOf: ['strata.insurance.manage'] },
         { label: 'Reports', to: '/app/strata/reports', icon: 'report', anyOf: ['strata.report.run'] },
         { label: 'Ledger', to: '/app/strata/ledger', icon: 'ledger', anyOf: ['strata.ledger.read'] },
       ],
@@ -52,6 +54,7 @@ export const strataProduct: ProductDefinition = {
       appPage(parents, '/strata/works', WorksPage),
       appPage(parents, '/strata/meetings', MeetingsPage),
       appPage(parents, '/strata/comms', CommsPage),
+  appPage(parents, '/strata/insurance', InsurancePage),
       appPage(parents, '/strata/reports', AgedDebtorsPage),
       appPage(parents, '/strata/ledger', LedgerPage),
       appPage(parents, '/common/approvals', ApprovalsPage),

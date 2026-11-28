@@ -18,6 +18,7 @@ import { APPROVAL_EXPIRY_JOB, ApprovalExpiryJob, ApprovalsModule } from './commo
 import { FmModule } from './fm/fm.module';
 import { PPM_GENERATOR_JOB, PpmGeneratorJob } from './fm/ppm/ppm.service';
 import { ARREARS_JOB, ArrearsEscalationJob } from './strata/arrears/arrears.service';
+import { INSURANCE_REMINDERS_JOB, InsuranceRemindersJob } from './strata/insurance/insurance.service';
 import { FinanceModule, LEVY_RUN_JOB, LevyRunJob } from './strata/finance/finance.controller';
 import { StrataModule } from './strata/strata.module';
 import { InviteEmailConsumer } from './platform/notifications/invite-email.consumer';
@@ -40,6 +41,7 @@ export const SCHEDULED_JOBS: JobSpec[] = [
   { name: ARREARS_JOB, schedule: { dailyAt: '02:30', timeZone: 'Australia/Brisbane' } },
   { name: PPM_GENERATOR_JOB, schedule: { dailyAt: '03:00', timeZone: 'Australia/Brisbane' } },
   { name: INVARIANTS_JOB, schedule: { dailyAt: '03:30', timeZone: 'Australia/Brisbane' } },
+  { name: INSURANCE_REMINDERS_JOB, schedule: { dailyAt: '04:00', timeZone: 'Australia/Brisbane' } },
 ];
 /** Handlers for scheduled jobs, by job name (filled in main() from the DI container). */
 export const JOB_HANDLERS = new Map<string, (at: Date) => Promise<unknown>>();
@@ -67,6 +69,8 @@ async function main(): Promise<void> {
   JOB_HANDLERS.set(ppm.name, () => ppm.run());
   const invariants = app.get(InvariantsJob);
   JOB_HANDLERS.set(invariants.name, () => invariants.run());
+  const insurance = app.get(InsuranceRemindersJob);
+  JOB_HANDLERS.set(insurance.name, (at) => insurance.run(at));
   const clock = app.get<Clock>(CLOCK);
   const connection = redisConnection(config.REDIS_URL);
   const jobs = new Queue(JOBS_QUEUE_NAME, { connection });

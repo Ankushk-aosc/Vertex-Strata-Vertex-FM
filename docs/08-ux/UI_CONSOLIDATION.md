@@ -61,7 +61,7 @@ Rules kept from CLAUDE.md: no mock data presented as real, no fake integrations,
 |---|---|---|
 | `StrataDashboard` (hero, KPIs, Recharts trends) | `dashboard.tsx` `StrataDashboardPage` (real `/strata/dashboard`) | **Restyle** with KPI tiles from the real response. Trend charts only for series the API returns; the ZIP's 6M/1Y/2Y trends come from demo fallbacks. |
 | `AgedDebtors` (CSV export, live indicator) | `dashboard.tsx` `AgedDebtorsPage` | **Restyle.** CSV comes from the API's own `format=csv`, not a client-built Blob. |
-| `PropertyManagement` schemes / roll / lots | `schemes.tsx` | **Restyle.** Compliance and insurance tabs: **reject for now**, no insurance/compliance register API (PLANNED). |
+| `PropertyManagement` schemes / roll / lots | `schemes.tsx` | **Restyle.** Compliance and insurance tabs: **reject for now** as scheme tabs; the register API now exists (BACKEND_AUDIT M5) and has its own screen, Strata → Insurance & compliance (`insurance.tsx`). |
 | `FinancialManagement` budgets, levies, receipts, bank rec, arrears, invoices, GL | `levies-arrears.tsx`, `strata-screens.tsx`, `ledger.tsx` | **Restyle** each real screen. |
 | `TermDeposits` | none | **Reject for now:** no term-deposit API (PLANNED). |
 | `OperationsManagement` works, suppliers, meetings | menu items Works, Meetings; shared Suppliers | **Reject for now:** no works or meetings API. Suppliers screen belongs to the shared section, built on the real supplier API in a later step. |

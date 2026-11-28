@@ -23,6 +23,7 @@ Paths: `FE-S` = `apps/vertex-strata/src`, `FE-F` = `apps/vertex-fm/src`, `API` =
 | M2 | M-02 | `test/db/strata-works.test.ts` (flow, BR-ST-17, committee approve and reject, BR-SUP-01, invoice auto-approval, contractor and tenant isolation), `src/strata/works/works.rules.test.ts`, `apps/vertex-strata/src/works.test.tsx`; isolation.test.ts TEN-01 now covers quote requests and strata works orders |
 | M3 | M-03 | `test/db/strata-meetings.test.ts` (lifecycle, notice period, quorum, owner and proxy votes, BR-ST-19 tallies, secret ballot audit, staff-recorded votes, scheme and tenant isolation), `src/strata/meetings/meetings.rules.test.ts`, `apps/vertex-strata/src/meetings.test.tsx`; isolation.test.ts TEN-01 covers meetings and motions |
 | M4 | M-04 | `test/db/strata-comms.test.ts` (live audience and merge fields, BR-ST-21 test-before-send, opt-outs vs statutory, wall posting, reports, auto-hide, moderation, committee wall, scheme and tenant isolation), `src/strata/comms/comms.rules.test.ts`, `apps/vertex-strata/src/comms.test.tsx`; isolation.test.ts TEN-01 covers campaigns |
+| M5 (insurance & compliance) | M-05 | `test/db/strata-insurance.test.ts` (validation, derived status, the expiring register, BR-ST-22 / FT-ST-30 renewal task at once and from the daily job, once, scheme window override, renewal once, compliance reminders, completion with the next occurrence, RBAC on the endpoint incl. auditor read-only and scheme scope, tenant isolation and forced RLS), `src/strata/insurance/insurance.rules.test.ts`, `apps/vertex-strata/src/insurance.test.tsx`; isolation.test.ts TEN-01 covers insurance policies and compliance items. Term deposits: not built (see M-05 notes) |
 
 M1 notes:
 - `POST /strata/payments` and `POST /strata/charges` now require `Idempotency-Key` (kept 168 h), and `POST /strata/arrears-cases/{id}/refer` requires it too (24 h).
@@ -73,7 +74,18 @@ M-04 notes:
 - Screen: Strata → Comms (campaigns and wall moderation). Owner and occupier wall screens are the owner portal's (M6).
 - Not built: suppliers as an audience, signatures, the arrears-level audience filter, open / click statistics, background sending for large audiences (sending happens in the request).
 
-Still open: S6; M5–M16; T2, T5–T8.
+M-05 notes (insurance & compliance register; term deposits not built):
+- Staff holding strata.insurance.manage (strata manager and accountant; the auditor holds it read only, so the API refuses its writes with 403): insurance policies per scheme (insurer, policy number, type, sum insured, premium, start and end with end after start, certificate document, notes) and compliance items per scheme (e.g. the annual fire safety statement: type, due date, evidence document, notes). A certificate or evidence document must be a live, not infected document of the tenant.
+- Status is derived from the dates, never stored: policies pending / active / expiring / expired / renewed; compliance items open / due_soon / overdue / completed. GET /strata/insurance-policies?status=expiring is WF-27's expiring-policies report across every scheme in reach; GET /strata/compliance-items does the same for obligations.
+- BR-ST-22 / FT-ST-30: a renewal task (platform.tasks, source automation, rule insurance.renewal) is created 60 days before a policy ends (scheme override settings.insurance.renewalDays). A write creates it at once (a policy recorded with 59 days left has its task straight away); the daily insurance-reminders job (04:00 Brisbane) creates the rest as dates come into the window. One task per policy: moving the end out of the window cancels an open one, renewing marks it done, and one staff closed is not recreated. "Today" is the tenant's local date, as for arrears.
+- Renewing records the replacement policy (insurer, type and amounts default to the old one; start defaults to its end), links it (renewed_from_id, unique) and marks the old one renewed. A policy renews once (409 ALREADY_RENEWED).
+- Compliance reminders work the same way (rule compliance.reminder). FR-ST-26 asks for reminders but names no period, so the same 60 days is used (INFERRED; scheme override settings.compliance.reminderDays). Completing an item closes its reminder and can schedule the next occurrence (nextDueDate); completed items are read-only.
+- Migration 0019 links renewals and tasks, adds notes, audit columns and timestamps, document foreign keys and the compliance state CHECK; both tables already had forced RLS (baseline loop).
+- Screen: Strata → Insurance & compliance (needs attention across schemes, then per scheme the policies with record and renew, and the compliance items with record and complete).
+- Not built: e-mail reminders (the task appears in the shared task list), insurer integrations, certificate-of-currency generation, premium invoicing or ledger postings (premiums are paid through supplier invoices).
+- Term deposits: BLOCKED, not built. PRODUCT_SCOPE.md and KNOWN_LIMITATIONS.md exclude them from the POC and FUTURE_BACKLOG.md holds them as BL-07 (EV-049). They would also add investment money and ledger postings (account 1010), which need their own approved step. Missing piece: the product owner bringing BL-07 into scope with its rules (deposit, maturity, interest, rollover and how each posts to the trust ledger).
+
+Still open: S6; M5 (term deposits only, out of scope until the product owner brings BL-07 in); M6–M16; T2, T5–T8.
 
 ## Summary
 

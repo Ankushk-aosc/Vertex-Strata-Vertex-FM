@@ -5009,6 +5009,620 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strata/schemes/{id}/insurance-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A scheme’s insurance policies, latest end first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePolicy"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Record a policy (end after start: 422 END_BEFORE_START; documentId must be a live, clean document: 422 UNKNOWN_DOCUMENT / DOCUMENT_INFECTED). Inside the renewal window the BR-ST-22 task is created at once. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        insurer: string;
+                        policyNo: string;
+                        type: string;
+                        sumInsuredCents?: number | null;
+                        premiumCents?: number | null;
+                        /** Format: date */
+                        startDate: string;
+                        /** Format: date */
+                        endDate: string;
+                        /** Format: uuid */
+                        documentId?: string | null;
+                        notes?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InsurancePolicy"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/insurance-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The insurance register across every scheme in the caller’s reach, soonest end first (at most 1000); status=expiring is the expiring-policies report */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "pending" | "active" | "expiring" | "expired" | "renewed";
+                    schemeId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePolicy"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/insurance-policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A policy */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InsurancePolicy"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct a policy. Its renewal task follows the end date: created inside the window, cancelled when moved out, due date kept in step. */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        insurer?: string;
+                        policyNo?: string;
+                        type?: string;
+                        sumInsuredCents?: number | null;
+                        premiumCents?: number | null;
+                        /** Format: date */
+                        startDate?: string;
+                        /** Format: date */
+                        endDate?: string;
+                        /** Format: uuid */
+                        documentId?: string | null;
+                        notes?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InsurancePolicy"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/strata/insurance-policies/{id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the replacement policy (insurer, type and amounts default to the old one; start defaults to its end). The old policy becomes renewed and its renewal task done. A policy renews once: 409 ALREADY_RENEWED. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        insurer?: string;
+                        policyNo: string;
+                        type?: string;
+                        sumInsuredCents?: number | null;
+                        premiumCents?: number | null;
+                        /** Format: date */
+                        startDate?: string;
+                        /** Format: date */
+                        endDate: string;
+                        /** Format: uuid */
+                        documentId?: string;
+                        notes?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Renewed */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            previous: components["schemas"]["InsurancePolicy"];
+                            policy: components["schemas"]["InsurancePolicy"];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                /** @description ALREADY_RENEWED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/compliance-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A scheme’s compliance items, soonest due first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["ComplianceItem"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Record a compliance obligation; inside the reminder window its reminder task is created at once */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        type: string;
+                        /** Format: date */
+                        dueDate: string;
+                        /** Format: uuid */
+                        documentId?: string | null;
+                        notes?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceItem"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/compliance-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compliance items across every scheme in the caller’s reach, soonest due first (at most 1000) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "open" | "due_soon" | "overdue" | "completed";
+                    schemeId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["ComplianceItem"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/compliance-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A compliance item */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceItem"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change an open item (completed ones are read-only: 409 INVALID_STATE); its reminder task follows the due date */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        type?: string;
+                        /** Format: date */
+                        dueDate?: string;
+                        /** Format: uuid */
+                        documentId?: string | null;
+                        notes?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceItem"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/strata/compliance-items/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete an item with its evidence; its reminder task is done. nextDueDate (after this due date: 422 NEXT_NOT_LATER) schedules the next occurrence. 409 INVALID_STATE when already completed. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        documentId?: string;
+                        notes?: string;
+                        /** Format: date */
+                        nextDueDate?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            item: components["schemas"]["ComplianceItem"];
+                            next: components["schemas"]["ComplianceItem"] | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/strata/wall-posts/{id}/report": {
         parameters: {
             query?: never;
@@ -12519,6 +13133,68 @@ export interface components {
             createdAt: string;
             hidden?: boolean;
             reportCount?: number;
+        };
+        /** @description Strata insurance policy (WF-27). status is derived from the dates: pending (not started), active, expiring (inside the renewal window: renewalWindowDays, default 60, scheme settings.insurance.renewalDays), expired, renewed (replaced by renewedById). BR-ST-22: renewalTaskId is the renewal task created once the policy is inside the window. */
+        InsurancePolicy: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            schemeName: string;
+            insurer: string;
+            policyNo: string;
+            /** @description e.g. Building, Public liability, Office bearers (free text) */
+            type: string;
+            sumInsuredCents: number | null;
+            premiumCents: number | null;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            /** @enum {string} */
+            status: "pending" | "active" | "expiring" | "expired" | "renewed";
+            /** @description days from today (tenant timezone) to the end date; negative once ended */
+            daysToExpiry: number;
+            renewalWindowDays: number;
+            /** Format: uuid */
+            documentId: string | null;
+            notes: string | null;
+            /** Format: uuid */
+            renewedFromId: string | null;
+            /** Format: uuid */
+            renewedById: string | null;
+            /** Format: uuid */
+            renewalTaskId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description Strata compliance obligation, e.g. the annual fire safety statement (WF-27). status is derived: open, due_soon (inside the reminder window: reminderWindowDays, default 60 (INFERRED), scheme settings.compliance.reminderDays), overdue, completed. reminderTaskId is the reminder task created once inside the window. */
+        ComplianceItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            schemeName: string;
+            type: string;
+            /** Format: date */
+            dueDate: string;
+            /** @enum {string} */
+            status: "open" | "due_soon" | "overdue" | "completed";
+            daysToDue: number;
+            reminderWindowDays: number;
+            /** Format: uuid */
+            documentId: string | null;
+            notes: string | null;
+            /** Format: uuid */
+            reminderTaskId: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
     };
     responses: {
