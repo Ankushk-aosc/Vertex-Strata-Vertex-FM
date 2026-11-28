@@ -33,7 +33,9 @@ export async function startTestIssuer(): Promise<TestIssuer> {
     jwksUrl: `http://127.0.0.1:${port}/certs`,
     otherKey: other.privateKey,
     sign: (claims, opts = {}) =>
-      new SignJWT({ typ: opts.typ ?? 'Bearer', ...claims })
+      // Like a Keycloak login with TOTP (P0-05): MFA evidence and a fresh auth_time unless the claims say otherwise
+      // (pass amr / auth_time: undefined to sign a token without them).
+      new SignJWT({ typ: opts.typ ?? 'Bearer', amr: ['pwd', 'otp'], auth_time: Math.floor(Date.now() / 1000), ...claims })
         .setProtectedHeader({ alg: 'RS256', kid: 'test-key' })
         .setIssuer(opts.iss ?? ISSUER)
         .setAudience(opts.aud ?? AUDIENCE)

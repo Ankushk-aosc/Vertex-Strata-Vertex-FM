@@ -27,11 +27,12 @@ export function meFixture(products: string[], permissions: string[], roles = [{ 
   } as Me;
 }
 
-export function fakeAuth(session: Session | null, returnTo = '/app'): Auth & { login: ReturnType<typeof vi.fn> } {
+export function fakeAuth(session: Session | null, returnTo = '/app'): Auth & { login: ReturnType<typeof vi.fn>; verify: ReturnType<typeof vi.fn> } {
   return {
     session: vi.fn(async () => session),
     login: vi.fn(async () => {}),
     completeLogin: vi.fn(async () => returnTo),
+    verify: vi.fn(async () => {}),
     refresh: vi.fn(async () => {}),
     logout: vi.fn(async () => {}),
   };

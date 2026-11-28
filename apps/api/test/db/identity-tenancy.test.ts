@@ -112,7 +112,8 @@ describe('GAP-01: Tenant lifecycle, config, step-up MFA & RBAC-N08', () => {
     const mgrToken = await issuer.sign({ sub: tenantAdminA.subject, tid: tenantA });
     expect((await call('GET', '/platform/tenants', { token: mgrToken })).statusCode).toBe(403);
 
-    const adminNoMfa = await issuer.sign({ sub: platformAdminA.subject, tid: tenantA });
+    // MFA 20 minutes old: enough for the staff baseline (P0-05), too old for step-up.
+    const adminNoMfa = await issuer.sign({ sub: platformAdminA.subject, tid: tenantA, amr: ['pwd', 'otp'], auth_time: Math.floor(Date.now() / 1000) - 20 * 60 });
     const slug = `m02-co-${randomUUID().slice(0, 6)}`;
     const created = await call('POST', '/platform/tenants', {
       token: adminNoMfa,

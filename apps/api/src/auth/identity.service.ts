@@ -5,7 +5,7 @@ import { APP_CONFIG } from '../core/config.module';
 import { DB, TenantTransaction } from '../core/database';
 import { Errors } from '../core/errors';
 import type { Db, Principal, RoleGrant } from '../core/request-context';
-import { type AccessTokenClaims, hasStepUpMfa, isSsoToken } from './jwt-verifier';
+import { type AccessTokenClaims, hasMfa, hasStepUpMfa, isFreshAuth, isSsoToken } from './jwt-verifier';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -52,14 +52,15 @@ export class IdentityService {
     if (!tenantId || !UUID.test(tenantId)) throw Errors.unauthenticated('The token has no active tenant', true);
 
     const isSso = isSsoToken(claims);
-    const mfaVerified = hasStepUpMfa(claims);
+    const mfa = hasMfa(claims);
+    const mfaVerified = isSso ? isFreshAuth(claims) : hasStepUpMfa(claims);
     const key = `${claims.sub}|${tenantId}`;
     const hit = this.cache.get(key);
     if (hit && hit.expiresAt > Date.now()) {
       if (ssoRequiredForUser(hit.sso, hit.email) && !isSso) {
         throw Errors.unauthenticated('Local password login is disabled for this SSO domain', true);
       }
-      return { ...hit.principal, mfaVerified, isSso };
+      return { ...hit.principal, mfa, mfaVerified, isSso };
     }
 
     const tenant = (
@@ -118,7 +119,7 @@ export class IdentityService {
     if (this.config.AUTH_ROLE_CACHE_SECONDS > 0) {
       this.cache.set(key, { principal: base, sso, email: user.email, expiresAt: Date.now() + this.config.AUTH_ROLE_CACHE_SECONDS * 1000 });
     }
-    return { ...base, mfaVerified, isSso };
+    return { ...base, mfa, mfaVerified, isSso };
   }
 
   /** Drops cached principals for a Keycloak subject (after a tenant switch). */
