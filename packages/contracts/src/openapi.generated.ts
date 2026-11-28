@@ -11655,6 +11655,256 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fm/technicians": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Technicians in the caller’s reach (region scope; technicians without a region are seen tenant-wide only), with workload and availability on a date, by name (at most 500) */
+        get: {
+            parameters: {
+                query?: {
+                    trade?: string;
+                    regionId?: string;
+                    active?: "true" | "false";
+                    /** @description The local date for availability; defaults to today (tenant timezone) */
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            date: string;
+                            data: components["schemas"]["Technician"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.assign */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        /** Create the technician profile of a technician-role member (422 NOT_A_TECHNICIAN; 409 TECHNICIAN_EXISTS: one per user). The region must be in reach (422 UNKNOWN_REGION; region-scoped callers must give one: REGION_REQUIRED); the calendar must exist (UNKNOWN_CALENDAR). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        userId: string;
+                        trades: string[];
+                        hourlyRateCents: number;
+                        /** Format: uuid */
+                        regionId?: string | null;
+                        /** Format: uuid */
+                        calendarId?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Technician"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.assign */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description TECHNICIAN_EXISTS */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/technician-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Technician-role members of the tenant who have no technician profile yet */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                userId: string;
+                                name: string;
+                                email: string | null;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.assign */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/technicians/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A technician with workload and availability on a date */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The local date for availability; defaults to today (tenant timezone) */
+                    date?: string;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Technician"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.assign */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change trades, rate, region, calendar or active. An inactive technician cannot be assigned; their history stays. */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        trades?: string[];
+                        hourlyRateCents?: number;
+                        /** Format: uuid */
+                        regionId?: string | null;
+                        /** Format: uuid */
+                        calendarId?: string | null;
+                        active?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Technician"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.assign */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
     "/fm/locations/{id}": {
         parameters: {
             query?: never;
@@ -14061,6 +14311,39 @@ export interface components {
                 [key: string]: string | number | null;
             } | null;
             notes: string[];
+        };
+        /** @description An in-house FM technician (FR-FM-11): a technician-role user with trades, hourly rate (costing), region and business calendar. workload counts live assignments (offered or accepted) and jobs in progress; availability is for one local date: the calendar’s working minutes, the minutes booked by live scheduled assignments, and available = working time left (null when the technician has no calendar). */
+        Technician: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            name: string;
+            email: string | null;
+            trades: string[];
+            hourlyRateCents: number;
+            /** Format: uuid */
+            regionId: string | null;
+            regionName: string | null;
+            /** Format: uuid */
+            calendarId: string | null;
+            calendarName: string | null;
+            active: boolean;
+            workload: {
+                openAssignments: number;
+                inProgress: number;
+            };
+            availability: {
+                /** Format: date */
+                date: string;
+                workingMinutes: number | null;
+                bookedMinutes: number;
+                available: boolean | null;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
     };
     responses: {
