@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { sql } from 'kysely';
+import { type Expression, type SqlBool, sql } from 'kysely';
+import type { PermissionKey } from '../../auth/rbac/catalog.generated';
+import { can } from '../../auth/rbac/rbac';
+import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
 import { TenantTransaction } from '../../core/database';
 import { Errors } from '../../core/errors';
 import { type Principal, type Tx, currentContext } from '../../core/request-context';
+import { WorkOrdersService } from '../../fm/work/work-orders.service';
+import { contactReach, contactReachWhere } from '../contacts/contacts.controller';
+import { FULL_READ_ROLES } from '../documents/document-access';
 
 export const SEARCH_ENTITY_TYPES = ['scheme', 'lot', 'contact', 'property', 'asset', 'work_order', 'document'] as const;
 export type SearchEntityType = (typeof SEARCH_ENTITY_TYPES)[number];
@@ -25,23 +31,20 @@ export interface SearchHit {
 }
 
 /**
- * Derives the caller's allowed search scope keys from their active role grants.
- * A tenant-scoped role sees `'tenant'` and all entity scopes; scoped roles only see their assigned scopes.
+ * The read permission behind each entity type (BRD SF-03): search shows an entity only to a caller who holds it,
+ * and only the rows that permission's own routes would return. Index `scope_keys` are written for reference but no
+ * longer decide visibility: they ignored the permission and gave any tenant-scoped role (owners, contractors and
+ * the invite default) every indexed record of the tenant.
  */
-export function allowedScopeKeys(principal: Principal | undefined): { isTenantWide: boolean; keys: string[] } {
-  if (!principal) return { isTenantWide: false, keys: [] };
-  const keys = new Set<string>();
-  let isTenantWide = false;
-  for (const r of principal.roles ?? []) {
-    if (r.scopeType === 'tenant') {
-      isTenantWide = true;
-      keys.add('tenant');
-    } else if (r.scopeId) {
-      keys.add(`${r.scopeType}:${r.scopeId}`);
-    }
-  }
-  return { isTenantWide, keys: [...keys] };
-}
+export const SEARCH_PERMISSION: Record<SearchEntityType, PermissionKey> = {
+  scheme: 'strata.scheme.read',
+  lot: 'strata.lot.read',
+  contact: 'strata.contact.manage',
+  property: 'fm.property.manage',
+  asset: 'fm.asset.read',
+  work_order: 'fm.workorder.read',
+  document: 'document.read',
+};
 
 /** Filters entity types to those the tenant is licensed to access. */
 export function licensedEntityTypes(products: readonly string[], requested?: readonly SearchEntityType[]): SearchEntityType[] {
@@ -59,7 +62,56 @@ export function licensedEntityTypes(products: readonly string[], requested?: rea
 
 @Injectable()
 export class SearchService {
-  constructor(private readonly tenantTx: TenantTransaction) {}
+  constructor(
+    private readonly tenantTx: TenantTransaction,
+    private readonly workOrders: WorkOrdersService,
+  ) {}
+
+  /**
+   * Predicate over platform.search_index: for each requested type the caller may read, the entity ids its own API
+   * returns to them (same scope helpers as those routes). No readable type ⇒ false.
+   */
+  private reachable(principal: Principal, types: SearchEntityType[]): Expression<SqlBool> {
+    const tx = this.tx;
+    const ors: Expression<SqlBool>[] = [];
+    const allowed = (t: SearchEntityType) => types.includes(t) && can(principal, SEARCH_PERMISSION[t]).allowed;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const add = (t: SearchEntityType, ids: any) => ors.push(sql<SqlBool>`(entity_type = ${t} AND entity_id IN (${ids}))`);
+    if (allowed('scheme')) {
+      const scope = scopeOf(principal, 'strata.scheme.read');
+      add('scheme', tx.selectFrom('strata.schemes as s').select('s.id').where('s.deleted_at', 'is', null).where((eb) => scopeWhere(eb, scope, { scheme: 's.id' })));
+    }
+    if (allowed('lot')) {
+      const scope = scopeOf(principal, 'strata.lot.read');
+      add('lot', tx.selectFrom('strata.lots as l').select('l.id').where('l.deleted_at', 'is', null).where((eb) => scopeWhere(eb, scope, { scheme: 'l.scheme_id', lot: 'l.id' })));
+    }
+    if (allowed('contact')) {
+      add('contact', tx.selectFrom('platform.contacts').select('platform.contacts.id').where('platform.contacts.deleted_at', 'is', null).where(contactReachWhere(contactReach(principal))));
+    }
+    if (allowed('property')) {
+      const scope = scopeOf(principal, 'fm.property.manage');
+      add('property', tx.selectFrom('fm.properties as p').select('p.id').where('p.deleted_at', 'is', null).where((eb) => scopeWhere(eb, scope, { property: 'p.id', region: 'p.region_id', client: 'p.client_id' })));
+    }
+    if (allowed('asset')) {
+      const scope = scopeOf(principal, 'fm.asset.read');
+      add(
+        'asset',
+        tx
+          .selectFrom('fm.assets as a')
+          .innerJoin('fm.properties as p', 'p.id', 'a.property_id')
+          .select('a.id')
+          .where('a.deleted_at', 'is', null)
+          .where((eb) => scopeWhere(eb, scope, { property: 'a.property_id', region: 'p.region_id', client: 'p.client_id' })),
+      );
+    }
+    if (allowed('work_order')) add('work_order', this.workOrders.listQuery('fm.workorder.read').clearSelect().select('w.id'));
+    // Documents: only roles that read every tenant document today (DocumentAccess.readsEverything); ACL and "own"
+    // readers get none here (fails closed) until per-document reach is applied (BRD SF-04).
+    if (allowed('document') && (principal.roles ?? []).some((r) => FULL_READ_ROLES.has(r.role))) {
+      add('document', tx.selectFrom('platform.documents as d').select('d.id').where('d.deleted_at', 'is', null));
+    }
+    return ors.length ? sql<SqlBool>`(${sql.join(ors, sql` OR `)})` : sql<SqlBool>`false`;
+  }
 
   private get tx(): Tx {
     return this.tenantTx.current();
@@ -115,12 +167,9 @@ export class SearchService {
     const types = licensedEntityTypes(principal.products ?? [], opts.types);
     if (!types.length) return { items: [] };
 
-    const scope = allowedScopeKeys(principal);
-    if (!scope.isTenantWide && !scope.keys.length) return { items: [] };
-
     const limit = Math.min(Math.max(opts.limit ?? 20, 1), 50);
     const likePattern = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
-    const scopeClause = scope.isTenantWide ? sql`true` : sql`scope_keys && ${scope.keys}`;
+    const scopeClause = this.reachable(principal, types);
 
     const res = await sql<{ entity_type: SearchEntityType; entity_id: string; title: string; subtitle: string | null; score: number }>`
       SELECT
