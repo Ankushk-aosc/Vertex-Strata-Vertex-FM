@@ -5713,12 +5713,94 @@ paths:
   /fm/me/sync:
     post:
       tags: [FM]
-      x-planned: true
-      summary: Batch-apply offline technician events (idempotent per clientEventId)
-      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
-      requestBody: {content: {application/json: {schema: {type: object, properties: {events: {type: array, maxItems: 200, items: {type: object}}}}}}}
+      x-permission: fm.workorder.execute
+      summary: Apply a technician’s or contractor’s queued offline actions (FR-FM-10), in order, through the same rules as the online endpoints. Each clientEventId is applied at most once (a replay returns the stored outcome, duplicate=true); a rejected event is rolled back on its own and the rest still apply. Photos are sent online (evidence needs the upload first).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [events]
+              properties:
+                events:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  description: each clientEventId once per batch
+                  items:
+                    oneOf:
+                      - type: object
+                        additionalProperties: false
+                        required: [clientEventId, workOrderId, type, to]
+                        properties:
+                          clientEventId: &a45 {type: string, format: uuid}
+                          workOrderId: *a45
+                          occurredAt: &a52 {type: string, format: date-time}
+                          type: {const: transition}
+                          to: {type: string, enum: [accepted, declined, in_progress, on_hold, completed]}
+                          reason: {type: string, maxLength: 200}
+                          note: {type: string, maxLength: 2000}
+                          geo: &a53
+                            type: object
+                            additionalProperties: false
+                            required: [lat, lng]
+                            properties:
+                              lat: {type: number, minimum: -90, maximum: 90}
+                              lng: {type: number, minimum: -180, maximum: 180}
+                              accuracyM: {type: number, minimum: 0}
+                      - type: object
+                        additionalProperties: false
+                        required: [clientEventId, workOrderId, type]
+                        properties:
+                          clientEventId: *a45
+                          workOrderId: *a45
+                          occurredAt: *a52
+                          type: {const: check_in}
+                          geo: *a53
+                      - type: object
+                        additionalProperties: false
+                        required: [clientEventId, workOrderId, type, items]
+                        properties:
+                          clientEventId: *a45
+                          workOrderId: *a45
+                          occurredAt: *a52
+                          type: {const: checklist}
+                          items:
+                            type: array
+                            minItems: 1
+                            maxItems: 50
+                            items:
+                              type: object
+                              additionalProperties: false
+                              required: [id, done]
+                              properties: {id: *a45, done: {type: boolean}}
+                      - type: object
+                        additionalProperties: false
+                        required: [clientEventId, workOrderId, type, minutes]
+                        properties:
+                          clientEventId: *a45
+                          workOrderId: *a45
+                          occurredAt: *a52
+                          type: {const: time_entry}
+                          minutes: {type: integer, minimum: 1, maximum: 1440}
       responses:
-        '200': {description: Per-event results}
+        '200':
+          description: Per-event results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results, applied, rejected, duplicates]
+                properties:
+                  results: {type: array, items: {$ref: '#/components/schemas/FieldSyncResult'}}
+                  applied: {type: integer}
+                  rejected: {type: integer}
+                  duplicates: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No fm.workorder.execute}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /fm/me/work-orders:
     get:
       tags: [FM]
@@ -5814,6 +5896,70 @@ paths:
                   hasMore: {type: boolean}
                 required: [data, nextCursor, hasMore]
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /fm/portal/requests/{id}:
+    get:
+      tags: [FM, Portal]
+      x-permission: fm.request.create
+      summary: 'Customer portal: a request with its status timeline and completion summary (photos, minutes on site)'
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: OK
+          content: {application/json: {schema: {$ref: '#/components/schemas/PortalRequestDetail'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No fm.request.create}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /fm/portal/requests:
+    get:
+      tags: [FM, Portal]
+      x-permission: fm.request.create
+      summary: 'Customer portal: requests on properties whose work orders the caller may read (an fm_client’s client properties) plus those raised as the caller’s own contact; newest first (at most 200)'
+      parameters:
+        - name: status
+          in: query
+          schema: {type: string, enum: [submitted, triaged, converted, rejected, duplicate, closed]}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/PortalRequest'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No fm.request.create}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    post:
+      tags: [FM, Portal]
+      x-permission: fm.request.create
+      summary: 'Customer portal: raise a request as the caller (source portal, requester = the caller’s contact). The property must be one the caller may raise requests for (otherwise 422, code NOT_FOUND at /propertyId, as for POST /fm/service-requests).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [propertyId, category, description]
+              properties:
+                propertyId: &a46 {type: string, format: uuid}
+                locationId: *a46
+                category: {type: string, minLength: 1, maxLength: 60}
+                description: {type: string, minLength: 1, maxLength: 4000}
+                accessConsent:
+                  type: object
+                  additionalProperties: false
+                  required: [granted]
+                  properties: {granted: {type: boolean}, window: {type: string, maxLength: 200}}
+      responses:
+        '201':
+          description: Raised
+          content: {application/json: {schema: {$ref: '#/components/schemas/PortalRequestDetail'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No fm.request.create}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /fm/ops-centre:
     get:
       tags: [FM]
@@ -7682,3 +7828,72 @@ components:
             available: {type: [boolean, 'null']}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+    FieldSyncResult:
+      type: object
+      description: One queued event’s outcome. duplicate = this clientEventId was seen before and its stored outcome is returned unchanged (nothing applied again). A rejected event carries the API error code and message.
+      required: [clientEventId, workOrderId, status, duplicate, code, detail, workOrderStatus]
+      properties:
+        clientEventId: &a49 {type: string, format: uuid}
+        workOrderId: *a49
+        status: {type: string, enum: [applied, rejected]}
+        duplicate: {type: boolean}
+        code: {type: [string, 'null']}
+        detail: {type: [string, 'null']}
+        workOrderStatus: {type: [string, 'null']}
+    PortalRequest:
+      type: object
+      description: A service request as the customer portal shows it (SCR-261).
+      required:
+        - id
+        - number
+        - propertyId
+        - propertyName
+        - category
+        - description
+        - status
+        - createdAt
+        - requestedByMe
+        - workOrder
+      properties:
+        id: &a50 {type: string, format: uuid}
+        number: {type: string}
+        propertyId: *a50
+        propertyName: {type: string}
+        category: {type: string}
+        description: {type: string}
+        status: {type: string, enum: [submitted, triaged, converted, rejected, duplicate, closed]}
+        createdAt: {type: string, format: date-time}
+        requestedByMe: {type: boolean}
+        workOrder:
+          anyOf:
+            - type: object
+              required: [id, number, status, scheduledStart, completedAt]
+              properties:
+                id: *a50
+                number: {type: string}
+                status: {type: string}
+                scheduledStart: &a51 {type: [string, 'null'], format: date-time}
+                completedAt: *a51
+            - {type: 'null'}
+    PortalRequestDetail:
+      allOf:
+        - {$ref: '#/components/schemas/PortalRequest'}
+        - type: object
+          required: [timeline, completion]
+          properties:
+            timeline:
+              type: array
+              description: What happened and when; never who (actors) or where (check-in coordinates).
+              items:
+                type: object
+                required: [at, step, detail]
+                properties:
+                  at: {type: [string, 'null'], format: date-time}
+                  step: {type: string}
+                  detail: {type: [string, 'null']}
+            completion:
+              anyOf:
+                - type: object
+                  required: [photos, minutesOnSite]
+                  properties: {photos: {type: integer}, minutesOnSite: {type: integer}}
+                - {type: 'null'}
