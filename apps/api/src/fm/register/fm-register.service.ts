@@ -254,8 +254,17 @@ export class FmRegisterService {
     return rows.map(locationDto);
   }
 
+  /** A location whose property the caller reaches for fm.property.manage (BRD SF-07); 404 otherwise. */
   async getLocation(id: string) {
-    const row = await this.tx.selectFrom('fm.locations').selectAll().where('id', '=', id).executeTakeFirst();
+    const scope = scopeOf(currentContext()?.principal, 'fm.property.manage');
+    const row = await this.tx
+      .selectFrom('fm.locations as l')
+      .innerJoin('fm.properties as p', 'p.id', 'l.property_id')
+      .selectAll('l')
+      .where('l.id', '=', id)
+      .where('p.deleted_at', 'is', null)
+      .where((eb) => scopeWhere(eb, scope, { property: 'p.id', region: 'p.region_id', client: 'p.client_id' }))
+      .executeTakeFirst();
     if (!row) throw Errors.notFound();
     return row as Row;
   }
