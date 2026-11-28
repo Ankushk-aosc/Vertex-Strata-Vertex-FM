@@ -99,8 +99,22 @@ export class PpmService {
     } catch (e) {
       throw new AppError(422, 'VALIDATION_ERROR', { detail: e instanceof Error ? e.message : 'invalid RRULE' });
     }
-    const prop = await this.tx.selectFrom('fm.properties').select('id').where('id', '=', input.propertyId).where('deleted_at', 'is', null).executeTakeFirst();
+    // BRD SF-07: the property must be in the caller's fm.maintenanceplan.manage reach (404, no enumeration), and an
+    // asset or location target must be on that property.
+    const scope = scopeOf(currentContext()?.principal, 'fm.maintenanceplan.manage');
+    const prop = await this.tx
+      .selectFrom('fm.properties')
+      .select('id')
+      .where('id', '=', input.propertyId)
+      .where('deleted_at', 'is', null)
+      .where((eb) => scopeWhere(eb, scope, { property: 'id', region: 'region_id', client: 'client_id' }))
+      .executeTakeFirst();
     if (!prop) throw Errors.notFound('Property not found');
+    if (input.targetType === 'asset' || input.targetType === 'location') {
+      const table = input.targetType === 'asset' ? 'fm.assets' : 'fm.locations';
+      const target = await this.tx.selectFrom(table).select('id').where('id', '=', input.targetId).where('property_id', '=', input.propertyId).executeTakeFirst();
+      if (!target) throw Errors.validation([{ path: '/targetId', code: 'NOT_FOUND', message: `${input.targetType} not found on this property` }]);
+    }
 
     const id = randomUUID();
     const row = await this.tx
@@ -140,7 +154,7 @@ export class PpmService {
    * for any occurrence whose `generateOn <= today` (BR-FM-04 / BR-FM-05).
    */
   async generateForPlan(planId: string) {
-    const plan = await this.tx.selectFrom('fm.maintenance_plans').selectAll().where('id', '=', planId).executeTakeFirst();
+    const plan = await this.plansInReach().selectAll('mp').where('mp.id', '=', planId).executeTakeFirst(); // BRD SF-07
     if (!plan) throw Errors.notFound('Maintenance plan not found');
 
     const tenant = await this.tx.selectFrom('platform.tenants').select('timezone').where('id', '=', this.tenantId).executeTakeFirst();
