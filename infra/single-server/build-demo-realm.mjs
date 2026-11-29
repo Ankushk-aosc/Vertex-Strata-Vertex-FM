@@ -23,6 +23,9 @@ if (!/^[a-z0-9.-]+\.[a-z0-9-]{2,}$/i.test(values.domain)) throw new Error(`--dom
 const realm = JSON.parse(readFileSync(values.in, 'utf8'));
 const origins = { 'vertex-strata': `https://strata.${values.domain}`, 'vertex-fm': `https://fm.${values.domain}` };
 
+// The development realm is named "Vertex (local)"; the sign-in page must not say that on a live site (QA audit).
+realm.displayName = 'Vertex';
+realm.displayNameHtml = 'Vertex';
 realm.sslRequired = 'all';
 realm.registrationAllowed = false;
 realm.bruteForceProtected = true;

@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { can } from '../../auth/rbac/rbac';
 import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
+import { csvCell, csvQuoted } from '../../core/csv';
 import { TenantTransaction } from '../../core/database';
 import { AppError, Errors } from '../../core/errors';
 import { type Tx, currentContext } from '../../core/request-context';
@@ -232,7 +233,8 @@ export class LifecycleService {
     const plan = await this.getPlan(id);
     // currency last, so readers of the earlier columns are unaffected; cost_cents is in that currency (C6).
     const header = 'year,asset_id,asset_code,asset_name,action,cost_cents,priority,currency';
-    const rows = plan.lines.map((l) => [l.year, l.assetId, l.assetCode ?? '', `"${(l.assetName ?? '').replace(/"/g, '""')}"`, l.action, l.costCents, l.priority, plan.currency].join(','));
+    // Asset code and name are typed by users: neutralised against spreadsheet formula injection (QA-337).
+    const rows = plan.lines.map((l) => [l.year, l.assetId, csvCell(l.assetCode), csvQuoted(l.assetName), csvCell(l.action), l.costCents, csvCell(l.priority), plan.currency].join(','));
     return [header, ...rows].join('\n');
   }
 }

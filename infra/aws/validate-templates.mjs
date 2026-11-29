@@ -151,9 +151,9 @@ for (const [v, where] of priorities) {
 }
 
 const summary = Object.entries(templates).map(([f, t]) => `${f} ${t.bytes}B ${Object.keys(t.doc.Resources).length} resources`);
-console.log(summary.join('\n'));
+console.info(summary.join('\n'));
 if (problems.length) {
   console.error(`\n${problems.length} problem(s):\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
-console.log('\nvalidate-templates: all checks passed');
+console.info('\nvalidate-templates: all checks passed');

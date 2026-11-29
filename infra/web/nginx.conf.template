@@ -12,6 +12,8 @@ server {
   add_header X-Content-Type-Options nosniff always;
   add_header Referrer-Policy strict-origin-when-cross-origin always;
   add_header Permissions-Policy "camera=(self), geolocation=(self), microphone=()" always;
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header X-Frame-Options DENY always;
 
   location = /healthz {
     access_log off;
@@ -38,6 +40,8 @@ server {
     add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' @API_ORIGIN@ @AUTH_ORIGIN@ @STORAGE_ORIGIN@; frame-src @AUTH_ORIGIN@; form-action 'self' @AUTH_ORIGIN@; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Frame-Options DENY always;
     try_files $uri /index.html;
   }
 }
