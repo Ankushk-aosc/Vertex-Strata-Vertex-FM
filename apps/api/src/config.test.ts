@@ -43,6 +43,17 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ NODE_ENV: 'development', CORS_EXTRA_ORIGINS: value })).toThrow(/CORS_EXTRA_ORIGINS/);
   });
 
+  it('SF-11: TRUST_PROXY defaults to trusting no proxy and never accepts "trust everyone"', () => {
+    expect(loadConfig({ NODE_ENV: 'development' }).TRUST_PROXY).toBe(false);
+    expect(loadConfig({ NODE_ENV: 'development', TRUST_PROXY: 'none' }).TRUST_PROXY).toBe(false);
+    expect(loadConfig({ NODE_ENV: 'development', TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+    expect(loadConfig({ NODE_ENV: 'development', TRUST_PROXY: '10.0.0.0/8, 192.0.2.7,loopback' }).TRUST_PROXY).toEqual(['10.0.0.0/8', '192.0.2.7', 'loopback']);
+    expect(loadConfig({ NODE_ENV: 'development', TRUST_PROXY: 'fd00::/8' }).TRUST_PROXY).toEqual(['fd00::/8']);
+    for (const bad of ['true', 'all', '*', '0', '11', '0.0.0.0/0', '::/0', '10.0.0.0/33', 'proxy.example.com', '10.0.0.1/8/1']) {
+      expect(() => loadConfig({ NODE_ENV: 'development', TRUST_PROXY: bad }), bad).toThrow(/TRUST_PROXY/);
+    }
+  });
+
   it('requires https app origins in production', () => {
     const prod = {
       NODE_ENV: 'production', PORT: '3000', LOG_LEVEL: 'info', DATABASE_URL: 'postgres://u:p@db:5432/v', REDIS_URL: 'redis://r:6379', S3_ENDPOINT: 'https://s3.example.com',

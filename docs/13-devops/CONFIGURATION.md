@@ -8,7 +8,9 @@
 | PORT | 3000 | |
 | DATABASE_URL | postgres://app_user@db:5432/vertex | app role without BYPASSRLS |
 | DATABASE_MIGRATOR_URL | postgres://migrator@… | migrations only |
-| REDIS_URL | redis://redis:6379 | |
+| REDIS_URL | redis://redis:6379 | Also holds the API rate-limit counters, shared by every API instance (SF-11). While Redis is unreachable each instance counts on its own and logs `rate_limit.redis_unavailable` once |
+| RATE_LIMIT_MAX / RATE_LIMIT_WINDOW_MS | 200 / 10000 | Requests per client address per window (API-RL-01) |
+| TRUST_PROXY | 10.0.0.0/8 | Which hops may set `X-Forwarded-For` (SF-11). `none` (default): the socket address is the client, the header is ignored. A hop count `1`-`10`, or a comma list of proxy IPs/CIDRs (`loopback`, `linklocal`, `uniquelocal` allowed). Set it to the reverse proxy / load balancer in front of the API, or every client shares the proxy's budget. "Trust everyone" (`true`, `0.0.0.0/0`) is refused |
 | S3_ENDPOINT / S3_BUCKET_QUARANTINE / S3_BUCKET_DOCS / S3_REGION | | |
 | OIDC_ISSUER | http://keycloak:8080/realms/vertex | |
 | OIDC_AUDIENCE | vertex-api | |

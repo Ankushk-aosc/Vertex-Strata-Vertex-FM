@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 /**
@@ -136,6 +137,27 @@ export const configSchema = z.object({
     .transform((v) => v === 'true'),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100_000).default(200),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(100).max(3_600_000).default(10_000),
+  /**
+   * SF-11: which hops may set X-Forwarded-For (the client address used for rate limits and logs). "none" (default):
+   * the socket address, header ignored. A hop count (1-10): the address that many proxies back. Otherwise a comma list
+   * of proxy IPs / CIDRs, or the names loopback, linklocal, uniquelocal. "Trust everyone" is not accepted.
+   */
+  TRUST_PROXY: z
+    .string()
+    .default('none')
+    .transform((v, ctx): false | number | string[] => {
+      const value = v.trim();
+      if (value === 'none') return false;
+      if (/^\d+$/.test(value)) {
+        const hops = Number(value);
+        if (hops >= 1 && hops <= 10) return hops;
+      } else {
+        const entries = value.split(',').map((e) => e.trim()).filter(Boolean);
+        if (entries.length && entries.every(isProxyEntry)) return entries;
+      }
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'must be "none", a hop count 1-10, or a comma list of proxy IPs/CIDRs (loopback, linklocal, uniquelocal allowed)' });
+      return z.NEVER;
+    }),
   FEATURE_FLAGS: z
     .string()
     .default('')
@@ -143,6 +165,19 @@ export const configSchema = z.object({
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
+
+function isProxyEntry(entry: string): boolean {
+  if (['loopback', 'linklocal', 'uniquelocal'].includes(entry)) return true;
+  const [ip, bits, extra] = entry.split('/');
+  if (extra !== undefined || !ip) return false;
+  const family = isIP(ip);
+  if (!family) return false;
+  if (bits === undefined) return true;
+  if (!/^\d+$/.test(bits)) return false;
+  const n = Number(bits);
+  // 0.0.0.0/0 or ::/0 would mean "trust everyone" again.
+  return n >= 1 && n <= (family === 4 ? 32 : 128);
+}
 
 /** Browser origins allowed to call the API (CORS): the two product apps plus any configured extras. */
 export const allowedOrigins = (c: Pick<AppConfig, 'STRATA_APP_URL' | 'FM_APP_URL' | 'CORS_EXTRA_ORIGINS'>): string[] => [...new Set([c.STRATA_APP_URL, c.FM_APP_URL, ...c.CORS_EXTRA_ORIGINS])];
