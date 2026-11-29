@@ -23,12 +23,15 @@ pnpm auth:production-realm --strata-url https://strata.<domain> --fm-url https:/
 pnpm auth:production-realm --check vertex-realm.production.json
 ```
 
-The build drops every user, the dev-only clients, identity providers (tenant SSO is configured per tenant) and every
+The build drops every person, the dev-only clients, identity providers (tenant SSO is configured per tenant) and every
 client secret; points the two web clients at the given https origins only; and sets `sslRequired: all`. Realm
 settings (MFA browser flow, brute-force protection, password policy, PKCE, mappers) are kept. The check exits 1,
 listing each problem, on seeded users, dev-only clients or values, client secrets, identity providers, http or
 localhost URLs, wildcard redirects, the password or implicit grant, self-registration, or `sslRequired` other than
-`all`. After import Keycloak generates the confidential clients' secrets (verified on Keycloak's admin API: the
+`all`. It keeps the service-account user of each client that stays, without credentials (QA-D18):
+`service-account-vertex-api-admin` holds the `realm-management` roles `view-users` and `manage-users` the API invites
+people with. The check also refuses a realm where a service-account client has no service-account user, where that
+user has credentials, or where `vertex-api-admin` lacks either role. After import Keycloak generates the confidential clients' secrets (verified on Keycloak's admin API: the
 imported `vertex-api-admin` had a new 32-character secret); copy `vertex-api-admin`'s into the API's
 `KEYCLOAK_ADMIN_CLIENT_SECRET`. The first tenant admin is invited through the API.
 

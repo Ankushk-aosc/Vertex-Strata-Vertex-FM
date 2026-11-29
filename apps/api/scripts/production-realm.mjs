@@ -8,7 +8,9 @@
 //   node apps/api/scripts/keycloak-production-realm.mjs --check vertex-realm.production.json
 //
 // What the build does (docs/13-devops/DEPLOYMENT.md "Production realm"):
-// - drops every user (people are invited through the API, IDENTITY_AND_AUTH.md) and the dev-only clients;
+// - drops every person (people are invited through the API, IDENTITY_AND_AUTH.md) and the dev-only clients, but
+//   keeps the service-account users of the clients that stay (QA-D18). vertex-api-admin's service account holds the
+//   realm-management roles (view-users, manage-users) the API uses to invite people; without it invites fail;
 // - drops identity providers and their mappers (tenant SSO is configured per tenant, not shipped in the file);
 // - drops every client secret, so the deployed Keycloak holds its own (set or rotate them there, then give the API
 //   its admin client secret through KEYCLOAK_ADMIN_CLIENT_SECRET);
@@ -39,11 +41,30 @@ function isLocalHost(host) {
   return h === 'localhost' || h.endsWith('.localhost') || h === '::1' || /^127\./.test(h) || h === '0.0.0.0';
 }
 
+/** True for the user Keycloak creates for a client's service account (client credentials), not a person. */
+function isServiceAccount(user) {
+  return typeof user.serviceAccountClientId === 'string' && user.serviceAccountClientId !== '';
+}
+
+/** Clients in `realm` that use a service account. */
+function serviceAccountClients(realm) {
+  return (realm.clients ?? []).filter((c) => c.serviceAccountsEnabled).map((c) => c.clientId);
+}
+
 /** A production realm built from the development one. Does not change `dev`. */
 export function buildProductionRealm(dev, { strataUrl, fmUrl }) {
   const origins = { strataUrl: httpsOrigin('strataUrl', strataUrl), fmUrl: httpsOrigin('fmUrl', fmUrl) };
   const realm = structuredClone(dev);
-  delete realm.users;
+  const keptClients = new Set((realm.clients ?? []).map((c) => c.clientId).filter((id) => !DEV_ONLY_CLIENTS.includes(id)));
+  // Only the service accounts of the clients that stay, each without credentials (they authenticate with the
+  // client's own secret, which the deployed Keycloak holds).
+  realm.users = (realm.users ?? [])
+    .filter((u) => isServiceAccount(u) && keptClients.has(u.serviceAccountClientId))
+    .map((u) => {
+      const user = { ...u };
+      delete user.credentials;
+      return user;
+    });
   realm.identityProviders = [];
   realm.identityProviderMappers = [];
   realm.sslRequired = 'all';
@@ -67,7 +88,27 @@ export function buildProductionRealm(dev, { strataUrl, fmUrl }) {
 /** Every reason `realm` must not be imported into a deployed Keycloak; empty when it may. */
 export function checkProductionRealm(realm) {
   const problems = [];
-  if (realm.users?.length) problems.push(`users: ${realm.users.length} seeded user(s); people are invited through the API`);
+  const people = (realm.users ?? []).filter((u) => !isServiceAccount(u));
+  if (people.length) problems.push(`users: ${people.length} seeded user(s); people are invited through the API`);
+  const clientIds = new Set((realm.clients ?? []).map((c) => c.clientId));
+  for (const u of (realm.users ?? []).filter(isServiceAccount)) {
+    if (u.credentials?.length) problems.push(`users.${u.username}.credentials: a service account must not have credentials`);
+    if (!clientIds.has(u.serviceAccountClientId)) problems.push(`users.${u.username}: service account of a client that is not in the realm (${u.serviceAccountClientId})`);
+  }
+  // QA-D18: a client that uses a service account needs its service-account user, or it gets no roles. For
+  // vertex-api-admin that means the API cannot invite anyone.
+  for (const clientId of serviceAccountClients(realm)) {
+    if (!(realm.users ?? []).some((u) => u.serviceAccountClientId === clientId)) {
+      problems.push(`clients.${clientId}: service accounts are on, but its service-account user (and so its roles) is missing`);
+    }
+  }
+  const apiAdmin = (realm.users ?? []).find((u) => u.serviceAccountClientId === 'vertex-api-admin');
+  if (clientIds.has('vertex-api-admin')) {
+    const roles = apiAdmin?.clientRoles?.['realm-management'] ?? [];
+    for (const role of ['view-users', 'manage-users']) {
+      if (!roles.includes(role)) problems.push(`users.service-account-vertex-api-admin: missing realm-management role ${role} (the API invites people with it)`);
+    }
+  }
   if (realm.identityProviders?.length) problems.push(`identityProviders: ${realm.identityProviders.map((i) => i.alias).join(', ')} (tenant SSO is configured per tenant)`);
   if (realm.sslRequired !== 'all') problems.push(`sslRequired: "${realm.sslRequired}", must be "all"`);
   if (realm.bruteForceProtected !== true) problems.push('bruteForceProtected: must be true');
