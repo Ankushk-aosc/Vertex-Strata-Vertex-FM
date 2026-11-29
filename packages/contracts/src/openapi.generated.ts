@@ -8418,7 +8418,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Stored encrypted (AES-256-GCM envelope); only the last four digits are ever returned. */
+        /** @description Stored encrypted (AES-256-GCM envelope); only the last four digits are ever returned. Step-up MFA. A supplier's first details apply at once. A change of existing details is dual-controlled: it is returned as pendingBankChange with an approval request (subjectType supplier_bank_change) that another staff user with supplier.manage must approve with fresh MFA; on approval payments to the supplier are held for 24 h and the supplier is notified. 409 BANK_CHANGE_PENDING while a change is waiting. */
         put: {
             parameters: {
                 query?: never;
@@ -13713,6 +13713,21 @@ export interface components {
                 last4: string;
                 /** Format: date-time */
                 changedAt: string | null;
+                /**
+                 * Format: date-time
+                 * @description Payments are held until this time after a bank details change (24 h).
+                 */
+                paymentHoldUntil: string | null;
+            } | null;
+            /** @description A bank details change waiting for a second approver (last 4 digits only). */
+            pendingBankChange: {
+                /** Format: uuid */
+                id: string;
+                last4: string;
+                /** Format: date-time */
+                requestedAt: string;
+                /** Format: uuid */
+                approvalId: string;
             } | null;
         };
         ComplianceRecord: {
@@ -13811,10 +13826,11 @@ export interface components {
             /** Format: date-time */
             decidedAt?: string | null;
             title?: string;
+            /** @description scopeId is absent for a tenant-wide scope. */
             approverScope?: {
                 roles: string[];
                 /** Format: uuid */
-                scopeId: string;
+                scopeId?: string | null;
                 scopeType: string;
             };
             /** Format: uuid */
