@@ -120,8 +120,9 @@ Documents are in their own versioned S3 bucket. To restore onto a fresh server:
 - All 11 containers are healthy. Memory use is 2.6 GB of 8 GB, swap is unused, and the disk is 32 % full.
 - The first backup ran: 640 KB in S3.
 
+- Browser sign-in works (reported by the owner on 2026-11-29, demo staff account, first sign-in with MFA set up).
+
 Not yet tested:
-- a browser sign-in with MFA;
 - tenant isolation in the live app;
 - a document upload through the virus scan;
 - invites through the demo mailbox.
