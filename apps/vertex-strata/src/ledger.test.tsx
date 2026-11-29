@@ -107,4 +107,22 @@ describe('VX-063: Ledger screen', () => {
     renderProduct(strataProduct, '/app/strata/ledger', session(), jsonFetch((req) => (req.url.endsWith('/me') ? ok(meFixture(['strata'], ['strata.journal.post'])) : ok({ data: [] }))));
     await waitFor(() => expect(screen.getByText('We couldn’t find that page')).toBeTruthy());
   });
+
+  it('QA-D13: a committee member sees the trial balance but no lot ledger panel, and no lot ledger is requested', async () => {
+    const requested: string[] = [];
+    const api = jsonFetch((req) => {
+      const url = apiPath(req);
+      requested.push(url);
+      if (url === '/me') return ok(meFixture(['strata'], PERMS, [{ role: 'committee_member', scopeType: 'tenant', scopeId: null }]));
+      if (url === '/strata/schemes') return ok(SCHEMES);
+      if (url.startsWith('/strata/schemes/s1/trial-balance')) return ok(TB);
+      return new Response(null, { status: 404 });
+    });
+    const { container } = renderProduct(strataProduct, '/app/strata/ledger', session(), api);
+    expect(await screen.findByText('Cash at bank')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Lot ledger' })).toBeNull();
+    expect(screen.getByText(/Individual lot ledgers are kept by the strata manager/)).toBeTruthy();
+    expect(requested.some((u) => u.includes('/ledger') && u.startsWith('/strata/lots/'))).toBe(false);
+    await noSerious(container);
+  });
 });
