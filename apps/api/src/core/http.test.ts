@@ -97,6 +97,30 @@ describe('API-ERR-01: errors are Problem Details without internals', () => {
     expectProblem(await app.inject({ method: 'GET', url: '/api/v1/nope' }), 404, 'NOT_FOUND');
   });
 
+  it('QA-D06: a known path with the wrong method is 405 METHOD_NOT_ALLOWED with Allow, not 404', async () => {
+    const res = await app.inject({ method: 'DELETE', url: '/api/v1/_test/echo' });
+    expectProblem(res, 405, 'METHOD_NOT_ALLOWED');
+    expect(res.headers.allow).toBe('OPTIONS, POST'); // OPTIONS: CORS preflight answers on every path
+    const me = await app.inject({ method: 'DELETE', url: '/api/v1/me' });
+    expectProblem(me, 405, 'METHOD_NOT_ALLOWED');
+    expect(String(me.headers.allow)).toContain('GET');
+    // A path parameter matches one segment: an unknown deeper path is still 404.
+    expectProblem(await app.inject({ method: 'DELETE', url: '/api/v1/_test/echo/extra' }), 404, 'NOT_FOUND');
+  });
+
+  it('QA-D06: a body that is not JSON is 415 UNSUPPORTED_MEDIA_TYPE before validation; JSON types still work', async () => {
+    for (const ct of ['text/plain', 'application/x-www-form-urlencoded', 'text/csv']) {
+      const res = await app.inject({ method: 'POST', url: '/api/v1/_test/echo', headers: { 'content-type': ct }, payload: 'name=a&lots=1' });
+      expectProblem(res, 415, 'UNSUPPORTED_MEDIA_TYPE');
+    }
+    const noType = await app.inject({ method: 'POST', url: '/api/v1/_test/echo', payload: Buffer.from('{"name":"a","lots":1}') });
+    expectProblem(noType, 415, 'UNSUPPORTED_MEDIA_TYPE');
+    const json = await app.inject({ method: 'POST', url: '/api/v1/_test/echo', headers: { 'content-type': 'application/json; charset=utf-8' }, payload: JSON.stringify({ name: 'a', lots: 1 }) });
+    expect(json.statusCode, json.body).toBe(201);
+    // No body at all is not a media-type problem (the route's own validation answers).
+    expectProblem(await app.inject({ method: 'POST', url: '/api/v1/_test/echo' }), 422, 'VALIDATION_FAILED');
+  });
+
   it('returns 400 MALFORMED_REQUEST for unparseable JSON', async () => {
     const res = await app.inject({
       method: 'POST',

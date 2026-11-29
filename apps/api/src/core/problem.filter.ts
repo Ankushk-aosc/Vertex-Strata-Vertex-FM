@@ -12,11 +12,11 @@ const STATUS_CODES: Record<number, string> = {
   401: 'UNAUTHENTICATED',
   403: 'FORBIDDEN',
   404: 'NOT_FOUND',
-  405: 'MALFORMED_REQUEST',
+  405: 'METHOD_NOT_ALLOWED',
   406: 'MALFORMED_REQUEST',
   409: 'CONFLICT',
   413: 'PAYLOAD_TOO_LARGE',
-  415: 'MALFORMED_REQUEST',
+  415: 'UNSUPPORTED_MEDIA_TYPE',
   422: 'VALIDATION_FAILED',
   429: 'RATE_LIMITED',
 };
@@ -49,7 +49,8 @@ export function toAppError(err: unknown): AppError {
 
   // Fastify request errors (bad JSON, body too large, unsupported media type): client errors with safe messages.
   if (typeof e.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500 && e.code?.startsWith('FST_')) {
-    const detail = e.statusCode === 413 ? 'The request body is larger than 1 MB' : 'The request body could not be parsed';
+    const detail =
+      e.statusCode === 413 ? 'The request body is larger than 1 MB' : e.statusCode === 415 ? 'The request body must be JSON (Content-Type: application/json)' : 'The request body could not be parsed';
     return new AppError(e.statusCode, STATUS_CODES[e.statusCode] ?? 'MALFORMED_REQUEST', { detail });
   }
   if (err instanceof SyntaxError && e.statusCode === 400) {
