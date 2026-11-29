@@ -1,0 +1,337 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Vertex network: a VPC over two availability zones with public subnets (load balancer, NAT), private application
+  subnets (ECS tasks, no public IPs) and isolated data subnets (RDS, ElastiCache; no route to the internet). One NAT
+  gateway by default to keep a demo cheap; set NatGateways to 2 for zone-redundant egress.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    why: Shared by the data, services and both product web stacks through exports.
+    must:
+      - Data subnets have no internet route; only application subnets reach the database and cache.
+
+Parameters:
+  EnvName:
+    Type: String
+    AllowedPattern: '^[a-z][a-z0-9-]{1,19}$'
+  VpcCidr:
+    Type: String
+    Default: 10.40.0.0/16
+    AllowedPattern: '^\d+\.\d+\.\d+\.\d+/16$'
+    Description: A /16; the subnets below are carved from it. Also the API's TRUST_PROXY value (requests come from the ALB inside it).
+  NatGateways:
+    Type: Number
+    AllowedValues: [1, 2]
+    Default: 1
+  AlbIngressCidr:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^\d+\.\d+\.\d+\.\d+/\d+$'
+    Description: >-
+      Who may reach the public load balancer (443, and 80 for the redirect). No default on purpose: give a narrow
+      range for a private demo, or 0.0.0.0/0 only as a deliberate decision to go public. Prefer
+      AlbIngressPrefixListId with CloudFront in front.
+  AlbIngressPrefixListId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^pl-[0-9a-f]+$'
+    Description: Optional managed prefix list (e.g. com.amazonaws.global.cloudfront.origin-facing) allowed to reach the load balancer.
+
+Rules:
+  LoadBalancerIngressGiven:
+    Assertions:
+      - Assert: !Not [!And [!Equals [!Ref AlbIngressCidr, ''], !Equals [!Ref AlbIngressPrefixListId, '']]]
+        AssertDescription: Set AlbIngressCidr or AlbIngressPrefixListId (who may reach the load balancer).
+
+Conditions:
+  TwoNats: !Equals [!Ref NatGateways, 2]
+  HasIngressCidr: !Not [!Equals [!Ref AlbIngressCidr, '']]
+  HasIngressPrefixList: !Not [!Equals [!Ref AlbIngressPrefixListId, '']]
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags: [{ Key: Name, Value: !Sub 'vertex-${EnvName}' }]
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: { VpcId: !Ref Vpc, InternetGatewayId: !Ref InternetGateway }
+
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs '']
+      CidrBlock: !Select [0, !Cidr [!Ref VpcCidr, 6, 12]]
+      Tags: [{ Key: Name, Value: !Sub 'vertex-${EnvName}-public-a' }]
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs '']
+      CidrBlock: !Select [1, !Cidr [!Ref VpcCidr, 6, 12]]
+      Tags: [{ Key: Name, Value: !Sub 'vertex-${EnvName}-public-b' }]
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs '']
+      CidrBlock: !Select [2, !Cidr [!Ref VpcCidr, 6, 12]]
+      Tags: [{ Key: Name, Value: !Sub 'vertex-${EnvName}-app-a' }]
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs '']
+      CidrBlock: !Select [3, !Cidr [!Ref VpcCidr, 6, 12]]
+      Tags: [{ Key: Name, Value: !Sub 'vertex-${EnvName}-app-b' }]
+  DataSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [0, !GetAZs '']
+      CidrBlock: !Select [4, !Cidr [!Ref VpcCidr, 6, 12]]
+      Tags: [{ Key: Name, Value: !Sub 'vertex-${EnvName}-data-a' }]
+  DataSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Select [1, !GetAZs '']
+      CidrBlock: !Select [5, !Cidr [!Ref VpcCidr, 6, 12]]
+      Tags: [{ Key: Name, Value: !Sub 'vertex-${EnvName}-data-b' }]
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties: { VpcId: !Ref Vpc }
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties: { RouteTableId: !Ref PublicRouteTable, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref InternetGateway }
+  PublicSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PublicSubnetA, RouteTableId: !Ref PublicRouteTable }
+  PublicSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PublicSubnetB, RouteTableId: !Ref PublicRouteTable }
+
+  NatEipA:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties: { Domain: vpc }
+  NatGatewayA:
+    Type: AWS::EC2::NatGateway
+    Properties: { AllocationId: !GetAtt NatEipA.AllocationId, SubnetId: !Ref PublicSubnetA }
+  NatEipB:
+    Type: AWS::EC2::EIP
+    Condition: TwoNats
+    DependsOn: GatewayAttachment
+    Properties: { Domain: vpc }
+  NatGatewayB:
+    Type: AWS::EC2::NatGateway
+    Condition: TwoNats
+    Properties: { AllocationId: !GetAtt NatEipB.AllocationId, SubnetId: !Ref PublicSubnetB }
+
+  PrivateRouteTableA:
+    Type: AWS::EC2::RouteTable
+    Properties: { VpcId: !Ref Vpc }
+  PrivateDefaultRouteA:
+    Type: AWS::EC2::Route
+    Properties: { RouteTableId: !Ref PrivateRouteTableA, DestinationCidrBlock: 0.0.0.0/0, NatGatewayId: !Ref NatGatewayA }
+  PrivateRouteTableB:
+    Type: AWS::EC2::RouteTable
+    Properties: { VpcId: !Ref Vpc }
+  PrivateDefaultRouteB:
+    Type: AWS::EC2::Route
+    Properties: { RouteTableId: !Ref PrivateRouteTableB, DestinationCidrBlock: 0.0.0.0/0, NatGatewayId: !If [TwoNats, !Ref NatGatewayB, !Ref NatGatewayA] }
+  PrivateSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PrivateSubnetA, RouteTableId: !Ref PrivateRouteTableA }
+  PrivateSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PrivateSubnetB, RouteTableId: !Ref PrivateRouteTableB }
+
+  DataRouteTable:
+    Type: AWS::EC2::RouteTable
+    Metadata:
+      com.aws.cloudformation.Context:
+        must: [No default route. The data subnets stay isolated from the internet.]
+    Properties: { VpcId: !Ref Vpc }
+  DataSubnetARoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref DataSubnetA, RouteTableId: !Ref DataRouteTable }
+  DataSubnetBRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref DataSubnetB, RouteTableId: !Ref DataRouteTable }
+
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Document uploads and downloads reach S3 without the NAT gateway (cost, and no internet path).
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.s3'
+      VpcEndpointType: Gateway
+      RouteTableIds: [!Ref PrivateRouteTableA, !Ref PrivateRouteTableB]
+
+  # ---- Security groups. All of them live here so the data and services stacks can reference each other's
+  # groups without a cross-stack cycle. Rules are separate resources for the same reason.
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Public entry point (api, auth, strata and fm hosts of the domain).
+        must: [Ingress only from AlbIngressCidr or AlbIngressPrefixListId and this VPC's NAT addresses.]
+    Properties: { GroupDescription: Vertex load balancer, VpcId: !Ref Vpc }
+  AlbHttpsFromCidr:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HasIngressCidr
+    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Ref AlbIngressCidr, Description: HTTPS from the allowed range }
+  AlbHttpFromCidr:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HasIngressCidr
+    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: !Ref AlbIngressCidr, Description: HTTP (redirected to HTTPS) }
+  AlbHttpsFromPrefixList:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HasIngressPrefixList
+    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, SourcePrefixListId: !Ref AlbIngressPrefixListId, Description: HTTPS from the prefix list }
+  AlbHttpsFromNatA:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: >-
+          The API calls https://auth.<domain> (OIDC signing keys, Keycloak admin API). Production refuses http, so
+          that traffic leaves through NAT and comes back to this load balancer from the NAT address.
+    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Sub '${NatEipA}/32', Description: HTTPS from this VPC NAT (A) }
+  AlbHttpsFromNatB:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: TwoNats
+    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Sub '${NatEipB}/32', Description: HTTPS from this VPC NAT (B) }
+  ApiSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties: { GroupDescription: Vertex API tasks and the one-off migration and bootstrap tasks, VpcId: !Ref Vpc }
+  ApiFromAlb:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref ApiSecurityGroup, IpProtocol: tcp, FromPort: 3000, ToPort: 3000, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: From the load balancer }
+  ApiFromMocks:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref ApiSecurityGroup, IpProtocol: tcp, FromPort: 3000, ToPort: 3000, SourceSecurityGroupId: !Ref MocksSecurityGroup, Description: Mock provider webhooks (demo only) }
+  WorkerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties: { GroupDescription: Vertex worker tasks (no inbound), VpcId: !Ref Vpc }
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties: { GroupDescription: Vertex Strata and Vertex FM web tasks, VpcId: !Ref Vpc }
+  WebFromAlb:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref WebSecurityGroup, IpProtocol: tcp, FromPort: 80, ToPort: 80, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: From the load balancer }
+  KeycloakSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties: { GroupDescription: Keycloak tasks, VpcId: !Ref Vpc }
+  KeycloakFromAlb:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref KeycloakSecurityGroup, IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: From the load balancer }
+  KeycloakHealthFromAlb:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref KeycloakSecurityGroup, IpProtocol: tcp, FromPort: 9000, ToPort: 9000, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: Health checks on the management port }
+  KeycloakFromMocks:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref KeycloakSecurityGroup, IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref MocksSecurityGroup, Description: Mock resident app token requests (demo only) }
+  ClamavSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties: { GroupDescription: ClamAV clamd, VpcId: !Ref Vpc }
+  ClamavFromApi:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref ClamavSecurityGroup, IpProtocol: tcp, FromPort: 3310, ToPort: 3310, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: Scans from the API }
+  ClamavFromWorker:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref ClamavSecurityGroup, IpProtocol: tcp, FromPort: 3310, ToPort: 3310, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: Scans from the worker }
+  MocksSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties: { GroupDescription: Mock external providers (demo and staging only), VpcId: !Ref Vpc }
+  MocksFromApi:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref MocksSecurityGroup, IpProtocol: tcp, FromPort: 4010, ToPort: 4010, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: Provider calls from the API }
+  MocksFromWorker:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref MocksSecurityGroup, IpProtocol: tcp, FromPort: 4010, ToPort: 4010, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: Provider calls from the worker }
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        must: [Only the API, worker and Keycloak groups reach Postgres. Never a CIDR.]
+    Properties: { GroupDescription: Vertex RDS PostgreSQL, VpcId: !Ref Vpc }
+  DatabaseFromApi:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref DatabaseSecurityGroup, IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: API, migration and bootstrap tasks }
+  DatabaseFromWorker:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref DatabaseSecurityGroup, IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: Worker }
+  DatabaseFromKeycloak:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref DatabaseSecurityGroup, IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref KeycloakSecurityGroup, Description: Keycloak (its own database) }
+  CacheSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties: { GroupDescription: Vertex ElastiCache Redis, VpcId: !Ref Vpc }
+  CacheFromApi:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref CacheSecurityGroup, IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: API }
+  CacheFromWorker:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref CacheSecurityGroup, IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: Worker }
+
+Outputs:
+  VpcId:
+    Value: !Ref Vpc
+    Export: { Name: !Sub '${AWS::StackName}-VpcId' }
+  VpcCidr:
+    Value: !Ref VpcCidr
+    Export: { Name: !Sub '${AWS::StackName}-VpcCidr' }
+  PublicSubnets:
+    Value: !Join [',', [!Ref PublicSubnetA, !Ref PublicSubnetB]]
+    Export: { Name: !Sub '${AWS::StackName}-PublicSubnets' }
+  PrivateSubnets:
+    Value: !Join [',', [!Ref PrivateSubnetA, !Ref PrivateSubnetB]]
+    Export: { Name: !Sub '${AWS::StackName}-PrivateSubnets' }
+  DataSubnets:
+    Value: !Join [',', [!Ref DataSubnetA, !Ref DataSubnetB]]
+    Export: { Name: !Sub '${AWS::StackName}-DataSubnets' }
+  AlbSecurityGroup:
+    Value: !Ref AlbSecurityGroup
+    Export: { Name: !Sub '${AWS::StackName}-AlbSecurityGroup' }
+  ApiSecurityGroup:
+    Value: !Ref ApiSecurityGroup
+    Export: { Name: !Sub '${AWS::StackName}-ApiSecurityGroup' }
+  WorkerSecurityGroup:
+    Value: !Ref WorkerSecurityGroup
+    Export: { Name: !Sub '${AWS::StackName}-WorkerSecurityGroup' }
+  WebSecurityGroup:
+    Value: !Ref WebSecurityGroup
+    Export: { Name: !Sub '${AWS::StackName}-WebSecurityGroup' }
+  KeycloakSecurityGroup:
+    Value: !Ref KeycloakSecurityGroup
+    Export: { Name: !Sub '${AWS::StackName}-KeycloakSecurityGroup' }
+  ClamavSecurityGroup:
+    Value: !Ref ClamavSecurityGroup
+    Export: { Name: !Sub '${AWS::StackName}-ClamavSecurityGroup' }
+  MocksSecurityGroup:
+    Value: !Ref MocksSecurityGroup
+    Export: { Name: !Sub '${AWS::StackName}-MocksSecurityGroup' }
+  DatabaseSecurityGroup:
+    Value: !Ref DatabaseSecurityGroup
+    Export: { Name: !Sub '${AWS::StackName}-DatabaseSecurityGroup' }
+  CacheSecurityGroup:
+    Value: !Ref CacheSecurityGroup
+    Export: { Name: !Sub '${AWS::StackName}-CacheSecurityGroup' }
+  NatPublicCidrs:
+    Description: The NAT gateways' public addresses (/32), the source of the API's own calls to https://auth.<domain>.
+    Value: !If [TwoNats, !Join [',', [!Sub '${NatEipA}/32', !Sub '${NatEipB}/32']], !Sub '${NatEipA}/32']
+    Export: { Name: !Sub '${AWS::StackName}-NatPublicCidrs' }

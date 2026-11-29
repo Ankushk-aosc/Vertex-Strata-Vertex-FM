@@ -10,3 +10,8 @@
 docs
 deliverables
 e2e
+# Local scratch and agent files never go into an image build context.
+tmp
+.claude
+HANDOFF.md
+CLAUDE.md

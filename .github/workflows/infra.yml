@@ -1,0 +1,49 @@
+# AWS infrastructure code (infra/aws): CloudFormation templates and the deploy and smoke scripts. Validates only;
+# nothing here talks to AWS. Deploys run from platform.yml, strata-app.yml and fm-app.yml (DEP-01).
+name: infra
+
+on:
+  pull_request:
+    paths:
+      - infra/aws/**
+      - .github/workflows/infra.yml
+  push:
+    branches: [main]
+    paths:
+      - infra/aws/**
+      - .github/workflows/infra.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  templates:
+    name: infra · cloudformation · scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @vertex/api
+      # Cross-stack references, Retain on stateful resources, S3 and security-group defaults, size limits.
+      - run: node infra/aws/validate-templates.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: cfn-lint (CloudFormation resource schemas)
+        run: |
+          pip install "cfn-lint>=1,<2"
+          cfn-lint infra/aws/cloudformation/*.yaml
+      - name: Shell scripts
+        run: |
+          for f in infra/aws/deploy.sh infra/aws/smoke.sh; do bash -n "$f"; done
+          # Warnings and errors fail the job; smoke.sh's checks are single-quoted on purpose (evaluated by check()).
+          shellcheck -S warning infra/aws/deploy.sh infra/aws/smoke.sh
