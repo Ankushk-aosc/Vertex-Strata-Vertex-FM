@@ -420,7 +420,9 @@ export class RegisterService {
 
   /**
    * Adds an ownership. With endCurrentOwnership (default true) this is a transfer: every open ownership of the lot
-   * ends the day before `validFrom` (VX-021 AC; OPENAPI /strata/lots/{id}/ownerships).
+   * ends the day before `validFrom` (VX-021 AC; OPENAPI /strata/lots/{id}/ownerships). With
+   * endCurrentOwnership=false it is a co-owner: the shares of the lot's owners on or after `validFrom` plus the new
+   * share may not exceed 100% (FORMS.md "share sums 100"; QA-D12), or it is 409 SHARE_TOTAL_EXCEEDED.
    */
   async addOwnership(lotId: string, input: OwnershipInput) {
     const lot = await this.registerLot(lotId);
@@ -440,6 +442,27 @@ export class RegisterService {
         ended.push(await tx.updateTable('strata.ownerships').set({ valid_to: dayBefore }).where('id', '=', o.id).returningAll().executeTakeFirstOrThrow());
       }
     }
+    const share = input.sharePct ?? 100;
+    if (input.endCurrentOwnership === false) {
+      // The lot row is locked so two co-owners added at once cannot both pass the check (even on a lot with no
+      // owner yet). The new ownership is open-ended, so every ownership still running on or after validFrom overlaps it.
+      await tx.selectFrom('strata.lots').select('id').where('id', '=', lotId).forUpdate().executeTakeFirstOrThrow();
+      const overlapping = await tx
+        .selectFrom('strata.ownerships')
+        .select(['id', 'share_pct'])
+        .where('lot_id', '=', lotId)
+        .where((eb) => eb.or([eb('valid_to', 'is', null), eb('valid_to', '>=', input.validFrom)]))
+        .forUpdate()
+        .execute();
+      // Shares are numeric(5,2); compare in hundredths so 33.33 + 33.33 + 33.34 is exactly 100.
+      const totalHundredths = overlapping.reduce((sum, o) => sum + Math.round(Number(o.share_pct) * 100), 0) + Math.round(share * 100);
+      if (totalHundredths > 10_000) {
+        throw new AppError(409, 'SHARE_TOTAL_EXCEEDED', {
+          detail: `The lot's ownership shares would total ${(totalHundredths / 100).toFixed(2)}%; they may not exceed 100%`,
+          errors: [{ path: '/sharePct', code: 'SHARE_TOTAL_EXCEEDED', message: `at most ${((10_000 - (totalHundredths - Math.round(share * 100))) / 100).toFixed(2)} is available` }],
+        });
+      }
+    }
     const row = await tx
       .insertInto('strata.ownerships')
       .values({
@@ -447,7 +470,7 @@ export class RegisterService {
         tenant_id: this.tenantTx.currentTenantId(),
         lot_id: lotId,
         contact_id: input.contactId,
-        share_pct: input.sharePct ?? 100,
+        share_pct: share,
         ownership_type: input.ownershipType ?? 'owner_occupier',
         is_primary: true,
         valid_from: input.validFrom,
