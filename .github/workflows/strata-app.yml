@@ -87,6 +87,8 @@ jobs:
           curl -fs http://127.0.0.1:8080/config.js | grep -q '"oidcClientId":"vertex-strata"'
           curl -fs http://127.0.0.1:8080/app/deep/link | grep -q '<div id="root">'
           curl -fsI http://127.0.0.1:8080/ | grep -qi "content-security-policy: .*connect-src 'self' https://api.example.com https://auth.example.com https://s3.ap-southeast-2.amazonaws.com;"
+          curl -fsI http://127.0.0.1:8080/ | grep -qi 'strict-transport-security: max-age=31536000'
+          curl -fsI http://127.0.0.1:8080/ | grep -qi 'x-frame-options: DENY'
           ! docker run --rm vertex-strata-web:${{ github.sha }} 2>/dev/null
 
   deploy:

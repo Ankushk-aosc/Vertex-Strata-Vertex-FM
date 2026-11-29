@@ -26,7 +26,7 @@ if [ "$scope" = all ] || [ "$scope" = platform ]; then
   check "api refuses an anonymous request (401)" '[ "$(status "$api/api/v1/me")" = 401 ]'
   check "api CORS admits https://strata.$domain" 'curl -s -o /dev/null -D - -X OPTIONS -H "Origin: https://strata.$domain" -H "Access-Control-Request-Method: GET" "$api/api/v1/me" | grep -qi "access-control-allow-origin: https://strata.$domain"'
   check "api CORS ignores an unknown origin" '! curl -s -o /dev/null -D - -X OPTIONS -H "Origin: https://not-vertex.example" -H "Access-Control-Request-Method: GET" "$api/api/v1/me" | grep -qi "access-control-allow-origin"'
-  check "http is redirected to https" '[ "$(status "http://api.$domain/healthz")" = 301 ]'
+  check "http is redirected to https" 'case "$(status "http://api.$domain/healthz")" in 301|308) true;; *) false;; esac'
   check "keycloak realm vertex, issuer $auth/realms/vertex" 'body "$auth/realms/vertex/.well-known/openid-configuration" | grep -q "\"issuer\":\"$auth/realms/vertex\""'
   if [ "${SMOKE_FROM_ADMIN_RANGE:-0}" != 1 ]; then
     check "keycloak admin console is not public (403)" '[ "$(status "$auth/admin/master/console/")" = 403 ]'

@@ -41,6 +41,10 @@ export function toAppError(err: unknown): AppError {
     if (e.message.startsWith('PERIOD_CLOSED')) {
       return new AppError(409, 'PERIOD_CLOSED', { detail: 'The accounting period is closed' });
     }
+    // Text the database cannot store (a NUL byte that bypassed the pipe, e.g. in a query string): a client error.
+    if (e.code === '22P05' || e.code === '22021') {
+      return new AppError(422, 'VALIDATION_FAILED', { detail: 'The request contains a character that cannot be stored' });
+    }
   }
 
   // Fastify request errors (bad JSON, body too large, unsupported media type): client errors with safe messages.

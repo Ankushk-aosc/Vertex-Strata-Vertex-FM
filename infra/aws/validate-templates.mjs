@@ -2,6 +2,7 @@
 // Structural checks for the CloudFormation templates in infra/aws/cloudformation (DEP-01). Not a replacement for
 // cfn-lint (run in CI, .github/workflows/infra.yml) or the CloudFormation service's own validation; it catches the
 // mistakes that only show up at deploy time across stacks:
+//   - no null values (an unquoted comma inside a { } map);
 //   - every Ref / GetAtt / Sub variable / Condition points at something that exists in the template;
 //   - every cross-stack ImportValue matches an Export of the stack it names (by the *Stack parameter);
 //   - stateful resources keep DeletionPolicy and UpdateReplacePolicy Retain;
@@ -70,6 +71,10 @@ for (const [file, { doc, bytes }] of Object.entries(templates)) {
   if (doc.Metadata?.AWSToolsMetrics?.AWSAgentToolkit !== 'aws-cloudformation@3') p('missing Metadata.AWSToolsMetrics.AWSAgentToolkit marker');
   if (!doc.Description || Buffer.byteLength(doc.Description) > 1024) p('Description missing or over 1,024 bytes');
 
+  // A comma inside an unquoted value in a { flow, map } splits it into extra keys with null values.
+  walk(doc, (node, path) => {
+    for (const [k, v] of Object.entries(node)) if (v === null) p(`null value at ${[...path, k].join('.')} (unquoted comma in a { } map?)`);
+  });
   walk(doc, (node, path) => {
     if ('Ref' in node && typeof node.Ref === 'string' && !names.has(node.Ref) && !PSEUDO.has(node.Ref)) p(`Ref to unknown ${node.Ref} at ${path.join('.')}`);
     if ('Fn::GetAtt' in node) {
@@ -146,9 +151,9 @@ for (const [v, where] of priorities) {
 }
 
 const summary = Object.entries(templates).map(([f, t]) => `${f} ${t.bytes}B ${Object.keys(t.doc.Resources).length} resources`);
-console.log(summary.join('\n'));
+console.info(summary.join('\n'));
 if (problems.length) {
   console.error(`\n${problems.length} problem(s):\n- ${problems.join('\n- ')}`);
   process.exit(1);
 }
-console.log('\nvalidate-templates: all checks passed');
+console.info('\nvalidate-templates: all checks passed');
