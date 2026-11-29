@@ -97,17 +97,20 @@ if [ ! -f keycloak-import/vertex-realm.json ]; then
   # As the calling user: /opt/vertex is root-only (700), so the image's own non-root user could not read it.
   docker run --rm --user "$(id -u):$(id -g)" -v "$(pwd -W 2>/dev/null || pwd):/work" -w /work --entrypoint node "${IMAGE_PREFIX}vertex-api:$TAG" \
     build-demo-realm.mjs --domain "$DOMAIN" --in vertex-realm.dev.json --out keycloak-import/vertex-realm.json --users demo-users.txt
-  chmod 600 demo-users.txt keycloak-import/vertex-realm.json
-  # Keycloak reads the import as its own user.
-  chmod 644 keycloak-import/vertex-realm.json
+  chmod 600 demo-users.txt
 fi
+# Keycloak reads the import as its own (non-root) user; the umask used for .env made the folder root-only.
+chmod 755 keycloak-import
+chmod 644 keycloak-import/vertex-realm.json
 
 log "identity: start Keycloak and Caddy"
 dc up -d keycloak caddy
+keycloak_up=
 for i in $(seq 1 90); do
-  dc exec -T keycloak bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /health/ready HTTP/1.0\r\n\r\n" >&3 && grep -q "\"UP\"" <&3' 2>/dev/null && break
+  if dc exec -T keycloak bash -c 'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /health/ready HTTP/1.0\r\n\r\n" >&3 && grep -q "UP" <&3' 2>/dev/null; then keycloak_up=1; break; fi
   sleep 5
 done
+[ "$keycloak_up" = 1 ] || { dc logs keycloak --tail 30; echo "[setup] Keycloak did not become ready" >&2; exit 1; }
 
 if [ -z "$KEYCLOAK_ADMIN_CLIENT_SECRET" ] || [ -z "$MOCK_RESIDENT_CLIENT_SECRET" ]; then
   log "reading the client secrets Keycloak generated"
