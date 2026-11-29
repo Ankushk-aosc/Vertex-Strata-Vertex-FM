@@ -1,0 +1,66 @@
+# Vertex single server (DEP-02). TLS_MODE=acme (real server: Let's Encrypt) or internal (local test only).
+{
+	# No ACME email: Let's Encrypt works without one (expiry notices are optional).
+	servers {
+		# The app reads the client address for rate limiting from X-Forwarded-For (TRUST_PROXY).
+		trusted_proxies static private_ranges
+	}
+}
+
+(tls_mode) {
+	import tls_{$TLS_MODE}
+}
+(tls_acme) {
+}
+(tls_internal) {
+	tls internal
+}
+
+(common) {
+	import tls_mode
+	encode gzip
+	header -Server
+	log {
+		output stdout
+		format console
+	}
+}
+
+strata.{$DOMAIN} {
+	import common
+	reverse_proxy strata-web:80
+}
+
+fm.{$DOMAIN} {
+	import common
+	reverse_proxy fm-web:80
+}
+
+api.{$DOMAIN} {
+	import common
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy api:3000
+}
+
+auth.{$DOMAIN} {
+	import common
+	header Strict-Transport-Security "max-age=31536000"
+	# The admin console, the admin REST API and the master realm are never served to the internet. The API's own
+	# admin calls (https://auth.<DOMAIN>/admin/realms/vertex/..., service account) come from inside the server's
+	# private Docker network and pass. Operators open the console through an SSM port forward (README).
+	@public_admin {
+		path /admin /admin/* /realms/master /realms/master/*
+		not remote_ip private_ranges
+	}
+	respond @public_admin "Forbidden" 403
+	reverse_proxy keycloak:8080
+}
+
+# Demo mailbox: every email the app sends (invites, notices) lands here instead of a real inbox.
+mail.{$DOMAIN} {
+	import common
+	basic_auth {
+		{$MAILPIT_USER} {$MAILPIT_PASSWORD_HASH}
+	}
+	reverse_proxy mailpit:8025
+}

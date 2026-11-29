@@ -20,11 +20,13 @@ import { NotificationsModule } from '../../platform/notifications/notifications.
 import { LedgerService } from '../ledger/ledger.service';
 import { PortalController } from '../portal/portal.controller';
 import { CHECKOUT, PortalService } from '../portal/portal.service';
+import { MAX_TRANSACTION_CENTS } from '../../core/money-limits';
 import { BankService } from './bank.service';
 import { FinanceService, verifyPayToken } from './finance.service';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const money = z.object({ amountCents: z.number().int().positive(), currency: z.string().regex(/^[A-Z]{3}$/).optional() }).strict();
+// Receipts and sundry charges: at most MAX_TRANSACTION_CENTS each (QA-D10).
+const money = z.object({ amountCents: z.number().int().positive().max(MAX_TRANSACTION_CENTS), currency: z.string().regex(/^[A-Z]{3}$/).optional() }).strict();
 const lineSchema = z.object({ fund: z.enum(['admin', 'capital_works']), accountCode: z.string().regex(/^\d{4}$/), amountCents: z.number().int().min(0), note: z.string().max(200).optional() }).strict();
 const budgetSchema = z.object({ fiscalYear: z.number().int().min(2000).max(2100), lines: z.array(lineSchema).max(200).optional() }).strict();
 const linesSchema = z.object({ lines: z.array(lineSchema).max(200) }).strict();

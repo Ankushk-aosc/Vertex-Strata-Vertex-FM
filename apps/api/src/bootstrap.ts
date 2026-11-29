@@ -106,6 +106,9 @@ export async function createApp(options: CreateAppOptions = {}): Promise<NestFas
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('X-Frame-Options', 'DENY');
     reply.header('Referrer-Policy', 'no-referrer');
+    // API responses hold tenant data (ledgers, contacts): never kept by browsers or shared caches, so Back after
+    // sign-out cannot show them (QA UISEC-11). A route that sets its own Cache-Control keeps it.
+    if (!reply.hasHeader('Cache-Control')) reply.header('Cache-Control', 'no-store');
   });
   // One summary line per request (LOGGING.md). Headers and bodies are never logged.
   fastify.addHook('onResponse', async (req: FastifyRequest, reply: FastifyReply) => {

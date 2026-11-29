@@ -7,6 +7,10 @@
 - Keycloak with realm import: the **production** realm, never `infra/keycloak/vertex-realm.json` as is (see Production realm).
 
 ## Topology (demo, reference AWS — independent proposal)
+Implemented as infrastructure code in `infra/aws/` (DEP-01; prepared, **not deployed**): see
+[AWS_DEPLOYMENT.md](AWS_DEPLOYMENT.md) for the stacks, the exact first-deployment order and the evidence. Where it
+differs from the sketch below (worker 1, S3 SSE-S3 rather than KMS, no OTel collector, no Helm chart), that file wins.
+
 ALB (TLS) → ECS Fargate services: strata-web (2) on strata.<domain>, fm-web (2) on fm.<domain>, api (2), worker (2), keycloak (1); RDS PostgreSQL 16 (Multi-AZ optional) with pgvector; ElastiCache Redis; S3 (SSE-KMS, block public); CloudWatch/OTel collector sidecar; Secrets Manager. Equivalent Helm chart for k8s in `infra/helm`.
 
 ## Production realm (SF-13)

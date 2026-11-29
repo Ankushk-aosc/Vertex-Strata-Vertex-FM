@@ -23,8 +23,19 @@ export class ZodPipe<T> implements PipeTransform<unknown, T> {
   transform(value: unknown): T {
     const result = this.schema.safeParse(value);
     if (!result.success) throw Errors.validation(toFieldErrors(result.error.issues));
+    // PostgreSQL text cannot hold U+0000; refused here with the field named, instead of a 500 from the database (QA).
+    const nul = nulBytePaths(result.data);
+    if (nul.length) throw Errors.validation(nul.map((path) => ({ path, code: 'INVALID_CHARACTER', message: 'must not contain a NUL (U+0000) character' })));
     return result.data;
   }
+}
+
+/** JSON Pointer paths of every string (at any depth) that contains U+0000. */
+export function nulBytePaths(value: unknown, path = ''): string[] {
+  if (typeof value === 'string') return value.includes('\u0000') ? [path || '/'] : [];
+  if (Array.isArray(value)) return value.flatMap((v, i) => nulBytePaths(v, `${path}/${i}`));
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([k, v]) => nulBytePaths(v, `${path}/${k.replace(/~/g, '~0').replace(/\//g, '~1')}`));
+  return [];
 }
 
 /** Top-level fields of an object schema (through refine/transform/optional/default wrappers), for the contract gate. */
