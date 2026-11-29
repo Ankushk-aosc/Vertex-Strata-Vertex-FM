@@ -1020,6 +1020,7 @@ paths:
                         validTo: {type: string, format: date}
                       required: [id, lotId, contactId, sharePct, ownershipType, isPrimary, validFrom, validTo]
                 required: [id, lotId, contactId, sharePct, ownershipType, isPrimary, validFrom, validTo, ended]
+        '409': {description: 'SHARE_TOTAL_EXCEEDED: with endCurrentOwnership false, the shares of the owners on or after validFrom plus sharePct would exceed 100', content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
   /strata/ownerships/{id}/end:
     post:
       tags: [Strata]

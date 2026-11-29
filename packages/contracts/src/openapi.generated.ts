@@ -2066,6 +2066,15 @@ export interface paths {
                         };
                     };
                 };
+                /** @description SHARE_TOTAL_EXCEEDED: with endCurrentOwnership false, the shares of the owners on or after validFrom plus sharePct would exceed 100 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         delete?: never;
