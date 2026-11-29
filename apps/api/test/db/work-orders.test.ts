@@ -141,7 +141,8 @@ describe('work order lifecycle (SM-17)', () => {
     expect((await tr(tara, wo.id, 'in_progress')).json().status).toBe('in_progress');
 
     const item = (await coord('GET', `/fm/work-orders/${wo.id}`)).json().checklist[0];
-    expect((await tr(tara, wo.id, 'completed')).statusCode).toBe(422); // checklist
+    const incomplete = await tr(tara, wo.id, 'completed');
+    expect([incomplete.statusCode, incomplete.json().code]).toEqual([422, 'CHECKLIST_INCOMPLETE']); // OPENAPI (QA-D17)
     await as(tara, 'POST', `/fm/work-orders/${wo.id}/checklist`, { items: [{ id: item.id, done: true }] });
     const noPhoto = await tr(tara, wo.id, 'completed');
     expect(noPhoto.statusCode).toBe(422);
