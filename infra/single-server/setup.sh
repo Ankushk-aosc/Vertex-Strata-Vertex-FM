@@ -94,7 +94,8 @@ fi
 if [ ! -f keycloak-import/vertex-realm.json ]; then
   log "building the demo realm (random password per demo user)"
   mkdir -p keycloak-import
-  docker run --rm -v "$(pwd -W 2>/dev/null || pwd):/work" -w /work --entrypoint node "${IMAGE_PREFIX}vertex-api:$TAG" \
+  # As the calling user: /opt/vertex is root-only (700), so the image's own non-root user could not read it.
+  docker run --rm --user "$(id -u):$(id -g)" -v "$(pwd -W 2>/dev/null || pwd):/work" -w /work --entrypoint node "${IMAGE_PREFIX}vertex-api:$TAG" \
     build-demo-realm.mjs --domain "$DOMAIN" --in vertex-realm.dev.json --out keycloak-import/vertex-realm.json --users demo-users.txt
   chmod 600 demo-users.txt keycloak-import/vertex-realm.json
   # Keycloak reads the import as its own user.
