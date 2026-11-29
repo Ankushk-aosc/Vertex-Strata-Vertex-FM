@@ -8,6 +8,8 @@ export const ERROR_BASE_URI = 'https://errors.vertex.local/';
 /** Codes from ERROR_MODEL.md plus the pagination/filtering/idempotency codes defined in their own docs. */
 export const ERROR_TITLES = {
   MALFORMED_REQUEST: 'Malformed request',
+  METHOD_NOT_ALLOWED: 'Method not allowed',
+  UNSUPPORTED_MEDIA_TYPE: 'Unsupported media type',
   INVALID_CURSOR: 'Invalid cursor',
   UNKNOWN_FILTER: 'Unknown filter',
   UNAUTHENTICATED: 'Authentication required',
