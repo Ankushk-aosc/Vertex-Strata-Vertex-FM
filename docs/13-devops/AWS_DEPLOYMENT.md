@@ -9,12 +9,11 @@ Related: [DEPLOYMENT.md](DEPLOYMENT.md) (images, environments, release rules),
 [CONFIGURATION.md](CONFIGURATION.md), [MIGRATIONS.md](MIGRATIONS.md),
 [PRODUCT_DEPLOYMENT.md](../05-architecture/PRODUCT_DEPLOYMENT.md).
 
-> **Two AWS approaches exist.** Open PRs #13 and #14 (another developer, 2026-11-25, base `main`) define a
-> **Terraform** environment for **Vertex Strata only**: no FM web service, and Keycloak and ClamAV must already exist
-> elsewhere. This document and `infra/aws/cloudformation/` are a **CloudFormation** setup for **both products**,
-> including Keycloak, ClamAV and the demo mocks. PR #14 independently found three of the same defects: Redis TLS, the
-> RDS CA bundle, and `node-pg-migrate` as a production dependency. Pick one approach before deploying. Do not run both
-> against one account.
+> **Infrastructure tool: CloudFormation (chosen 2026-11-29 by the repository owner).** Open PRs #13 and #14 (another
+> developer, 2026-11-25, base `main`) define a **Terraform** environment for **Vertex Strata only**: no FM web
+> service, and Keycloak and ClamAV must already exist elsewhere. That approach is not the one used. The PRs are left
+> open for their author and are not deployed. Never run both against one account. PR #14 independently found three of
+> the same defects fixed here: Redis TLS, the RDS CA bundle, and `node-pg-migrate` as a production dependency.
 
 ## Architecture
 
@@ -313,7 +312,7 @@ Evidence key: **L** = local (this machine), **CI** = GitHub Actions, **AWS** = a
 - ACM certificate and DNS.
 - SES.
 - Merge PR #73 (realm) and PR #72 (TRUST_PROXY).
-- Choose CloudFormation (this) or Terraform (#13/#14).
+- Tell the author of PRs #13/#14 that CloudFormation was chosen, so the Terraform setup is not applied.
 - Restore CI.
 
 ### F. What can be deployed now
@@ -365,5 +364,5 @@ See above and `infra/aws/env/`.
 - Keycloak hostname behaviour for the internal token URL used by the mocks is unverified.
 - ClamAV needs about 3 GB of memory and several minutes to load its signatures.
 - A single NAT gateway is a single point of egress.
-- Two parallel AWS approaches (#13/#14) can diverge.
+- The Terraform PRs #13/#14 stay open. If one were applied to the same account, it would create a second, conflicting environment.
 - The cost estimate is unverified.
