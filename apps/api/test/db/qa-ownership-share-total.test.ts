@@ -10,7 +10,7 @@ import { seedFixtures } from '../support/fixtures';
 
 let h: Harness;
 const A: Record<string, string> = {};
-let lotNo = 0;
+let lotNo = 8000; // lot numbers are 1..9999 (payment reference); well clear of the fixture lots
 
 beforeAll(async () => {
   h = await startHarness({ tenants: 1 });
@@ -21,7 +21,7 @@ afterAll(async () => h?.close());
 const mgr = (method: 'GET' | 'POST', url: string, body?: unknown) => h.call(method, url, { role: 'strata_manager', body });
 
 async function newLot() {
-  const r = await mgr('POST', `/strata/schemes/${A.scheme}/lots`, { lotNumber: `S${++lotNo}`, entitlement: 1 });
+  const r = await mgr('POST', `/strata/schemes/${A.scheme}/lots`, { lotNumber: String(++lotNo), entitlement: 1 });
   expect(r.statusCode, r.body).toBe(201);
   return r.json().id as string;
 }
