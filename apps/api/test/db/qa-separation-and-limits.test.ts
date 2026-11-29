@@ -51,7 +51,7 @@ describe('QA-D11: segregation of duties on supplier invoices', () => {
     const other = await h.identity([{ role: 'strata_manager' }]);
     const ok = await as(other, 'POST', `/approvals/${approvalId}/decision`, { decision: 'approve' });
     expect(ok.statusCode, ok.body).toBe(200);
-    const list = (await h.call('GET', `/strata/schemes/${A.scheme}/invoices`, { role: 'strata_accountant' })).json().data as Array<{ id: string; status: string }>;
+    const list = (await h.call('GET', `/strata/schemes/${A.scheme}/invoices`, { role: 'strata_accountant' })).json().items as Array<{ id: string; status: string }>;
     expect(list.find((i) => i.id === invoiceId)?.status).toBe('approved');
   });
 
@@ -94,7 +94,7 @@ describe('QA-D10: one transaction is at most MAX_TRANSACTION_CENTS', () => {
   it('refuses a supplier invoice and a sundry charge above the limit', async () => {
     const inv = await h.call('POST', `/strata/schemes/${A.scheme}/invoices`, { role: 'strata_accountant', body: { supplierId: A.supplier, invoiceNo: 'SOD-BIG', invoiceDate: '2026-11-21', amountCents: MAX_TRANSACTION_CENTS + 1 } });
     expect(inv.statusCode, inv.body).toBe(422);
-    const sundry = await h.call('POST', '/strata/charges', { role: 'strata_accountant', body: { schemeId: A.scheme, lotId: A.lot, description: 'big', amount: { amountCents: MAX_TRANSACTION_CENTS + 1 }, dueDate: '2026-12-31' } });
+    const sundry = await h.call('POST', '/strata/charges', { role: 'strata_accountant', body: { schemeId: A.scheme, lotId: A.lot, description: 'big', amount: { amountCents: MAX_TRANSACTION_CENTS + 1 }, dueDate: '2026-12-31' }, headers: { 'idempotency-key': randomUUID() } });
     expect(sundry.statusCode, sundry.body).toBe(422);
     expect(sundry.json().errors.map((e: { path: string }) => e.path)).toContain('/amount/amountCents');
   });
