@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   Vertex on ONE EC2 server (DEP-02 demo environment, both products): a small VPC with one public subnet (no NAT
-  gateway), a t3.medium with an encrypted gp3 disk, 4 GB swap and Docker, an Elastic IP, no SSH (access through
+  gateway), an m7i-flex.large (Free-plan eligible) with an encrypted gp3 disk, 4 GB swap and Docker, an Elastic IP, no SSH (access through
   Systems Manager), S3 buckets for documents, upload quarantine and nightly database backups. The monthly budget
   alert is created separately (aws budgets; not available to CloudFormation in every region). The app itself is started by infra/single-server/setup.sh. Image repositories: vertex-ecr.yaml.
 
@@ -30,8 +30,8 @@ Parameters:
     Description: Who may open the websites (80, 443). 0.0.0.0/0 is a deliberate choice for a public demo.
   InstanceType:
     Type: String
-    Default: t3.medium
-    AllowedValues: [t3.medium, t3.large]
+    Default: m7i-flex.large
+    AllowedValues: [m7i-flex.large, c7i-flex.large, t3.medium, t3.large]
   DiskSizeGb:
     Type: Number
     Default: 30
@@ -42,6 +42,7 @@ Parameters:
 
 Conditions:
   UseSslip: !Equals [!Ref DomainName, '']
+  Burstable: !Or [!Equals [!Ref InstanceType, t3.medium], !Equals [!Ref InstanceType, t3.large]]
 
 Resources:
   Vpc:
@@ -232,7 +233,7 @@ Resources:
       SubnetId: !Ref PublicSubnet
       SecurityGroupIds: [!Ref WebSecurityGroup]
       IamInstanceProfile: !Ref ServerProfile
-      CreditSpecification: { CPUCredits: standard }
+      CreditSpecification: !If [Burstable, { CPUCredits: standard }, !Ref 'AWS::NoValue']
       MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 2, HttpEndpoint: enabled }
       BlockDeviceMappings:
         - DeviceName: /dev/xvda
