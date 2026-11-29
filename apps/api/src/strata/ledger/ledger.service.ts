@@ -13,8 +13,8 @@ import { Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { TenantTransaction } from '../../core/database';
 import { AppError, Errors } from '../../core/errors';
-import { type Tx, currentContext } from '../../core/request-context';
-import type { PermissionKey } from '../../auth/rbac/catalog.generated';
+import { type Principal, type Tx, currentContext } from '../../core/request-context';
+import { GRANTS, type PermissionKey } from '../../auth/rbac/catalog.generated';
 import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
 import { ChangeRecorder } from '../../events/outbox.service';
 
@@ -349,7 +349,9 @@ export class LedgerService {
   async lotLedger(lotId: string, from?: string, to?: string) {
     const tx = this.tx;
     // RBAC-N01: an owner reaches only their own lots' ledgers (strata.ledger.read "O(lot)"); others are 404.
-    const scope = scopeOf(currentContext()?.principal, 'strata.ledger.read');
+    // QA-D13 / BR-ST-20: the committee's grant is "scheme summary" (fund balances, reports), not individual lot
+    // ledgers, so it does not count here; a committee member who owns a lot still reaches that lot as its owner.
+    const scope = scopeOf(withoutSummaryGrants(currentContext()?.principal), 'strata.ledger.read');
     const lot = await tx.selectFrom('strata.lots').select(['id', 'scheme_id']).where('id', '=', lotId).where('deleted_at', 'is', null).where((eb) => scopeWhere(eb, scope, { scheme: 'scheme_id', lot: 'id' })).executeTakeFirst();
     if (!lot) throw Errors.notFound();
     const base = tx
@@ -406,4 +408,14 @@ export function ledgerType(source: SourceType): 'levy' | 'sundry' | 'penalty' | 
     default:
       return 'fee';
   }
+}
+
+/**
+ * The principal without the role assignments whose strata.ledger.read grant is the committee's "scheme summary"
+ * (RBAC.md; BR-ST-20). Used where a lot's individual ledger is read.
+ */
+function withoutSummaryGrants(p: Principal | undefined): Principal | undefined {
+  if (!p) return p;
+  const grants = GRANTS as Record<string, Partial<Record<string, { access: string; note?: string | null }>>>;
+  return { ...p, roles: (p.roles ?? []).filter((a) => grants[a.role]?.['strata.ledger.read']?.note !== 'scheme summary') };
 }

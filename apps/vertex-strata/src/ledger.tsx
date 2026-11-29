@@ -5,7 +5,14 @@
 import { EmptyState, ErrorState, PageTitle, Skeleton, formatMoney } from '@vertex/shared-ui';
 import { useApi, useQuery, useTenantCurrency } from '@vertex/web-platform';
 import { useState } from 'react';
-import { PermissionGate, SchemeSelector, problemOf, allPages } from './shared';
+import { PermissionGate, SchemeSelector, problemOf, allPages, useRoleNames } from './shared';
+
+/**
+ * Roles whose strata.ledger.read is not staff access: the committee's "scheme summary" and the owner's own lots
+ * (RBAC.md, BR-ST-20). The API returns 404 for another lot's ledger to them (QA-D13), so the lot ledger panel is for
+ * users holding any other role; owners read their own lot in the owner portal.
+ */
+const NO_LOT_LEDGER_ROLES = new Set(['committee_member', 'owner', 'occupier']);
 
 interface TrialBalance {
   accounts: Array<{ code: string; name: string; type: string; debitCents: number; creditCents: number }>;
@@ -204,6 +211,8 @@ function LotLedgerPanel({ schemeId }: { schemeId: string }) {
 
 function LedgerScreen() {
   const api = useApi();
+  const roles = useRoleNames();
+  const lotLedgers = [...roles].some((r) => !NO_LOT_LEDGER_ROLES.has(r));
   const [schemeId, setSchemeId] = useState('');
   const schemes = useQuery({
     queryKey: ['strata', 'schemes', 'options'],
@@ -224,7 +233,11 @@ function LedgerScreen() {
         <SchemeSelector schemeId={activeScheme} onSelect={setSchemeId} />
       </div>
       <TrialBalancePanel key={`tb-${activeScheme}`} schemeId={activeScheme} />
-      <LotLedgerPanel key={`lot-${activeScheme}`} schemeId={activeScheme} />
+      {lotLedgers ? (
+        <LotLedgerPanel key={`lot-${activeScheme}`} schemeId={activeScheme} />
+      ) : (
+        <p className="vx-card p-5 text-sm">Individual lot ledgers are kept by the strata manager. The committee sees the scheme&apos;s financial summary; owners see their own lot in the owner portal.</p>
+      )}
     </div>
   );
 }

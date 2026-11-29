@@ -52,6 +52,12 @@ export function usePermissions(): Set<string> {
   return new Set(me?.permissions ?? []);
 }
 
+/** The signed-in user's role names, from the cached GET /me. */
+export function useRoleNames(): Set<string> {
+  const me = useQueryClient().getQueryData<{ roles?: Array<{ role: string }> }>(['me']);
+  return new Set((me?.roles ?? []).map((r) => r.role));
+}
+
 export function PermissionGate({ anyOf, children }: { anyOf: string[]; children: ReactNode }) {
   const perms = usePermissions();
   if (!anyOf.some((p) => perms.has(p))) return <NotFoundState />;
