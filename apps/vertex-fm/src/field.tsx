@@ -219,7 +219,11 @@ function FieldScreen({ userId }: { userId: string }) {
   );
 
   const router = useRouter();
-  const logout = () => void (router.options.context as { auth: { logout(): Promise<void> } }).auth.logout();
+  // Signing out removes this device's queue and job cache (fmProduct.onSignOut, QA-D19). Unsent changes would be
+  // lost, so the technician is asked first.
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const signOut = () => void (router.options.context as { auth: { logout(): Promise<void> } }).auth.logout();
+  const logout = () => (queue.length ? setConfirmSignOut(true) : signOut());
   const list = jobs.data ?? (jobs.isError ? (cached?.jobs ?? null) : null);
   const pendingFor = (id: string) => queue.filter((q) => q.event.workOrderId === id).length;
 
@@ -237,6 +241,24 @@ function FieldScreen({ userId }: { userId: string }) {
         </div>
       </header>
       <main className="mx-auto max-w-2xl space-y-4 p-4">
+        {confirmSignOut ? (
+          <div role="alertdialog" aria-labelledby="signout-title" aria-describedby="signout-detail" className="space-y-3 rounded border border-red-200 bg-red-50 p-4 text-sm">
+            <p id="signout-title" className="font-semibold text-red-900">
+              {queue.length} change{queue.length === 1 ? ' has' : 's have'} not been sent
+            </p>
+            <p id="signout-detail" className="text-red-900">
+              Signing out deletes {queue.length === 1 ? 'it' : 'them'} from this device. Go back online and sync first to keep {queue.length === 1 ? 'it' : 'them'}.
+            </p>
+            <div className="flex gap-2">
+              <button type="button" className="rounded border border-slate-300 bg-white px-3 py-1" onClick={() => setConfirmSignOut(false)}>
+                Stay signed in
+              </button>
+              <button type="button" className="rounded bg-red-700 px-3 py-1 text-white" onClick={signOut}>
+                Sign out and delete
+              </button>
+            </div>
+          </div>
+        ) : null}
         <h1 className="text-2xl font-semibold text-heading">My jobs</h1>
         {queue.length ? (
           <div className="flex items-center justify-between rounded border border-amber-200 bg-amber-50 p-3 text-sm">

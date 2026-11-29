@@ -17,8 +17,26 @@ export interface ProductAppProps {
   fetch?: typeof fetch;
 }
 
-export function ProductApp({ definition, config, auth, history, fetch: fetchImpl }: ProductAppProps) {
+/**
+ * Every sign-out path goes through auth.logout, so the product's onSignOut runs whichever button was used. Runs it
+ * before the redirect; a failure in it never blocks signing out. The rest of `auth` is unchanged (delegated).
+ */
+export function withSignOut(auth: Auth, onSignOut: (() => void) | undefined): Auth {
+  if (!onSignOut) return auth;
+  const wrapped: Auth = Object.create(auth);
+  wrapped.logout = async () => {
+    try {
+      onSignOut();
+    } finally {
+      await auth.logout();
+    }
+  };
+  return wrapped;
+}
+
+export function ProductApp({ definition, config, auth: baseAuth, history, fetch: fetchImpl }: ProductAppProps) {
   const [{ router, queryClient }] = useState(() => {
+    const auth = withSignOut(baseAuth, definition.onSignOut);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     // eslint-disable-next-line prefer-const -- assigned after the API is built, used by its 401 handler
     let r: ReturnType<typeof buildProductRouter>;

@@ -39,6 +39,11 @@ export interface ProductDefinition {
   sections: MenuSection[];
   /** Product routes. `app` is the /app shell (children render inside it); `root` is for top-level areas. */
   routes?: (parents: ProductRouteParents) => { app?: AnyRoute[]; root?: AnyRoute[] };
+  /**
+   * Runs on every sign-out from this app (the shell, the error screens and the product's own buttons), before the
+   * redirect to the identity provider. For data the product keeps on the device that must not outlive the session.
+   */
+  onSignOut?: () => void;
 }
 
 export interface ProductRouteParents {

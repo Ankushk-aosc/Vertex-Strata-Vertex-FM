@@ -5,6 +5,8 @@
  * once the server has an outcome for it (applied, or rejected with a reason the technician is shown); a network
  * failure keeps it queued. The assigned jobs are cached too, so they can be read offline.
  * Storage can be unavailable (private mode, blocked); then nothing is kept between reloads, and the app says so.
+ * Signing out removes it all from the device (QA-D19): the queue and the job cache of every user, so a shared or
+ * lost device keeps no job, address or note after sign-out. The field screen warns first if changes are unsent.
  */
 export type FieldEvent =
   | { clientEventId: string; workOrderId: string; type: 'transition'; to: 'accepted' | 'declined' | 'in_progress' | 'on_hold' | 'completed'; reason?: string; occurredAt: string; geo?: { lat: number; lng: number; accuracyM?: number } }
@@ -47,6 +49,22 @@ export const loadQueue = (userId: string) => read<Queued[]>(queueKey(userId), []
 export const saveQueue = (userId: string, q: Queued[]) => write(queueKey(userId), q);
 export const loadJobs = <T>(userId: string) => read<{ at: string; jobs: T[] } | null>(jobsKey(userId), null);
 export const saveJobs = <T>(userId: string, jobs: T[], at: string) => write(jobsKey(userId), { at, jobs });
+
+const FIELD_PREFIX = 'vertex.field.';
+
+/** Removes every field queue and job cache from this device (all users). Called on sign-out (QA-D19). */
+export function clearFieldData() {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k?.startsWith(FIELD_PREFIX)) keys.push(k);
+    }
+    for (const k of keys) window.localStorage.removeItem(k);
+  } catch {
+    // Storage unavailable: nothing was kept.
+  }
+}
 
 /** The queue left after the server's outcomes: every event with an outcome leaves; the rest stay, in order. */
 export function settle(queue: Queued[], outcomes: SyncOutcome[]): { remaining: Queued[]; rejected: Array<Queued & { code: string | null; detail: string | null }> } {
