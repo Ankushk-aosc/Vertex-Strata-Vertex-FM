@@ -29,6 +29,8 @@ export interface NotifyInput {
   templateKey: string;
   userId?: string;
   contactId?: string;
+  /** A plain email address for a recipient who is neither a user nor a contact (e.g. a supplier's address on file). */
+  email?: string;
   data: Record<string, unknown>;
   category?: Category;
   /** Only these channels (e.g. a campaign's chosen channels); default: all. Email stays the fallback only if allowed. */
@@ -53,6 +55,8 @@ export const DEFAULT_TEMPLATES: Record<string, { subject: string; body: string }
   'arrears.l1': { subject: 'Reminder: levies overdue – {{scheme}} lot {{lotNumber}}', body: 'Lot {{lotNumber}} at {{scheme}} has {{balance}} overdue ({{days}} days). Please pay now or contact us to arrange a payment plan.' },
   'arrears.l2': { subject: 'Final notice: levies overdue – {{scheme}} lot {{lotNumber}}', body: 'Lot {{lotNumber}} at {{scheme}} still has {{balance}} overdue ({{days}} days). Please pay or contact us within 14 days; your strata manager will call you.' },
   'arrears.l3': { subject: 'Overdue levies may be referred for recovery – {{scheme}} lot {{lotNumber}}', body: 'Lot {{lotNumber}} at {{scheme}} has {{balance}} overdue ({{days}} days). The debt is now eligible for referral to a collections agency.' },
+  // Supplier bank details (SECURITY_ARCHITECTURE.md "notify supplier"); wording PROPOSED. Last 4 digits only.
+  'supplier.bank_details_changed': { subject: 'Your bank details with us were changed', body: 'The bank account we pay {{supplierName}} into is now the account ending {{last4}}{{previousSuffix}}. {{holdSentence}}If you did not ask for this change, contact us straight away.' },
   'statutory.notice': { subject: '{{title}}', body: '{{body}}' },
   generic: { subject: '{{title}}', body: '{{body}}' },
 };
@@ -114,7 +118,7 @@ export class NotificationsService {
     return {
       userId: (user?.id as string) ?? (contact?.user_id as string) ?? null,
       contactId: (contact?.id as string) ?? null,
-      email: (contact?.email as string) ?? (user?.email as string) ?? null,
+      email: input.email ?? (contact?.email as string) ?? (user?.email as string) ?? null,
       phone: (contact?.phone as string) ?? (user?.phone as string) ?? null,
       channelOrder: ((prefs?.channel_order as string[]) ?? ['email', 'in_app']) as Channel[],
       optOuts: (prefs?.opt_outs as string[]) ?? [],
@@ -133,7 +137,7 @@ export class NotificationsService {
   /** Delivers one notification; returns the rows written (channel → status). Must run inside a tenant transaction. */
   async notify(input: NotifyInput): Promise<Array<{ id: string; channel: Channel; status: string; attempts: number }>> {
     const to = await this.recipient(input);
-    if (!to.userId && !to.contactId) throw Errors.validation([{ path: '/recipient', code: 'NOT_FOUND', message: 'recipient not found' }]);
+    if (!to.userId && !to.contactId && !input.email) throw Errors.validation([{ path: '/recipient', code: 'NOT_FOUND', message: 'recipient not found' }]);
     const category = input.category ?? 'operational';
     const statutory = category === 'statutory';
     const out: Array<{ id: string; channel: Channel; status: string; attempts: number }> = [];

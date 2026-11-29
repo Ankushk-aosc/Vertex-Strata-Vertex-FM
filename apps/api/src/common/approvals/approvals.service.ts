@@ -25,7 +25,7 @@ import { ChangeRecorder } from '../../events/outbox.service';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 
-export type SubjectType = 'supplier_invoice' | 'quote' | 'variation' | 'budget';
+export type SubjectType = 'supplier_invoice' | 'quote' | 'variation' | 'budget' | 'supplier_bank_change';
 export type Decision = 'approve' | 'reject';
 export interface ApproverScope {
   roles: string[];
@@ -40,7 +40,15 @@ export const SUBJECT_PERMISSION: Record<SubjectType, PermissionKey> = {
   quote: 'strata.invoice.approve',
   budget: 'strata.budget.approve',
   variation: 'fm.approval.decide',
+  supplier_bank_change: 'supplier.manage',
 };
+
+/**
+ * Subjects whose approval needs a second person and a fresh MFA (SECURITY_ARCHITECTURE.md "Supplier bank details":
+ * step-up MFA, dual control): the requester cannot approve it (403 SECOND_APPROVER_REQUIRED) and the approver needs MFA
+ * within 15 minutes (403 STEP_UP_MFA_REQUIRED). Rejecting is not restricted.
+ */
+export const DUAL_CONTROL_SUBJECTS: ReadonlySet<SubjectType> = new Set<SubjectType>(['supplier_bank_change']);
 
 export type DecisionHandler = (request: Row, decision: Decision) => Promise<void>;
 
@@ -221,6 +229,14 @@ export class ApprovalsService {
       throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: 'The approval request has expired' });
     }
     if (r.status !== 'pending') throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: `The approval request is already ${r.status}` });
+    if (decision === 'approve' && DUAL_CONTROL_SUBJECTS.has(r.subject_type as SubjectType)) {
+      if (r.requested_by && r.requested_by === this.principal?.actorId) {
+        throw new AppError(403, 'SECOND_APPROVER_REQUIRED', { detail: 'another user must approve a change you requested' });
+      }
+      if (!this.principal?.mfaVerified) {
+        throw new AppError(403, 'STEP_UP_MFA_REQUIRED', { detail: 'Confirm it is you with your authenticator app (two-step verification) to approve this' });
+      }
+    }
     const scope = r.approver_scope as ApproverScope;
     const permission = SUBJECT_PERMISSION[r.subject_type as SubjectType];
     const grants = qualifying(this.principal, scope, await this.committeeSchemes());

@@ -12,6 +12,7 @@ import { TenantTransaction } from '../../core/database';
 import { type ListSpec, applyFilters, parseListQuery } from '../../core/list-query';
 import { listPage } from '../../core/pagination';
 import { ZodPipe } from '../../core/validation';
+import { ApprovalsModule } from '../approvals/approvals.controller';
 import { SuppliersService, supplierDto } from './suppliers.service';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date (YYYY-MM-DD)').refine((d) => !Number.isNaN(Date.parse(d)), 'must be a valid date');
@@ -107,5 +108,5 @@ export class SuppliersController {
   }
 }
 
-@Module({ controllers: [SuppliersController], providers: [SuppliersService], exports: [SuppliersService] })
+@Module({ imports: [ApprovalsModule], controllers: [SuppliersController], providers: [SuppliersService], exports: [SuppliersService] })
 export class SuppliersModule {}

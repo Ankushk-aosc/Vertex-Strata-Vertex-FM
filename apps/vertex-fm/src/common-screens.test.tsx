@@ -90,6 +90,29 @@ describe('Suppliers & compliance in the FM app', () => {
     ...over,
   });
 
+  it('shows a bank details change waiting for a second approver and the payment hold after one (dual control)', async () => {
+    const held = supplier({
+      bankAccount: { last4: '4321', changedAt: '2026-11-28T00:00:00Z', paymentHoldUntil: new Date(Date.now() + 3_600_000).toISOString() },
+      pendingBankChange: { id: 'c1', last4: '8888', requestedAt: '2026-11-28T01:00:00Z', approvalId: 'a1' },
+    });
+    const api = asyncFetch(async (req) => {
+      const url = apiPath(req);
+      const path = url.split('?')[0];
+      if (url === '/me') return ok(meFixture(['fm'], ['supplier.manage', 'supplier.compliance.upload']));
+      if (path === '/suppliers' && req.method === 'GET') return ok({ data: [held], nextCursor: null, hasMore: false });
+      if (path === '/suppliers/s1') return ok(held);
+      if (path === '/suppliers/s1/compliance-records') return ok({ data: [] });
+      return new Response(null, { status: 404 });
+    });
+    const { container } = renderProduct(fmProduct, '/app/common/suppliers', session(), api);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Sparks Electrical' }));
+    expect(await screen.findByText('•••• 4321')).toBeTruthy();
+    expect(screen.getByText(/Change to •••• 8888 is waiting for a second approver/)).toBeTruthy();
+    expect(screen.getByText(/Payments are on hold until/)).toBeTruthy();
+    expect(screen.queryByText(/8888.*paid/)).toBeNull();
+    await noSerious(container);
+  });
+
   it('lists, filters and opens a supplier, adds a compliance record and verifies a pending one', async () => {
     const suppliers = [supplier(), supplier({ id: 's2', name: 'Aqua Plumbing', trades: ['plumbing'], complianceStatus: 'compliant', bankAccount: null })];
     type Rec = { id: string; supplierId: string; typeId: string; typeCode: string; number: string | null; issuer: string | null; coverCents: number | null; issueDate: string | null; expiryDate: string | null; documentId: string | null; status: string; verifiedBy: string | null; verifiedAt: string | null };

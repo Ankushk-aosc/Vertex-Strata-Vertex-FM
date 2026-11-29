@@ -204,7 +204,9 @@ interface SupplierRow {
   phone?: string | null;
   status: string;
   complianceStatus: 'compliant' | 'expiring' | 'non_compliant';
-  bankAccount?: { last4: string; changedAt: string | null } | null;
+  bankAccount?: { last4: string; changedAt: string | null; paymentHoldUntil?: string | null } | null;
+  /** A bank details change waiting for a second approver (dual control). */
+  pendingBankChange?: { id: string; last4: string; requestedAt: string; approvalId: string } | null;
 }
 
 /** GET /suppliers/{id}/compliance-records item (recordDto). */
@@ -392,6 +394,16 @@ function SupplierDetail({ supplier, onChanged }: { supplier: SupplierRow; onChan
         <div>
           <dt className="text-muted">Bank account</dt>
           <dd className="text-heading">{supplier.bankAccount ? `•••• ${supplier.bankAccount.last4}` : 'Not set'}</dd>
+          {supplier.pendingBankChange && (
+            <dd className="mt-1 text-sm text-body">
+              Change to •••• {supplier.pendingBankChange.last4} is waiting for a second approver (see Approvals).
+            </dd>
+          )}
+          {supplier.bankAccount?.paymentHoldUntil && new Date(supplier.bankAccount.paymentHoldUntil).getTime() > Date.now() && (
+            <dd className="mt-1 text-sm text-body">
+              Payments are on hold until {new Date(supplier.bankAccount.paymentHoldUntil).toLocaleString()} after the recent bank details change.
+            </dd>
+          )}
         </div>
       </dl>
 

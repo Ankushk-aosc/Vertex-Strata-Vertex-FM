@@ -11,7 +11,8 @@
  * - Budget remaining (BR-ST-15) is shown to the approver: the approved budget line for the invoice's fund and account
  *   in its fiscal year, minus actuals posted to that account and fund in that year. Approved invoices are posted on
  *   approval, so they are already in the actuals; "approved-unpaid commitments" adds nothing more here (INFERRED).
- * - Payment batch (BR-ST-16): only approved invoices of suppliers that are not non-compliant and have bank details,
+ * - Payment batch (BR-ST-16): only approved invoices of suppliers that are not non-compliant, have bank details and
+ *   are not on the 24 h payment hold after a bank details change (SUPPLIER_PAYMENT_HOLD, checked at draft and approval),
  *   otherwise 422 with one error per offending invoice. A batch starts as a draft (its invoices scheduled, SM-09) and
  *   is sent only when approved, by another user than its drafter unless the tenant sets
  *   settings.payments.requireSecondApprover = false (BACKEND_AUDIT M7; default used, not signed off); a draft can be
@@ -394,6 +395,11 @@ export class InvoicesService implements OnModuleInit {
   }
 
   /** BR-ST-16 checks, then a draft batch; its invoices are scheduled (SM-09) so no other batch can take them. */
+  /** Payments are held for 24 h after a supplier's bank details change (SECURITY_ARCHITECTURE.md; SuppliersService). */
+  private onPaymentHold(s: Row): boolean {
+    return s.bank_payment_hold_until != null && new Date(s.bank_payment_hold_until).getTime() > this.clock.now().getTime();
+  }
+
   async createPaymentBatch(invoiceIds: string[], actorId: string) {
     const unique = [...new Set(invoiceIds)];
     const invoices = await this.tx.selectFrom('strata.supplier_invoices').selectAll().where('id', 'in', unique).execute();
@@ -409,6 +415,7 @@ export class InvoicesService implements OnModuleInit {
       if (inv.status !== 'approved') errors.push({ path: `/invoiceIds/${i}`, code: 'INVOICE_NOT_APPROVED', message: `invoice ${inv.invoice_no} is ${inv.status}` });
       if (s.compliance_status === 'non_compliant') errors.push({ path: `/invoiceIds/${i}`, code: 'SUPPLIER_NON_COMPLIANT', message: `supplier ${s.name} is not compliant` });
       if (!s.bank_account_enc) errors.push({ path: `/invoiceIds/${i}`, code: 'SUPPLIER_NO_BANK_DETAILS', message: `supplier ${s.name} has no bank details` });
+      if (this.onPaymentHold(s)) errors.push({ path: `/invoiceIds/${i}`, code: 'SUPPLIER_PAYMENT_HOLD', message: `supplier ${s.name}'s bank details changed recently; payments are held until ${new Date(s.bank_payment_hold_until).toISOString()}` });
     }
     if (errors.length) throw Errors.validation(errors);
 
@@ -491,6 +498,7 @@ export class InvoicesService implements OnModuleInit {
       if (inv.status !== 'scheduled') errors.push({ path: `/items/${i}`, code: 'INVOICE_NOT_SCHEDULED', message: `invoice ${inv.invoice_no} is ${inv.status}` });
       if (s.compliance_status === 'non_compliant') errors.push({ path: `/items/${i}`, code: 'SUPPLIER_NON_COMPLIANT', message: `supplier ${s.name} is not compliant` });
       if (!s.bank_account_enc) errors.push({ path: `/items/${i}`, code: 'SUPPLIER_NO_BANK_DETAILS', message: `supplier ${s.name} has no bank details` });
+      if (this.onPaymentHold(s)) errors.push({ path: `/items/${i}`, code: 'SUPPLIER_PAYMENT_HOLD', message: `supplier ${s.name}'s bank details changed recently; payments are held until ${new Date(s.bank_payment_hold_until).toISOString()}` });
     }
     if (errors.length) throw Errors.validation(errors);
 
