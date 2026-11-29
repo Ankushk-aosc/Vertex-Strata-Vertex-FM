@@ -24,6 +24,7 @@
     "infra:ps": "docker compose ps",
     "db:seed": "pnpm --filter @vertex/api seed:identity",
     "auth:sync-clients": "node apps/api/scripts/keycloak-sync-clients.mjs",
+    "auth:production-realm": "node apps/api/scripts/keycloak-production-realm.mjs",
     "generated:check": "pnpm --filter @vertex/contracts gen:check && pnpm --filter @vertex/api exec node scripts/gen-rbac-catalog.mjs --check"
   },
   "devDependencies": {

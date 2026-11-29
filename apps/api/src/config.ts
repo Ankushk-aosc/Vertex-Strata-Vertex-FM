@@ -194,6 +194,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     for (const [key, value] of [['STRATA_APP_URL', c.STRATA_APP_URL], ['FM_APP_URL', c.FM_APP_URL], ...c.CORS_EXTRA_ORIGINS.map((o) => ['CORS_EXTRA_ORIGINS', o])] as const) {
       if (!value.startsWith('https://')) problems.push(`${key}: must use https in production`);
     }
+    // SF-13: tokens are verified against keys fetched from the identity provider; over plain http those keys (and so
+    // every sign-in) could be swapped in transit.
+    for (const [key, value] of [['OIDC_ISSUER', c.OIDC_ISSUER], ['OIDC_JWKS_URL', c.OIDC_JWKS_URL]] as const) {
+      if (value !== undefined && !value.startsWith('https://')) problems.push(`${key}: must use https in production`);
+    }
     if (c.MFA_ENFORCEMENT !== 'required') problems.push('MFA_ENFORCEMENT: must be "required" in production (staff MFA, P0-05)');
     for (const key of PRODUCTION_SECRETS) {
       if (c[key]?.startsWith('dev-only-')) problems.push(`${key}: the local dev value is not allowed in production`);

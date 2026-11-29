@@ -10,7 +10,8 @@
 | DATABASE_MIGRATOR_URL | postgres://migrator@… | migrations only |
 | REDIS_URL | redis://redis:6379 | |
 | S3_ENDPOINT / S3_BUCKET_QUARANTINE / S3_BUCKET_DOCS / S3_REGION | | |
-| OIDC_ISSUER | http://keycloak:8080/realms/vertex | |
+| OIDC_ISSUER | http://keycloak:8080/realms/vertex | `https` required in production (SF-13) |
+| OIDC_JWKS_URL | | Optional (defaults to the issuer's certs endpoint); `https` required in production |
 | OIDC_AUDIENCE | vertex-api | |
 | STRATA_APP_URL | https://strata.demo.vertex.example | Vertex Strata app origin: CORS allow-list, owner-portal and email links |
 | FM_APP_URL | https://fm.demo.vertex.example | Vertex FM app origin: CORS allow-list, email links |
@@ -36,6 +37,7 @@
 With `NODE_ENV=production` the API refuses to start, listing every problem at once, when:
 - a required value is missing (no local defaults apply);
 - a browser origin is not `https`;
+- OIDC_ISSUER or OIDC_JWKS_URL is not `https` (SF-13: the token signing keys are fetched from it);
 - a secret still has its local `dev-only-…` value: CURSOR_SECRET, KEYCLOAK_ADMIN_CLIENT_SECRET, LOCAL_MASTER_KEY, S3_SECRET_ACCESS_KEY, PAYMENTS_WEBHOOK_SECRET, COLLECTIONS_WEBHOOK_SECRET, PAYLINK_SIGNING_KEY, RESIDENT_APP_WEBHOOK_SECRET;
 - a provider URL is unset, or (without ALLOW_MOCK_PROVIDERS) points at localhost, a loopback address or the `mocks` service, or is not `https`;
 - SMTP_URL is not `smtps://` (without ALLOW_MOCK_PROVIDERS).
