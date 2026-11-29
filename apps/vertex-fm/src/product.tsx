@@ -11,12 +11,15 @@ import { ApprovalsPage, type ProductDefinition, SuppliersPage, appPage, areaPage
 import { AssetPlansPage, AssetsPage, MaintenancePlansPage, PlannerPage, PropertiesPage, RequestsPage } from './fm-screens';
 import { DispatchPage } from './dispatch';
 import { FieldPage } from './field';
+import { clearFieldData } from './field-queue';
 import { FmPortalPage } from './fm-portal';
 import { FmAnalyticsPage, OpsCentrePage } from './ops-analytics';
 import { WorkOrdersPage } from './work-orders';
 
 export const fmProduct: ProductDefinition = {
   product: 'fm',
+  // QA-D19: the technician's offline queue and job cache do not outlive the session on the device.
+  onSignOut: clearFieldData,
   sections: [
     {
       id: 'fm',

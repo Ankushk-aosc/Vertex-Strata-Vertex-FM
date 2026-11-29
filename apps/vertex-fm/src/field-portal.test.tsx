@@ -159,6 +159,55 @@ describe('BACKEND_AUDIT M10: field app', () => {
   });
 });
 
+describe('QA-D19: signing out removes the field data from the device', () => {
+  const offlineApi = () =>
+    fetchWith(async (req) => {
+      const url = req.url.replace(API, '');
+      if (url === '/me') return ok(meFixture(['fm'], ['fm.workorder.read', 'fm.workorder.execute'], TECH));
+      if (url.startsWith('/fm/me/work-orders')) return ok({ data: [JOB], nextCursor: null });
+      return new Response(null, { status: 404 });
+    });
+  const fieldKeys = () => Object.keys(window.localStorage).filter((k) => k.startsWith('vertex.field.')).sort();
+
+  it('unsent changes: asks first; "Stay signed in" keeps them; "Sign out and delete" removes every field key', async () => {
+    window.localStorage.setItem('vertex.field.queue.v1.someone-else', '[]'); // an earlier user of a shared device
+    window.localStorage.setItem('vertex.other.setting', 'kept');
+    setOnline(false);
+    const auth = session();
+    const { container } = renderProduct(fmProduct, '/field', auth, offlineApi());
+    const job = await screen.findByRole('listitem', { name: 'Job WO-000201' });
+    fireEvent.click(within(job).getByRole('button', { name: 'Decline' }));
+    expect(await screen.findByText('1 change waiting to sync')).toBeTruthy();
+    expect(fieldKeys()).toEqual(['vertex.field.jobs.v1.u1', 'vertex.field.queue.v1.someone-else', 'vertex.field.queue.v1.u1']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    const dialog = await screen.findByRole('alertdialog', { name: '1 change has not been sent' });
+    expect(dialog.textContent).toContain('Signing out deletes it from this device');
+    await noSerious(container);
+    expect(auth.logout).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stay signed in' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem('vertex.field.queue.v1.u1')!)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Sign out and delete' }));
+    await waitFor(() => expect(auth.logout).toHaveBeenCalledTimes(1));
+    expect(fieldKeys()).toEqual([]);
+    expect(window.localStorage.getItem('vertex.other.setting')).toBe('kept');
+  });
+
+  it('nothing unsent: signs out at once and removes the job cache', async () => {
+    const auth = session();
+    renderProduct(fmProduct, '/field', auth, offlineApi());
+    await screen.findByRole('listitem', { name: 'Job WO-000201' });
+    await waitFor(() => expect(fieldKeys()).toEqual(['vertex.field.jobs.v1.u1']));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(auth.logout).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(fieldKeys()).toEqual([]);
+  });
+});
+
 // The screen reads permissions, not role scope; the API applies the client scope.
 const CLIENT = [{ role: 'fm_client', scopeType: 'tenant', scopeId: null }];
 const REQ = { id: 'r1', number: 'SR-000012', propertyId: 'p1', propertyName: 'A Tower', category: 'cleaning', description: 'Spill in lobby', status: 'converted', createdAt: '2026-11-28T00:00:00.000Z', requestedByMe: true, workOrder: { id: 'w1', number: 'WO-000201', status: 'completed', scheduledStart: '2026-12-01T22:00:00.000Z', completedAt: '2026-12-02T01:00:00.000Z' } };
