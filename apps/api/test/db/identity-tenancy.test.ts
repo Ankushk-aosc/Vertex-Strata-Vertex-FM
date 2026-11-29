@@ -308,6 +308,8 @@ describe('GAP-02: Invites, API clients, home-realm, logout & tenant isolation', 
     const verify = (token: string | undefined, body: unknown) =>
       app.inject({ method: 'POST', url: '/api/v1/identity/api-clients/verify', headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json' }, payload: body as Record<string, unknown> });
     expect((await verify(undefined, { apiClientId: id, code: verificationCode })).statusCode).toBe(401);
+    expect((await verify(undefined, {})).statusCode).toBe(401); // QA-D02: no token is 401 before the body is validated
+    expect((await verify('not-a-jwt', {})).statusCode).toBe(401);
     expect((await verify(tokenA, { apiClientId: id, code: verificationCode })).statusCode).toBe(401);
     expect((await verify(otherClientToken, { apiClientId: id, code: verificationCode })).json().code).toBe('VERIFICATION_FAILED');
     expect((await verify(clientToken, { apiClientId: id, code: `${verificationCode}x` })).json().code).toBe('VERIFICATION_FAILED');
