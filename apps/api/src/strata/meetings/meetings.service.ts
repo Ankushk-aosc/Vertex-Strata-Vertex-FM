@@ -407,7 +407,8 @@ export class MeetingsService {
       }
       const anyVote = await this.ballotLots(meeting, mine);
       if (!anyVote.length) throw Errors.notFound('Motion not found');
-      throw Errors.forbidden('You do not hold the vote for this lot at this meeting');
+      // VALIDATION.md: a vote for a lot the caller does not hold is 403 NOT_ELIGIBLE (QA-D17).
+      throw new AppError(403, 'NOT_ELIGIBLE', { detail: 'You do not hold the vote for this lot at this meeting' });
     }
     this.assertVoting(motion, meeting);
     return this.saveVote(motion, meeting, lotId, voter, choice, 'online');

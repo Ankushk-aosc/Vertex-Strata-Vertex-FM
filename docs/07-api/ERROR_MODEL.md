@@ -24,7 +24,7 @@ RFC 9457 Problem Details, `Content-Type: application/problem+json`.
 | 410 | `PROPOSAL_EXPIRED` | AI action expired |
 | 413 | `PAYLOAD_TOO_LARGE` | Body > 1 MB (JSON) |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | A request body that is not JSON (`application/json` or `+json`), or a body without `Content-Type` (QA-D06) |
-| 422 | `VALIDATION_FAILED`, `SUPPLIER_NON_COMPLIANT`, `EVIDENCE_REQUIRED`, `UNBALANCED_ENTRY` | Semantic validation |
+| 422 | `VALIDATION_FAILED`, `SUPPLIER_NON_COMPLIANT`, `EVIDENCE_REQUIRED`, `CHECKLIST_INCOMPLETE`, `UNBALANCED_ENTRY` | Semantic validation. In `errors[]`, an unknown body property is `UNKNOWN_FIELD` at its own path (VALIDATION.md) |
 | 429 | `RATE_LIMITED`, `AI_BUDGET_EXCEEDED` | With `Retry-After` |
 | 500 | `INTERNAL` | No internal details leaked |
 | 503 | `DEPENDENCY_UNAVAILABLE` | Downstream outage (e.g. LLM) |

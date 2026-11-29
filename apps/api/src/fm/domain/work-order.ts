@@ -43,7 +43,7 @@ const byAssignee: Guard<Ctx> = (c) => (c.assignee?.userId && c.assignee.userId =
 const checkedIn: Guard<Ctx> = (c) => (c.checkInRecorded ? ok : fail('VALIDATION_FAILED', 'Check in before starting work'));
 const completable: Guard<Ctx> = (c) =>
   !c.requiredChecklistItemsDone
-    ? fail('VALIDATION_FAILED', 'Required checklist items are not done')
+    ? fail('CHECKLIST_INCOMPLETE', 'Required checklist items are not done') // OPENAPI transitions 422 (QA-D17)
     : c.evidenceRequired && (c.photoCount ?? 0) < 1
       ? fail('EVIDENCE_REQUIRED', 'At least one photo is required (BR-FM-08)')
       : (c.timeEntryMinutes ?? 0) <= 0
@@ -82,7 +82,7 @@ export const workOrderMachine = defineMachine<WorkOrderStatus, Ctx>(WORK_ORDER_S
   { from: PRE_COMPLETED, to: 'cancelled' },
 ]);
 
-const STATUS: Record<string, number> = { INVALID_STATE_TRANSITION: 409, FORBIDDEN: 403, SUPPLIER_NON_COMPLIANT: 422, EVIDENCE_REQUIRED: 422, VALIDATION_FAILED: 422 };
+const STATUS: Record<string, number> = { INVALID_STATE_TRANSITION: 409, FORBIDDEN: 403, SUPPLIER_NON_COMPLIANT: 422, EVIDENCE_REQUIRED: 422, CHECKLIST_INCOMPLETE: 422, VALIDATION_FAILED: 422 };
 
 /** Applies a WO transition; failures become Problem errors (docs/07-api/ERROR_MODEL.md). */
 export function transitionWorkOrder(from: WorkOrderStatus, to: WorkOrderStatus, ctx: Ctx): WorkOrderStatus {

@@ -4,14 +4,23 @@ import { Errors, type FieldError } from './errors';
 
 /** Converts Zod issues to Problem field errors with JSON Pointer paths. */
 export function toFieldErrors(issues: ZodIssue[], prefix = ''): FieldError[] {
-  return issues.map((issue) => {
+  return issues.flatMap((issue) => {
+    // VALIDATION.md: an unknown property is UNKNOWN_FIELD at that property's own path, one error each (QA-D17).
+    if (issue.code === 'unrecognized_keys') {
+      return issue.keys.map((key) => ({ path: pointer(prefix, [...issue.path, key]), code: 'UNKNOWN_FIELD', message: 'is not a known field' }));
+    }
     const missing = issue.code === 'invalid_type' && issue.received === 'undefined';
     return {
-      path: `${prefix}/${issue.path.map((p) => String(p).replace(/~/g, '~0').replace(/\//g, '~1')).join('/')}`,
+      path: pointer(prefix, issue.path),
       code: missing ? 'REQUIRED' : issue.code.toUpperCase(),
       message: missing ? 'is required' : issue.message,
     };
   });
+}
+
+/** JSON Pointer of a Zod path under `prefix`. */
+function pointer(prefix: string, path: Array<string | number>): string {
+  return `${prefix}/${path.map((p) => String(p).replace(/~/g, '~0').replace(/\//g, '~1')).join('/')}`;
 }
 
 /** Validates a body or param with Zod: `@Body(new ZodPipe(schema))`. Failure is 422 VALIDATION_FAILED. */
