@@ -1,0 +1,128 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  One Vertex product web app (Vertex Strata or Vertex FM) on the shared ECS cluster and load balancer: the nginx
+  image built by infra/web/Dockerfile, served at <product>.<domain>. Deployed as its own stack per product
+  (vertex-<env>-strata-web, vertex-<env>-fm-web) so each product ships on its own release cadence
+  (strata-app.yml, fm-app.yml) without redeploying the other product or the platform.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    why: The web image holds no secrets; runtime config (config.js and the CSP) comes from these environment values.
+
+Parameters:
+  EnvName:
+    Type: String
+    AllowedPattern: '^[a-z][a-z0-9-]{1,19}$'
+  Product:
+    Type: String
+    AllowedValues: [strata, fm]
+  NetworkStack: { Type: String }
+  ServicesStack: { Type: String }
+  EcrStack: { Type: String }
+  ImageTag:
+    Type: String
+    AllowedPattern: '^[A-Za-z0-9._-]{1,128}$'
+  DomainName:
+    Type: String
+    AllowedPattern: '^[a-z0-9.-]+\.[a-z]{2,}$'
+  DesiredCount: { Type: Number, Default: 2, MinValue: 1 }
+
+Conditions:
+  IsStrata: !Equals [!Ref Product, strata]
+
+Resources:
+  Logs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties: { LogGroupName: !Sub '/vertex/${EnvName}/${Product}-web', RetentionInDays: 90 }
+
+  Task:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub 'vertex-${EnvName}-${Product}-web'
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '256'
+      Memory: '512'
+      ExecutionRoleArn: !ImportValue { 'Fn::Sub': '${ServicesStack}-ExecutionRoleArn' }
+      ContainerDefinitions:
+        - Name: web
+          Image: !Sub
+            - '${Repo}:${ImageTag}'
+            - Repo: !If [IsStrata, !ImportValue { 'Fn::Sub': '${EcrStack}-StrataWebRepositoryUri' }, !ImportValue { 'Fn::Sub': '${EcrStack}-FmWebRepositoryUri' }]
+          Essential: true
+          PortMappings: [{ ContainerPort: 80 }]
+          HealthCheck: { Command: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1/healthz'], Interval: 15, Timeout: 5, Retries: 3, StartPeriod: 10 }
+          LogConfiguration: { LogDriver: awslogs, Options: { awslogs-group: !Ref Logs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: web } }
+          Environment:
+            - { Name: STRATA_APP_URL, Value: !Sub 'https://strata.${DomainName}' }
+            - { Name: FM_APP_URL, Value: !Sub 'https://fm.${DomainName}' }
+            - { Name: API_BASE_URL, Value: !Sub 'https://api.${DomainName}/api/v1' }
+            - { Name: AUTH_BASE_URL, Value: !Sub 'https://auth.${DomainName}' }
+            - { Name: OIDC_CLIENT_ID, Value: !Sub 'vertex-${Product}' }
+            - { Name: STORAGE_ORIGIN, Value: !Sub 'https://s3.${AWS::Region}.amazonaws.com' }
+
+  Targets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !ImportValue { 'Fn::Sub': '${NetworkStack}-VpcId' }
+      TargetType: ip
+      Protocol: HTTP
+      Port: 80
+      HealthCheckPath: /healthz
+      HealthCheckIntervalSeconds: 15
+      Matcher: { HttpCode: '200' }
+      TargetGroupAttributes: [{ Key: deregistration_delay.timeout_seconds, Value: '15' }]
+  Rule:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Metadata:
+      com.aws.cloudformation.Context:
+        must: [Priorities 100 (strata) and 110 (fm) are reserved for these stacks; the services stack uses 10-30.]
+    Properties:
+      ListenerArn: !ImportValue { 'Fn::Sub': '${ServicesStack}-HttpsListenerArn' }
+      Priority: !If [IsStrata, 100, 110]
+      Conditions: [{ Field: host-header, HostHeaderConfig: { Values: [!Sub '${Product}.${DomainName}'] } }]
+      Actions: [{ Type: forward, TargetGroupArn: !Ref Targets }]
+
+  Service:
+    Type: AWS::ECS::Service
+    DependsOn: Rule
+    Properties:
+      Cluster: !ImportValue { 'Fn::Sub': '${ServicesStack}-ClusterName' }
+      LaunchType: FARGATE
+      TaskDefinition: !Ref Task
+      DesiredCount: !Ref DesiredCount
+      HealthCheckGracePeriodSeconds: 30
+      DeploymentConfiguration: { MinimumHealthyPercent: 100, MaximumPercent: 200, DeploymentCircuitBreaker: { Enable: true, Rollback: true } }
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets: !Split [',', !ImportValue { 'Fn::Sub': '${NetworkStack}-PrivateSubnets' }]
+          SecurityGroups: [!ImportValue { 'Fn::Sub': '${NetworkStack}-WebSecurityGroup' }]
+      LoadBalancers: [{ ContainerName: web, ContainerPort: 80, TargetGroupArn: !Ref Targets }]
+
+  UnhealthyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: !Sub 'A ${Product} web task is unhealthy for 3 minutes'
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - { Name: LoadBalancer, Value: !ImportValue { 'Fn::Sub': '${ServicesStack}-LoadBalancerFullName' } }
+        - { Name: TargetGroup, Value: !GetAtt Targets.TargetGroupFullName }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!ImportValue { 'Fn::Sub': '${ServicesStack}-AlarmTopicArn' }]
+
+Outputs:
+  ServiceName:
+    Value: !GetAtt Service.Name
+  Url:
+    Value: !Sub 'https://${Product}.${DomainName}'

@@ -8,7 +8,7 @@ server {
   server_tokens off;
 
   # The app may only talk to the shared API and the shared identity provider.
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' @API_ORIGIN@ @AUTH_ORIGIN@; frame-src @AUTH_ORIGIN@; form-action 'self' @AUTH_ORIGIN@; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" always;
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' @API_ORIGIN@ @AUTH_ORIGIN@ @STORAGE_ORIGIN@; frame-src @AUTH_ORIGIN@; form-action 'self' @AUTH_ORIGIN@; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" always;
   add_header X-Content-Type-Options nosniff always;
   add_header Referrer-Policy strict-origin-when-cross-origin always;
   add_header Permissions-Policy "camera=(self), geolocation=(self), microphone=()" always;
@@ -35,7 +35,7 @@ server {
   # Client-side routes (/app/..., /auth/callback, /portal, /field, ...) all serve the app shell.
   location / {
     add_header Cache-Control "no-cache" always;
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' @API_ORIGIN@ @AUTH_ORIGIN@; frame-src @AUTH_ORIGIN@; form-action 'self' @AUTH_ORIGIN@; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' @API_ORIGIN@ @AUTH_ORIGIN@ @STORAGE_ORIGIN@; frame-src @AUTH_ORIGIN@; form-action 'self' @AUTH_ORIGIN@; frame-ancestors 'none'; base-uri 'self'; object-src 'none'" always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
     try_files $uri /index.html;
