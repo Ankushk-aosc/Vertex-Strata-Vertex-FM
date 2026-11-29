@@ -190,19 +190,19 @@ Resources:
       com.aws.cloudformation.Context:
         why: Public entry point (api, auth, strata and fm hosts of the domain).
         must: [Ingress only from AlbIngressCidr or AlbIngressPrefixListId and this VPC's NAT addresses.]
-    Properties: { GroupDescription: Vertex load balancer, VpcId: !Ref Vpc }
+    Properties: { GroupDescription: 'Vertex load balancer', VpcId: !Ref Vpc }
   AlbHttpsFromCidr:
     Type: AWS::EC2::SecurityGroupIngress
     Condition: HasIngressCidr
-    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Ref AlbIngressCidr, Description: HTTPS from the allowed range }
+    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Ref AlbIngressCidr, Description: 'HTTPS from the allowed range' }
   AlbHttpFromCidr:
     Type: AWS::EC2::SecurityGroupIngress
     Condition: HasIngressCidr
-    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: !Ref AlbIngressCidr, Description: HTTP (redirected to HTTPS) }
+    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: !Ref AlbIngressCidr, Description: 'HTTP (redirected to HTTPS)' }
   AlbHttpsFromPrefixList:
     Type: AWS::EC2::SecurityGroupIngress
     Condition: HasIngressPrefixList
-    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, SourcePrefixListId: !Ref AlbIngressPrefixListId, Description: HTTPS from the prefix list }
+    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, SourcePrefixListId: !Ref AlbIngressPrefixListId, Description: 'HTTPS from the prefix list' }
   AlbHttpsFromNatA:
     Type: AWS::EC2::SecurityGroupIngress
     Metadata:
@@ -210,83 +210,83 @@ Resources:
         why: >-
           The API calls https://auth.<domain> (OIDC signing keys, Keycloak admin API). Production refuses http, so
           that traffic leaves through NAT and comes back to this load balancer from the NAT address.
-    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Sub '${NatEipA}/32', Description: HTTPS from this VPC NAT (A) }
+    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Sub '${NatEipA}/32', Description: 'HTTPS from this VPC NAT (A)' }
   AlbHttpsFromNatB:
     Type: AWS::EC2::SecurityGroupIngress
     Condition: TwoNats
-    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Sub '${NatEipB}/32', Description: HTTPS from this VPC NAT (B) }
+    Properties: { GroupId: !Ref AlbSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Sub '${NatEipB}/32', Description: 'HTTPS from this VPC NAT (B)' }
   ApiSecurityGroup:
     Type: AWS::EC2::SecurityGroup
-    Properties: { GroupDescription: Vertex API tasks and the one-off migration and bootstrap tasks, VpcId: !Ref Vpc }
+    Properties: { GroupDescription: 'Vertex API tasks and the one-off migration and bootstrap tasks', VpcId: !Ref Vpc }
   ApiFromAlb:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref ApiSecurityGroup, IpProtocol: tcp, FromPort: 3000, ToPort: 3000, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: From the load balancer }
+    Properties: { GroupId: !Ref ApiSecurityGroup, IpProtocol: tcp, FromPort: 3000, ToPort: 3000, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: 'From the load balancer' }
   ApiFromMocks:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref ApiSecurityGroup, IpProtocol: tcp, FromPort: 3000, ToPort: 3000, SourceSecurityGroupId: !Ref MocksSecurityGroup, Description: Mock provider webhooks (demo only) }
+    Properties: { GroupId: !Ref ApiSecurityGroup, IpProtocol: tcp, FromPort: 3000, ToPort: 3000, SourceSecurityGroupId: !Ref MocksSecurityGroup, Description: 'Mock provider webhooks (demo only)' }
   WorkerSecurityGroup:
     Type: AWS::EC2::SecurityGroup
-    Properties: { GroupDescription: Vertex worker tasks (no inbound), VpcId: !Ref Vpc }
+    Properties: { GroupDescription: 'Vertex worker tasks (no inbound)', VpcId: !Ref Vpc }
   WebSecurityGroup:
     Type: AWS::EC2::SecurityGroup
-    Properties: { GroupDescription: Vertex Strata and Vertex FM web tasks, VpcId: !Ref Vpc }
+    Properties: { GroupDescription: 'Vertex Strata and Vertex FM web tasks', VpcId: !Ref Vpc }
   WebFromAlb:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref WebSecurityGroup, IpProtocol: tcp, FromPort: 80, ToPort: 80, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: From the load balancer }
+    Properties: { GroupId: !Ref WebSecurityGroup, IpProtocol: tcp, FromPort: 80, ToPort: 80, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: 'From the load balancer' }
   KeycloakSecurityGroup:
     Type: AWS::EC2::SecurityGroup
-    Properties: { GroupDescription: Keycloak tasks, VpcId: !Ref Vpc }
+    Properties: { GroupDescription: 'Keycloak tasks', VpcId: !Ref Vpc }
   KeycloakFromAlb:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref KeycloakSecurityGroup, IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: From the load balancer }
+    Properties: { GroupId: !Ref KeycloakSecurityGroup, IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: 'From the load balancer' }
   KeycloakHealthFromAlb:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref KeycloakSecurityGroup, IpProtocol: tcp, FromPort: 9000, ToPort: 9000, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: Health checks on the management port }
+    Properties: { GroupId: !Ref KeycloakSecurityGroup, IpProtocol: tcp, FromPort: 9000, ToPort: 9000, SourceSecurityGroupId: !Ref AlbSecurityGroup, Description: 'Health checks on the management port' }
   KeycloakFromMocks:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref KeycloakSecurityGroup, IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref MocksSecurityGroup, Description: Mock resident app token requests (demo only) }
+    Properties: { GroupId: !Ref KeycloakSecurityGroup, IpProtocol: tcp, FromPort: 8080, ToPort: 8080, SourceSecurityGroupId: !Ref MocksSecurityGroup, Description: 'Mock resident app token requests (demo only)' }
   ClamavSecurityGroup:
     Type: AWS::EC2::SecurityGroup
-    Properties: { GroupDescription: ClamAV clamd, VpcId: !Ref Vpc }
+    Properties: { GroupDescription: 'ClamAV clamd', VpcId: !Ref Vpc }
   ClamavFromApi:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref ClamavSecurityGroup, IpProtocol: tcp, FromPort: 3310, ToPort: 3310, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: Scans from the API }
+    Properties: { GroupId: !Ref ClamavSecurityGroup, IpProtocol: tcp, FromPort: 3310, ToPort: 3310, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: 'Scans from the API' }
   ClamavFromWorker:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref ClamavSecurityGroup, IpProtocol: tcp, FromPort: 3310, ToPort: 3310, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: Scans from the worker }
+    Properties: { GroupId: !Ref ClamavSecurityGroup, IpProtocol: tcp, FromPort: 3310, ToPort: 3310, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: 'Scans from the worker' }
   MocksSecurityGroup:
     Type: AWS::EC2::SecurityGroup
-    Properties: { GroupDescription: Mock external providers (demo and staging only), VpcId: !Ref Vpc }
+    Properties: { GroupDescription: 'Mock external providers (demo and staging only)', VpcId: !Ref Vpc }
   MocksFromApi:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref MocksSecurityGroup, IpProtocol: tcp, FromPort: 4010, ToPort: 4010, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: Provider calls from the API }
+    Properties: { GroupId: !Ref MocksSecurityGroup, IpProtocol: tcp, FromPort: 4010, ToPort: 4010, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: 'Provider calls from the API' }
   MocksFromWorker:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref MocksSecurityGroup, IpProtocol: tcp, FromPort: 4010, ToPort: 4010, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: Provider calls from the worker }
+    Properties: { GroupId: !Ref MocksSecurityGroup, IpProtocol: tcp, FromPort: 4010, ToPort: 4010, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: 'Provider calls from the worker' }
   DatabaseSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Metadata:
       com.aws.cloudformation.Context:
         must: [Only the API, worker and Keycloak groups reach Postgres. Never a CIDR.]
-    Properties: { GroupDescription: Vertex RDS PostgreSQL, VpcId: !Ref Vpc }
+    Properties: { GroupDescription: 'Vertex RDS PostgreSQL', VpcId: !Ref Vpc }
   DatabaseFromApi:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref DatabaseSecurityGroup, IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: API, migration and bootstrap tasks }
+    Properties: { GroupId: !Ref DatabaseSecurityGroup, IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: 'API, migration and bootstrap tasks' }
   DatabaseFromWorker:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref DatabaseSecurityGroup, IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: Worker }
+    Properties: { GroupId: !Ref DatabaseSecurityGroup, IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: 'Worker' }
   DatabaseFromKeycloak:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref DatabaseSecurityGroup, IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref KeycloakSecurityGroup, Description: Keycloak (its own database) }
+    Properties: { GroupId: !Ref DatabaseSecurityGroup, IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref KeycloakSecurityGroup, Description: 'Keycloak (its own database)' }
   CacheSecurityGroup:
     Type: AWS::EC2::SecurityGroup
-    Properties: { GroupDescription: Vertex ElastiCache Redis, VpcId: !Ref Vpc }
+    Properties: { GroupDescription: 'Vertex ElastiCache Redis', VpcId: !Ref Vpc }
   CacheFromApi:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref CacheSecurityGroup, IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: API }
+    Properties: { GroupId: !Ref CacheSecurityGroup, IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourceSecurityGroupId: !Ref ApiSecurityGroup, Description: 'API' }
   CacheFromWorker:
     Type: AWS::EC2::SecurityGroupIngress
-    Properties: { GroupId: !Ref CacheSecurityGroup, IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: Worker }
+    Properties: { GroupId: !Ref CacheSecurityGroup, IpProtocol: tcp, FromPort: 6379, ToPort: 6379, SourceSecurityGroupId: !Ref WorkerSecurityGroup, Description: 'Worker' }
 
 Outputs:
   VpcId:
