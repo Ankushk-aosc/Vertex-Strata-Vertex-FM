@@ -12,9 +12,10 @@ RUN pnpm install --frozen-lockfile --filter "@vertex/api..." \
  && cp -r apps/api/dist apps/api/migrations apps/api/scripts /out/
 
 FROM node:22-alpine
-ENV NODE_ENV=production ROLE=api
+ENV NODE_ENV=production ROLE=api NODE_EXTRA_CA_CERTS=/app/rds-ca.pem
 WORKDIR /app
 COPY --from=build --chown=node:node /out /app
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/rds-ca.pem
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1:3000/healthz || [ "$ROLE" = worker ]
