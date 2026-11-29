@@ -20,7 +20,7 @@ body() { curl -fsS --max-time 15 "$@"; }
 if [ "$scope" = all ] || [ "$scope" = platform ]; then
   api="https://api.$domain"
   auth="https://auth.$domain"
-  for i in $(seq 1 30); do [ "$(status "$api/healthz")" = 200 ] && break; sleep 5; done
+  for _ in $(seq 1 30); do [ "$(status "$api/healthz")" = 200 ] && break; sleep 5; done
   check "api liveness $api/healthz" '[ "$(status "$api/healthz")" = 200 ]'
   check "api readiness (postgres + redis)" 'body "$api/readyz" | grep -q "\"status\":\"ready\""'
   check "api refuses an anonymous request (401)" '[ "$(status "$api/api/v1/me")" = 401 ]'
@@ -36,7 +36,7 @@ fi
 for product in strata fm; do
   [ "$scope" = all ] || [ "$scope" = "$product" ] || continue
   web="https://$product.$domain"
-  for i in $(seq 1 30); do [ "$(status "$web/healthz")" = 200 ] && break; sleep 5; done
+  for _ in $(seq 1 30); do [ "$(status "$web/healthz")" = 200 ] && break; sleep 5; done
   check "$product web liveness" '[ "$(status "$web/healthz")" = 200 ]'
   check "$product config.js names client vertex-$product and the API" 'body "$web/config.js" | grep -q "\"apiBaseUrl\":\"https://api.$domain/api/v1\"" && body "$web/config.js" | grep -q "\"oidcClientId\":\"vertex-$product\""'
   check "$product deep link serves the app shell" 'body "$web/some/deep/link" | grep -q "<div id=\"root\">"'
