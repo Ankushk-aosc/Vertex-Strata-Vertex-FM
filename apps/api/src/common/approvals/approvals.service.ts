@@ -50,6 +50,14 @@ export const SUBJECT_PERMISSION: Record<SubjectType, PermissionKey> = {
  */
 export const DUAL_CONTROL_SUBJECTS: ReadonlySet<SubjectType> = new Set<SubjectType>(['supplier_bank_change']);
 
+/**
+ * Segregation of duties (QA-D11, APISEC-44): whoever created or submitted the subject cannot approve it, even when
+ * they also hold an approver role (403 SECOND_APPROVER_REQUIRED). The creator is taken from the audit trail (the
+ * subject's *.create event), so no schema change is needed. Rejecting is not restricted.
+ * DEFAULT USED, NOT SIGNED OFF: applied to supplier invoices; extend the set if other subjects need it.
+ */
+export const SEPARATION_OF_DUTIES_SUBJECTS: ReadonlySet<SubjectType> = new Set<SubjectType>(['supplier_invoice']);
+
 export type DecisionHandler = (request: Row, decision: Decision) => Promise<void>;
 
 export const approvalDto = (r: Row, currency = 'AUD') => ({
@@ -127,6 +135,22 @@ export class ApprovalsService {
     if (!p?.actorId || !(p.roles ?? []).some((g) => g.role === COMMITTEE_ROLE && g.scopeType === 'tenant')) return new Set();
     const rows = await sql<{ scheme_id: string }>`SELECT scheme_id FROM ${committeeSchemesSql(p.actorId)} AS x`.execute(this.tx);
     return new Set(rows.rows.map((r) => r.scheme_id));
+  }
+
+  /** True when the caller submitted the request or created its subject (audit trail *.create event). */
+  private async isOwnWork(r: Row): Promise<boolean> {
+    const actor = this.principal?.actorId;
+    if (!actor) return false;
+    if (r.requested_by === actor) return true;
+    const created = await this.tx
+      .selectFrom('platform.audit_events')
+      .select('id')
+      .where('entity_type', '=', String(r.subject_type))
+      .where('entity_id', '=', String(r.subject_id))
+      .where('action', 'like', '%.create')
+      .where('actor_id', '=', actor)
+      .executeTakeFirst();
+    return Boolean(created);
   }
 
   private async currency() {
@@ -236,6 +260,9 @@ export class ApprovalsService {
       if (!this.principal?.mfaVerified) {
         throw new AppError(403, 'STEP_UP_MFA_REQUIRED', { detail: 'Confirm it is you with your authenticator app (two-step verification) to approve this' });
       }
+    }
+    if (decision === 'approve' && SEPARATION_OF_DUTIES_SUBJECTS.has(r.subject_type as SubjectType) && (await this.isOwnWork(r))) {
+      throw new AppError(403, 'SECOND_APPROVER_REQUIRED', { detail: 'You created or submitted this; another approver must decide it' });
     }
     const scope = r.approver_scope as ApproverScope;
     const permission = SUBJECT_PERMISSION[r.subject_type as SubjectType];

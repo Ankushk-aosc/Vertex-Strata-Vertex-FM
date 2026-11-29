@@ -10,6 +10,7 @@ import { TenantTransaction } from '../../core/database';
 import { Errors } from '../../core/errors';
 import { Idempotent } from '../../core/idempotency';
 import { currentContext } from '../../core/request-context';
+import { MAX_TRANSACTION_CENTS } from '../../core/money-limits';
 import { ZodPipe } from '../../core/validation';
 import { InvoicesService } from './invoices.service';
 
@@ -20,7 +21,7 @@ const createSchema = z
     invoiceNo: z.string().trim().min(1).max(80),
     invoiceDate: date,
     dueDate: date.optional(),
-    amountCents: z.number().int().positive(),
+    amountCents: z.number().int().positive().max(MAX_TRANSACTION_CENTS),
     gstCents: z.number().int().min(0).optional(),
     documentId: z.string().uuid().optional(),
   })
