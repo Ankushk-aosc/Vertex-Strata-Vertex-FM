@@ -133,6 +133,10 @@ describe('VX-011 Global Search', () => {
     // Unauthenticated & validation
     expect((await h.app.inject({ method: 'GET', url: '/api/v1/search?q=Harbourview' })).statusCode).toBe(401);
     expect((await h.call('GET', '/search?q=', { role: 'strata_manager' })).statusCode).toBe(422);
+    // QA-D14: q is 2..100 characters (OPENAPI).
+    expect((await h.call('GET', '/search?q=a', { role: 'strata_manager' })).statusCode).toBe(422);
+    expect((await h.call('GET', `/search?q=${'b'.repeat(101)}`, { role: 'strata_manager' })).statusCode).toBe(422);
+    expect((await h.call('GET', `/search?q=${'b'.repeat(100)}`, { role: 'strata_manager' })).statusCode).toBe(200);
   });
 });
 
