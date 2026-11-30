@@ -83,6 +83,29 @@ describe('SF-13: production Keycloak realm', () => {
     expect(text).toMatch(/vertex-fm: wildcard/);
   });
 
+  it('FIX-02: every amr reference has a positive max age, or Keycloak drops it and staff tokens carry amr []', async () => {
+    // Real Keycloak 26.1 (2026-11-30, throwaway container, this realm): without default.reference.maxAge a password +
+    // one-time-code sign-in gave amr [] and the API refused every staff request (403 MFA_REQUIRED); with 36000 it
+    // gave ["pwd","otp"]. The API's MFA tests use hand-made tokens, so only the realm file can pin this.
+    const refs = (DEV_REALM.authenticatorConfig as Array<{ alias: string; config: Record<string, string> }>).filter((c) => c.config['default.reference.value']);
+    expect(refs.map((c) => c.config['default.reference.value']).sort()).toEqual(['otp', 'pwd']);
+    for (const c of refs) expect(Number(c.config['default.reference.maxAge']), c.alias).toBeGreaterThan(0);
+
+    const { buildProductionRealm, checkProductionRealm } = await load();
+    const prod = buildProductionRealm(DEV_REALM, ORIGINS);
+    expect(prod.authenticatorConfig).toEqual(DEV_REALM.authenticatorConfig); // the production build keeps them
+    for (const maxAge of [undefined, '0']) {
+      const broken = structuredClone(prod);
+      for (const c of broken.authenticatorConfig) {
+        if (maxAge === undefined) delete c.config['default.reference.maxAge'];
+        else c.config['default.reference.maxAge'] = maxAge;
+      }
+      const problems: string[] = checkProductionRealm(broken);
+      expect(problems).toContain('authenticatorConfig.vertex amr otp: default.reference.maxAge must be a positive number of seconds, or the token\'s amr loses "otp"');
+      expect(problems.filter((p) => p.startsWith('authenticatorConfig.'))).toHaveLength(2);
+    }
+  });
+
   it('QA-D18: a realm without the API admin service account, or with its roles cut, is refused', async () => {
     const { buildProductionRealm, checkProductionRealm } = await load();
     const prod = buildProductionRealm(DEV_REALM, ORIGINS);

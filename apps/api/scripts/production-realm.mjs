@@ -109,6 +109,13 @@ export function checkProductionRealm(realm) {
       if (!roles.includes(role)) problems.push(`users.service-account-vertex-api-admin: missing realm-management role ${role} (the API invites people with it)`);
     }
   }
+  // FIX-02: Keycloak's AMR mapper drops an authenticator reference whose max age is missing or 0 (it counts as already
+  // expired), so tokens carry amr [] and the API refuses every staff user with 403 MFA_REQUIRED.
+  for (const c of realm.authenticatorConfig ?? []) {
+    if (c.config?.['default.reference.value'] === undefined) continue;
+    const maxAge = Number(c.config['default.reference.maxAge']);
+    if (!(maxAge > 0)) problems.push(`authenticatorConfig.${c.alias}: default.reference.maxAge must be a positive number of seconds, or the token's amr loses "${c.config['default.reference.value']}"`);
+  }
   if (realm.identityProviders?.length) problems.push(`identityProviders: ${realm.identityProviders.map((i) => i.alias).join(', ')} (tenant SSO is configured per tenant)`);
   if (realm.sslRequired !== 'all') problems.push(`sslRequired: "${realm.sslRequired}", must be "all"`);
   if (realm.bruteForceProtected !== true) problems.push('bruteForceProtected: must be true');
