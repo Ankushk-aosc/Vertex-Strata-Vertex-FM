@@ -5,6 +5,7 @@
  *
  * Money is integer cents in the JSON and CSV (as everywhere in the API); the PDF prints it in the report's currency.
  */
+import { type CsvValue, csvCell as csvCellSafe } from '../../core/csv';
 import { renderTextPdf } from '../../core/pdf';
 
 export type ColumnKind = 'text' | 'money' | 'number' | 'date';
@@ -47,13 +48,8 @@ export function printMoney(cents: number, currency: string): string {
   return `${cents < 0 ? '-' : ''}${currency} ${whole}.${String(abs % 100).padStart(2, '0')}`;
 }
 
-const csvCell = (v: Cell): string => {
-  if (v === null || v === undefined) return '';
-  let s = String(v);
-  // Text a spreadsheet would evaluate as a formula is neutralised; numbers (e.g. negative cents) are left alone.
-  if (typeof v === 'string' && /^[=+\-@]/.test(s)) s = `'${s}`;
-  return /[",\n\r']/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
+// Text a spreadsheet would evaluate as a formula is neutralised; numbers (e.g. negative cents) are left alone.
+const csvCell = (v: Cell): string => csvCellSafe(v as CsvValue);
 
 /**
  * CSV: a `section` column then one column per report column (money columns are suffixed _cents and hold integer

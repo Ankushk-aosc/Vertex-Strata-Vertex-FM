@@ -79,6 +79,15 @@ describe('loadConfig', () => {
       ...PROVIDERS,
     };
 
+    it('SF-13: production refuses an identity provider (OIDC_ISSUER, OIDC_JWKS_URL) that is not https', () => {
+      expect(loadConfig(prod).OIDC_ISSUER).toBe('https://auth.example.com/realms/vertex');
+      expect(() => loadConfig({ ...prod, OIDC_ISSUER: 'http://auth.example.com/realms/vertex' })).toThrow(/OIDC_ISSUER: must use https in production/);
+      expect(() => loadConfig({ ...prod, OIDC_JWKS_URL: 'http://auth.example.com/realms/vertex/protocol/openid-connect/certs' })).toThrow(/OIDC_JWKS_URL: must use https in production/);
+      expect(loadConfig({ ...prod, OIDC_JWKS_URL: 'https://auth.example.com/realms/vertex/protocol/openid-connect/certs' }).OIDC_JWKS_URL).toMatch(/^https:/);
+      // Outside production a local http Keycloak is fine.
+      expect(loadConfig({ NODE_ENV: 'development', OIDC_ISSUER: 'http://localhost:8080/realms/vertex' }).OIDC_ISSUER).toMatch(/^http:/);
+    });
+
     it('P0-05: staff MFA is required by default and production refuses MFA_ENFORCEMENT=off', () => {
       expect(loadConfig(prod).MFA_ENFORCEMENT).toBe('required');
       expect(() => loadConfig({ ...prod, MFA_ENFORCEMENT: 'off' })).toThrow(/MFA_ENFORCEMENT: must be "required" in production/);

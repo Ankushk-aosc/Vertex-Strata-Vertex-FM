@@ -86,7 +86,8 @@ describe('Strata Meetings & Voting (M3)', () => {
     expect(blocked.json().code).toBe('PROXY_HOLDS_VOTE');
     expect((await vote(proxyHolder, m1.id, lots[1]!, 'for')).json()).toMatchObject({ viaProxy: true, weight: 1, channel: 'online' });
     // an owner cannot vote for someone else's lot
-    expect((await vote(o1, m1.id, lots[2]!, 'for')).statusCode).toBe(403);
+    const notMine = await vote(o1, m1.id, lots[2]!, 'for');
+    expect([notMine.statusCode, notMine.json().code]).toEqual([403, 'NOT_ELIGIBLE']); // VALIDATION.md (QA-D17)
     expect((await vote(o1, m1.id, lots[0]!, 'against')).statusCode).toBe(200);
     expect((await vote(o1, m1.id, lots[0]!, 'for')).json()).toMatchObject({ changed: true, choice: 'for' }); // last vote wins
     expect((await vote(o3, m1.id, lots[2]!, 'against')).statusCode).toBe(200);

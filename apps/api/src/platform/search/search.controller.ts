@@ -11,9 +11,10 @@ import { ZodPipe } from '../../core/validation';
 import { FmModule } from '../../fm/fm.module';
 import { SEARCH_ENTITY_TYPES, type SearchEntityType, SearchService } from './search.service';
 
-const querySchema = z
+export const searchQuerySchema = z
   .object({
-    q: z.string().trim().min(1).max(200),
+    // OPENAPI /search: minLength 2, maxLength 100 (QA-D14; counted after trimming).
+    q: z.string().trim().min(2).max(100),
     types: z
       .string()
       .optional()
@@ -32,7 +33,7 @@ export class SearchController {
 
   @Get()
   @Permission(AUTHENTICATED)
-  search(@Query(new ZodPipe(querySchema)) query: z.infer<typeof querySchema>) {
+  search(@Query(new ZodPipe(searchQuerySchema)) query: z.infer<typeof searchQuerySchema>) {
     return this.tenantTx.run(() => this.searchService.search(query.q, { types: query.types, limit: query.limit }));
   }
 

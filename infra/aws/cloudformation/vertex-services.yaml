@@ -1,0 +1,752 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Vertex shared platform services on ECS Fargate for one environment: the API and the worker (one image, ROLE),
+  Keycloak (realm vertex, SSO for both products), ClamAV, and the demo-only mock providers; the public HTTPS load
+  balancer with host rules (api.<domain>, auth.<domain>; the product web stacks add strata.<domain> and
+  fm.<domain>), Cloud Map names inside the VPC, the one-off migration and database bootstrap task definitions, logs
+  and alarms. Images come from ECR, tagged with the git commit SHA.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    why: Redeployed when the shared platform changes (platform.yml). Product web stacks deploy on their own.
+    must:
+      - Tasks run in private subnets with no public IP; only the load balancer is public.
+      - Secrets reach containers only through ECS secrets (Secrets Manager), never as plain environment values.
+      - Keycloak's /admin is reachable only from KeycloakAdminCidr and the VPC's own NAT addresses.
+
+Parameters:
+  EnvName:
+    Type: String
+    AllowedPattern: '^[a-z][a-z0-9-]{1,19}$'
+  NetworkStack: { Type: String }
+  DataStack: { Type: String }
+  EcrStack: { Type: String }
+  ImageTag:
+    Type: String
+    AllowedPattern: '^[A-Za-z0-9._-]{1,128}$'
+    Description: Git commit SHA the platform images were pushed with.
+  DomainName:
+    Type: String
+    AllowedPattern: '^[a-z0-9.-]+\.[a-z]{2,}$'
+  CertificateArn:
+    Type: String
+    AllowedPattern: '^arn:aws[a-z-]*:acm:.+'
+    Description: ACM certificate in this region covering *.<domain> (api, auth, strata, fm).
+  KeycloakAdminCidr:
+    Type: String
+    AllowedPattern: '^\d+\.\d+\.\d+\.\d+/\d+$'
+    Description: Who may open the Keycloak admin console (auth.<domain>/admin). Keep it narrow (an office or VPN range).
+  DeployMocks:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+    Description: '"true" ONLY for a demo or staging environment: runs the mock providers and sets ALLOW_MOCK_PROVIDERS=true.'
+  PaymentsProviderUrl: { Type: String, Default: '' }
+  BankProviderUrl: { Type: String, Default: '' }
+  CollectionsProviderUrl: { Type: String, Default: '' }
+  SmsProviderUrl: { Type: String, Default: '' }
+  ResidentAppWebhookUrl: { Type: String, Default: '' }
+  MailFrom:
+    Type: String
+    Description: Sender, e.g. "Vertex <no-reply@example.com>"; the domain must be verified in SES.
+  # 0 on the very first create (before the database bootstrap and migrations have run; see AWS_DEPLOYMENT.md), then
+  # api 2, worker 1, keycloak 1.
+  ApiDesiredCount: { Type: Number, Default: 2, MinValue: 0 }
+  WorkerDesiredCount: { Type: Number, Default: 1, MinValue: 0 }
+  KeycloakDesiredCount: { Type: Number, Default: 1, AllowedValues: [0, 1] }
+  LogRetentionDays:
+    Type: Number
+    Default: 90
+    AllowedValues: [30, 60, 90, 180, 365]
+  AlarmEmail:
+    Type: String
+    Default: ''
+    Description: Optional address subscribed to the alarm topic.
+
+Rules:
+  RealProvidersWithoutMocks:
+    RuleCondition: !Equals [!Ref DeployMocks, 'false']
+    Assertions:
+      - Assert: !Not [!Or [!Equals [!Ref PaymentsProviderUrl, ''], !Equals [!Ref BankProviderUrl, ''], !Equals [!Ref CollectionsProviderUrl, ''], !Equals [!Ref SmsProviderUrl, ''], !Equals [!Ref ResidentAppWebhookUrl, '']]]
+        AssertDescription: Without the mocks every provider URL must be set (open decisions D-07, D-08, D-09).
+
+Conditions:
+  Mocks: !Equals [!Ref DeployMocks, 'true']
+  HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, '']]
+
+Resources:
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterSettings: [{ Name: containerInsights, Value: enabled }]
+
+  Namespace:
+    Type: AWS::ServiceDiscovery::PrivateDnsNamespace
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Names inside the VPC (api, keycloak, clamav, mocks under vertex-<env>.local).
+    Properties:
+      Name: !Sub 'vertex-${EnvName}.local'
+      Vpc: !ImportValue { 'Fn::Sub': '${NetworkStack}-VpcId' }
+
+  ApiDiscovery:
+    Type: AWS::ServiceDiscovery::Service
+    Properties:
+      Name: api
+      NamespaceId: !Ref Namespace
+      DnsConfig: { DnsRecords: [{ Type: A, TTL: 10 }] }
+      HealthCheckCustomConfig: { FailureThreshold: 1 }
+  KeycloakDiscovery:
+    Type: AWS::ServiceDiscovery::Service
+    Properties:
+      Name: keycloak
+      NamespaceId: !Ref Namespace
+      DnsConfig: { DnsRecords: [{ Type: A, TTL: 10 }] }
+      HealthCheckCustomConfig: { FailureThreshold: 1 }
+  ClamavDiscovery:
+    Type: AWS::ServiceDiscovery::Service
+    Properties:
+      Name: clamav
+      NamespaceId: !Ref Namespace
+      DnsConfig: { DnsRecords: [{ Type: A, TTL: 10 }] }
+      HealthCheckCustomConfig: { FailureThreshold: 1 }
+  MocksDiscovery:
+    Type: AWS::ServiceDiscovery::Service
+    Condition: Mocks
+    Properties:
+      Name: mocks
+      NamespaceId: !Ref Namespace
+      DnsConfig: { DnsRecords: [{ Type: A, TTL: 10 }] }
+      HealthCheckCustomConfig: { FailureThreshold: 1 }
+
+  # ---- IAM -------------------------------------------------------------------------------------------------------
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Pulls images, writes logs, and reads exactly the secrets the task definitions inject.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { 'aws:SourceAccount': !Ref 'AWS::AccountId' } }
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy']
+      Policies:
+        - PolicyName: read-vertex-secrets
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-DbMasterSecretArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-MigratorPasswordArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-AppUserPasswordArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-KeycloakDbPasswordArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-KeycloakAdminPasswordArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-RedisAuthTokenArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-CursorSecretArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-LocalMasterKeyArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-PaylinkSigningKeyArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-PaymentsWebhookSecretArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-CollectionsWebhookSecretArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-ResidentAppWebhookSecretArn' }
+                  - !ImportValue { 'Fn::Sub': '${DataStack}-OperatorSecretsArn' }
+
+  ApiTaskRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: The API and worker use the task role for S3 (no access keys in config); scoped to the two buckets.
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ecs-tasks.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { 'aws:SourceAccount': !Ref 'AWS::AccountId' } }
+      Policies:
+        - PolicyName: vertex-documents
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource:
+                  - !Sub ['arn:${AWS::Partition}:s3:::${B}/*', { B: !ImportValue { 'Fn::Sub': '${DataStack}-DocumentsBucket' } }]
+                  - !Sub ['arn:${AWS::Partition}:s3:::${B}/*', { B: !ImportValue { 'Fn::Sub': '${DataStack}-QuarantineBucket' } }]
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource:
+                  - !Sub ['arn:${AWS::Partition}:s3:::${B}', { B: !ImportValue { 'Fn::Sub': '${DataStack}-DocumentsBucket' } }]
+                  - !Sub ['arn:${AWS::Partition}:s3:::${B}', { B: !ImportValue { 'Fn::Sub': '${DataStack}-QuarantineBucket' } }]
+
+  # ---- Logs ------------------------------------------------------------------------------------------------------
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties: { LogGroupName: !Sub '/vertex/${EnvName}/api', RetentionInDays: !Ref LogRetentionDays }
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties: { LogGroupName: !Sub '/vertex/${EnvName}/worker', RetentionInDays: !Ref LogRetentionDays }
+  OpsLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Migration and database bootstrap runs (the deploy evidence for schema changes).
+    Properties: { LogGroupName: !Sub '/vertex/${EnvName}/ops', RetentionInDays: 365 }
+  KeycloakLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties: { LogGroupName: !Sub '/vertex/${EnvName}/keycloak', RetentionInDays: !Ref LogRetentionDays }
+  ClamavLogs:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties: { LogGroupName: !Sub '/vertex/${EnvName}/clamav', RetentionInDays: 30 }
+  MocksLogs:
+    Type: AWS::Logs::LogGroup
+    Condition: Mocks
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties: { LogGroupName: !Sub '/vertex/${EnvName}/mocks', RetentionInDays: 30 }
+
+  # ---- Task definitions ------------------------------------------------------------------------------------------
+  # The API and worker build DATABASE_URL and REDIS_URL inside the container from injected secrets, so no password
+  # ever appears in the task definition. NODE_EXTRA_CA_CERTS: the RDS CA bundle baked into the image by the AWS
+  # deploy build (apps/api/Dockerfile RDS_CA_BUNDLE_URL); node-postgres verifies the server certificate.
+  ApiTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub 'vertex-${EnvName}-api'
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '1024'
+      Memory: '2048'
+      RuntimePlatform: { CpuArchitecture: X86_64, OperatingSystemFamily: LINUX }
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt ApiTaskRole.Arn
+      ContainerDefinitions:
+        - Name: api
+          Image: !Sub ['${Repo}:${ImageTag}', { Repo: !ImportValue { 'Fn::Sub': '${EcrStack}-ApiRepositoryUri' } }]
+          Essential: true
+          ReadonlyRootFilesystem: false
+          PortMappings: [{ ContainerPort: 3000 }]
+          Command: ['sh', '-c', 'export DATABASE_URL="postgres://app_user:${APP_USER_PASSWORD}@${DB_HOST}:5432/vertex?sslmode=verify-full" REDIS_URL="rediss://:${REDIS_AUTH_TOKEN}@${REDIS_HOST}:6379"; unset APP_USER_PASSWORD REDIS_AUTH_TOKEN; exec node dist/main.js']
+          HealthCheck: { Command: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:3000/healthz'], Interval: 15, Timeout: 5, Retries: 3, StartPeriod: 30 }
+          LogConfiguration: { LogDriver: awslogs, Options: { awslogs-group: !Ref ApiLogs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: api } }
+          Environment:
+            - { Name: NODE_ENV, Value: production }
+            - { Name: ROLE, Value: api }
+            - { Name: PORT, Value: '3000' }
+            - { Name: LOG_LEVEL, Value: info }
+            - { Name: NODE_EXTRA_CA_CERTS, Value: /app/rds-ca.pem }
+            - { Name: DB_HOST, Value: !ImportValue { 'Fn::Sub': '${DataStack}-DbHost' } }
+            - { Name: REDIS_HOST, Value: !ImportValue { 'Fn::Sub': '${DataStack}-CacheHost' } }
+            - { Name: S3_ENDPOINT, Value: !Sub 'https://s3.${AWS::Region}.amazonaws.com' }
+            - { Name: S3_REGION, Value: !Ref 'AWS::Region' }
+            - { Name: S3_BUCKET_DOCS, Value: !ImportValue { 'Fn::Sub': '${DataStack}-DocumentsBucket' } }
+            - { Name: S3_BUCKET_QUARANTINE, Value: !ImportValue { 'Fn::Sub': '${DataStack}-QuarantineBucket' } }
+            - { Name: OIDC_ISSUER, Value: !Sub 'https://auth.${DomainName}/realms/vertex' }
+            - { Name: OIDC_AUDIENCE, Value: vertex-api }
+            - { Name: MFA_ENFORCEMENT, Value: required }
+            - { Name: KEYCLOAK_ADMIN_CLIENT_ID, Value: vertex-api-admin }
+            - { Name: STRATA_APP_URL, Value: !Sub 'https://strata.${DomainName}' }
+            - { Name: FM_APP_URL, Value: !Sub 'https://fm.${DomainName}' }
+            - { Name: TRUST_PROXY, Value: !ImportValue { 'Fn::Sub': '${NetworkStack}-VpcCidr' } }
+            - { Name: MAIL_FROM, Value: !Ref MailFrom }
+            - { Name: CLAMAV_HOST, Value: !Sub 'clamav.vertex-${EnvName}.local:3310' }
+            - { Name: ALLOW_MOCK_PROVIDERS, Value: !Ref DeployMocks }
+            - { Name: PAYMENTS_PROVIDER_URL, Value: !If [Mocks, !Sub 'http://mocks.vertex-${EnvName}.local:4010/payments', !Ref PaymentsProviderUrl] }
+            - { Name: BANK_PROVIDER_URL, Value: !If [Mocks, !Sub 'http://mocks.vertex-${EnvName}.local:4010/bank', !Ref BankProviderUrl] }
+            - { Name: COLLECTIONS_PROVIDER_URL, Value: !If [Mocks, !Sub 'http://mocks.vertex-${EnvName}.local:4010/collections', !Ref CollectionsProviderUrl] }
+            - { Name: SMS_PROVIDER_URL, Value: !If [Mocks, !Sub 'http://mocks.vertex-${EnvName}.local:4010/sms', !Ref SmsProviderUrl] }
+            - { Name: RESIDENT_APP_WEBHOOK_URL, Value: !If [Mocks, !Sub 'http://mocks.vertex-${EnvName}.local:4010/resident-app/webhooks', !Ref ResidentAppWebhookUrl] }
+          Secrets:
+            - { Name: APP_USER_PASSWORD, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-AppUserPasswordArn' } }
+            - { Name: REDIS_AUTH_TOKEN, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-RedisAuthTokenArn' } }
+            - { Name: CURSOR_SECRET, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-CursorSecretArn' } }
+            - { Name: LOCAL_MASTER_KEY, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-LocalMasterKeyArn' } }
+            - { Name: PAYLINK_SIGNING_KEY, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-PaylinkSigningKeyArn' } }
+            - { Name: PAYMENTS_WEBHOOK_SECRET, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-PaymentsWebhookSecretArn' } }
+            - { Name: COLLECTIONS_WEBHOOK_SECRET, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-CollectionsWebhookSecretArn' } }
+            - { Name: RESIDENT_APP_WEBHOOK_SECRET, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-ResidentAppWebhookSecretArn' } }
+            - { Name: SMTP_URL, ValueFrom: !Sub ['${S}:SMTP_URL::', { S: !ImportValue { 'Fn::Sub': '${DataStack}-OperatorSecretsArn' } }] }
+            - { Name: KEYCLOAK_ADMIN_CLIENT_SECRET, ValueFrom: !Sub ['${S}:KEYCLOAK_ADMIN_CLIENT_SECRET::', { S: !ImportValue { 'Fn::Sub': '${DataStack}-OperatorSecretsArn' } }] }
+            - { Name: ANTHROPIC_API_KEY, ValueFrom: !Sub ['${S}:ANTHROPIC_API_KEY::', { S: !ImportValue { 'Fn::Sub': '${DataStack}-OperatorSecretsArn' } }] }
+
+  WorkerTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub 'vertex-${EnvName}-worker'
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '512'
+      Memory: '1024'
+      RuntimePlatform: { CpuArchitecture: X86_64, OperatingSystemFamily: LINUX }
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      TaskRoleArn: !GetAtt ApiTaskRole.Arn
+      ContainerDefinitions:
+        - Name: worker
+          Image: !Sub ['${Repo}:${ImageTag}', { Repo: !ImportValue { 'Fn::Sub': '${EcrStack}-ApiRepositoryUri' } }]
+          Essential: true
+          Command: ['sh', '-c', 'export ROLE=worker DATABASE_URL="postgres://app_user:${APP_USER_PASSWORD}@${DB_HOST}:5432/vertex?sslmode=verify-full" REDIS_URL="rediss://:${REDIS_AUTH_TOKEN}@${REDIS_HOST}:6379"; unset APP_USER_PASSWORD REDIS_AUTH_TOKEN; exec node dist/worker.js']
+          LogConfiguration: { LogDriver: awslogs, Options: { awslogs-group: !Ref WorkerLogs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: worker } }
+          Environment:
+            - { Name: NODE_ENV, Value: production }
+            - { Name: ROLE, Value: worker }
+            - { Name: PORT, Value: '3000' }
+            - { Name: LOG_LEVEL, Value: info }
+            - { Name: NODE_EXTRA_CA_CERTS, Value: /app/rds-ca.pem }
+            - { Name: DB_HOST, Value: !ImportValue { 'Fn::Sub': '${DataStack}-DbHost' } }
+            - { Name: REDIS_HOST, Value: !ImportValue { 'Fn::Sub': '${DataStack}-CacheHost' } }
+            - { Name: S3_ENDPOINT, Value: !Sub 'https://s3.${AWS::Region}.amazonaws.com' }
+            - { Name: S3_REGION, Value: !Ref 'AWS::Region' }
+            - { Name: S3_BUCKET_DOCS, Value: !ImportValue { 'Fn::Sub': '${DataStack}-DocumentsBucket' } }
+            - { Name: S3_BUCKET_QUARANTINE, Value: !ImportValue { 'Fn::Sub': '${DataStack}-QuarantineBucket' } }
+            - { Name: OIDC_ISSUER, Value: !Sub 'https://auth.${DomainName}/realms/vertex' }
+            - { Name: OIDC_AUDIENCE, Value: vertex-api }
+            - { Name: MFA_ENFORCEMENT, Value: required }
+            - { Name: KEYCLOAK_ADMIN_CLIENT_ID, Value: vertex-api-admin }
+            - { Name: STRATA_APP_URL, Value: !Sub 'https://strata.${DomainName}' }
+            - { Name: FM_APP_URL, Value: !Sub 'https://fm.${DomainName}' }
+            - { Name: TRUST_PROXY, Value: !ImportValue { 'Fn::Sub': '${NetworkStack}-VpcCidr' } }
+            - { Name: MAIL_FROM, Value: !Ref MailFrom }
+            - { Name: CLAMAV_HOST, Value: !Sub 'clamav.vertex-${EnvName}.local:3310' }
+            - { Name: ALLOW_MOCK_PROVIDERS, Value: !Ref DeployMocks }
+            - { Name: PAYMENTS_PROVIDER_URL, Value: !If [Mocks, !Sub 'http://mocks.vertex-${EnvName}.local:4010/payments', !Ref PaymentsProviderUrl] }
+            - { Name: BANK_PROVIDER_URL, Value: !If [Mocks, !Sub 'http://mocks.vertex-${EnvName}.local:4010/bank', !Ref BankProviderUrl] }
+            - { Name: COLLECTIONS_PROVIDER_URL, Value: !If [Mocks, !Sub 'http://mocks.vertex-${EnvName}.local:4010/collections', !Ref CollectionsProviderUrl] }
+            - { Name: SMS_PROVIDER_URL, Value: !If [Mocks, !Sub 'http://mocks.vertex-${EnvName}.local:4010/sms', !Ref SmsProviderUrl] }
+            - { Name: RESIDENT_APP_WEBHOOK_URL, Value: !If [Mocks, !Sub 'http://mocks.vertex-${EnvName}.local:4010/resident-app/webhooks', !Ref ResidentAppWebhookUrl] }
+          Secrets:
+            - { Name: APP_USER_PASSWORD, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-AppUserPasswordArn' } }
+            - { Name: REDIS_AUTH_TOKEN, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-RedisAuthTokenArn' } }
+            - { Name: CURSOR_SECRET, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-CursorSecretArn' } }
+            - { Name: LOCAL_MASTER_KEY, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-LocalMasterKeyArn' } }
+            - { Name: PAYLINK_SIGNING_KEY, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-PaylinkSigningKeyArn' } }
+            - { Name: PAYMENTS_WEBHOOK_SECRET, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-PaymentsWebhookSecretArn' } }
+            - { Name: COLLECTIONS_WEBHOOK_SECRET, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-CollectionsWebhookSecretArn' } }
+            - { Name: RESIDENT_APP_WEBHOOK_SECRET, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-ResidentAppWebhookSecretArn' } }
+            - { Name: SMTP_URL, ValueFrom: !Sub ['${S}:SMTP_URL::', { S: !ImportValue { 'Fn::Sub': '${DataStack}-OperatorSecretsArn' } }] }
+            - { Name: KEYCLOAK_ADMIN_CLIENT_SECRET, ValueFrom: !Sub ['${S}:KEYCLOAK_ADMIN_CLIENT_SECRET::', { S: !ImportValue { 'Fn::Sub': '${DataStack}-OperatorSecretsArn' } }] }
+            - { Name: ANTHROPIC_API_KEY, ValueFrom: !Sub ['${S}:ANTHROPIC_API_KEY::', { S: !ImportValue { 'Fn::Sub': '${DataStack}-OperatorSecretsArn' } }] }
+
+  MigrateTask:
+    Type: AWS::ECS::TaskDefinition
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: One-off (ecs run-task) before every platform rollout. Connects as migrator, never as app_user.
+    Properties:
+      Family: !Sub 'vertex-${EnvName}-migrate'
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '256'
+      Memory: '512'
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: migrate
+          Image: !Sub ['${Repo}:${ImageTag}', { Repo: !ImportValue { 'Fn::Sub': '${EcrStack}-ApiRepositoryUri' } }]
+          Essential: true
+          Command: ['sh', '-c', 'export DATABASE_MIGRATOR_URL="postgres://migrator:${MIGRATOR_PASSWORD}@${DB_HOST}:5432/vertex?sslmode=verify-full"; unset MIGRATOR_PASSWORD; exec node scripts/migrate.mjs up']
+          LogConfiguration: { LogDriver: awslogs, Options: { awslogs-group: !Ref OpsLogs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: migrate } }
+          Environment:
+            - { Name: NODE_ENV, Value: production }
+            - { Name: NODE_EXTRA_CA_CERTS, Value: /app/rds-ca.pem }
+            - { Name: DB_HOST, Value: !ImportValue { 'Fn::Sub': '${DataStack}-DbHost' } }
+          Secrets:
+            - { Name: MIGRATOR_PASSWORD, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-MigratorPasswordArn' } }
+
+  BootstrapTask:
+    Type: AWS::ECS::TaskDefinition
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: >-
+          One-off, once per environment (and after a password rotation): extensions, the migrator, app_user and
+          keycloak roles, and the keycloak database. The only task that sees the RDS master credentials.
+    Properties:
+      Family: !Sub 'vertex-${EnvName}-db-bootstrap'
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '256'
+      Memory: '512'
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: bootstrap
+          Image: !Sub ['${Repo}:${ImageTag}', { Repo: !ImportValue { 'Fn::Sub': '${EcrStack}-ApiRepositoryUri' } }]
+          Essential: true
+          Command: ['node', 'scripts/bootstrap-database.mjs']
+          LogConfiguration: { LogDriver: awslogs, Options: { awslogs-group: !Ref OpsLogs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: bootstrap } }
+          Environment:
+            - { Name: NODE_EXTRA_CA_CERTS, Value: /app/rds-ca.pem }
+            - { Name: PGHOST, Value: !ImportValue { 'Fn::Sub': '${DataStack}-DbHost' } }
+            - { Name: PGPORT, Value: '5432' }
+            - { Name: PGDATABASE, Value: vertex }
+            - { Name: PGSSLMODE, Value: verify-full }
+          Secrets:
+            - { Name: PGUSER, ValueFrom: !Sub ['${S}:username::', { S: !ImportValue { 'Fn::Sub': '${DataStack}-DbMasterSecretArn' } }] }
+            - { Name: PGPASSWORD, ValueFrom: !Sub ['${S}:password::', { S: !ImportValue { 'Fn::Sub': '${DataStack}-DbMasterSecretArn' } }] }
+            - { Name: MIGRATOR_PASSWORD, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-MigratorPasswordArn' } }
+            - { Name: APP_USER_PASSWORD, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-AppUserPasswordArn' } }
+            - { Name: KEYCLOAK_DB_PASSWORD, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-KeycloakDbPasswordArn' } }
+
+  KeycloakTask:
+    Type: AWS::ECS::TaskDefinition
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Same Keycloak version as local compose. One task; more than one needs Keycloak cache clustering first.
+        must: [Never import infra/keycloak/vertex-realm.json here (dev URLs and secrets); use pnpm auth:production-realm.]
+    Properties:
+      Family: !Sub 'vertex-${EnvName}-keycloak'
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '1024'
+      Memory: '2048'
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: keycloak
+          Image: quay.io/keycloak/keycloak:26.1
+          Essential: true
+          Command: [start]
+          PortMappings: [{ ContainerPort: 8080 }, { ContainerPort: 9000 }]
+          LogConfiguration: { LogDriver: awslogs, Options: { awslogs-group: !Ref KeycloakLogs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: keycloak } }
+          Environment:
+            - { Name: KC_DB, Value: postgres }
+            - { Name: KC_DB_URL, Value: !Sub ['jdbc:postgresql://${H}:5432/keycloak?sslmode=require', { H: !ImportValue { 'Fn::Sub': '${DataStack}-DbHost' } }] }
+            - { Name: KC_DB_USERNAME, Value: keycloak }
+            - { Name: KC_HOSTNAME, Value: !Sub 'https://auth.${DomainName}' }
+            - { Name: KC_HTTP_ENABLED, Value: 'true' }
+            - { Name: KC_PROXY_HEADERS, Value: xforwarded }
+            - { Name: KC_HEALTH_ENABLED, Value: 'true' }
+            - { Name: KC_BOOTSTRAP_ADMIN_USERNAME, Value: bootstrap-admin }
+          Secrets:
+            - { Name: KC_DB_PASSWORD, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-KeycloakDbPasswordArn' } }
+            - { Name: KC_BOOTSTRAP_ADMIN_PASSWORD, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-KeycloakAdminPasswordArn' } }
+
+  ClamavTask:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub 'vertex-${EnvName}-clamav'
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '1024'
+      Memory: '4096'
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: clamav
+          Image: clamav/clamav:1.4
+          Essential: true
+          PortMappings: [{ ContainerPort: 3310 }]
+          HealthCheck: { Command: ['CMD-SHELL', 'clamdcheck.sh'], Interval: 30, Timeout: 10, Retries: 3, StartPeriod: 300 }
+          LogConfiguration: { LogDriver: awslogs, Options: { awslogs-group: !Ref ClamavLogs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: clamav } }
+
+  MocksTask:
+    Type: AWS::ECS::TaskDefinition
+    Condition: Mocks
+    Properties:
+      Family: !Sub 'vertex-${EnvName}-mocks'
+      RequiresCompatibilities: [FARGATE]
+      NetworkMode: awsvpc
+      Cpu: '256'
+      Memory: '512'
+      ExecutionRoleArn: !GetAtt ExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: mocks
+          Image: !Sub ['${Repo}:${ImageTag}', { Repo: !ImportValue { 'Fn::Sub': '${EcrStack}-MocksRepositoryUri' } }]
+          Essential: true
+          PortMappings: [{ ContainerPort: 4010 }]
+          LogConfiguration: { LogDriver: awslogs, Options: { awslogs-group: !Ref MocksLogs, awslogs-region: !Ref 'AWS::Region', awslogs-stream-prefix: mocks } }
+          Environment:
+            - { Name: MOCKS_PORT, Value: '4010' }
+            - { Name: LOG_LEVEL, Value: info }
+            - { Name: VERTEX_BASE_URL, Value: !Sub 'http://api.vertex-${EnvName}.local:3000/api/v1' }
+            - { Name: MOCK_RESIDENT_TOKEN_URL, Value: !Sub 'http://keycloak.vertex-${EnvName}.local:8080/realms/vertex/protocol/openid-connect/token' }
+            - { Name: MOCK_RESIDENT_CLIENT_ID, Value: mock-resident-app }
+          Secrets:
+            - { Name: MOCK_PAYMENTS_WEBHOOK_SECRET, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-PaymentsWebhookSecretArn' } }
+            - { Name: MOCK_COLLECTIONS_WEBHOOK_SECRET, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-CollectionsWebhookSecretArn' } }
+            - { Name: MOCK_RESIDENT_WEBHOOK_SECRET, ValueFrom: !ImportValue { 'Fn::Sub': '${DataStack}-ResidentAppWebhookSecretArn' } }
+            - { Name: MOCK_RESIDENT_CLIENT_SECRET, ValueFrom: !Sub ['${S}:MOCK_RESIDENT_CLIENT_SECRET::', { S: !ImportValue { 'Fn::Sub': '${DataStack}-OperatorSecretsArn' } }] }
+
+  # ---- Load balancer ---------------------------------------------------------------------------------------------
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Scheme: internet-facing
+      Type: application
+      Subnets: !Split [',', !ImportValue { 'Fn::Sub': '${NetworkStack}-PublicSubnets' }]
+      SecurityGroups: [!ImportValue { 'Fn::Sub': '${NetworkStack}-AlbSecurityGroup' }]
+      LoadBalancerAttributes:
+        - { Key: routing.http.drop_invalid_header_fields.enabled, Value: 'true' }
+        - { Key: idle_timeout.timeout_seconds, Value: '60' }
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions: [{ Type: redirect, RedirectConfig: { Protocol: HTTPS, Port: '443', StatusCode: HTTP_301 } }]
+  HttpsListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Port: 443
+      Protocol: HTTPS
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+      Certificates: [{ CertificateArn: !Ref CertificateArn }]
+      DefaultActions: [{ Type: fixed-response, FixedResponseConfig: { StatusCode: '404', ContentType: text/plain, MessageBody: Not found } }]
+
+  ApiTargets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: /readyz checks Postgres and Redis, so an instance that cannot reach them leaves rotation without a restart.
+    Properties:
+      VpcId: !ImportValue { 'Fn::Sub': '${NetworkStack}-VpcId' }
+      TargetType: ip
+      Protocol: HTTP
+      Port: 3000
+      HealthCheckPath: /readyz
+      HealthCheckIntervalSeconds: 15
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher: { HttpCode: '200' }
+      TargetGroupAttributes: [{ Key: deregistration_delay.timeout_seconds, Value: '30' }]
+  KeycloakTargets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !ImportValue { 'Fn::Sub': '${NetworkStack}-VpcId' }
+      TargetType: ip
+      Protocol: HTTP
+      Port: 8080
+      HealthCheckPort: '9000'
+      HealthCheckPath: /health/ready
+      HealthCheckIntervalSeconds: 15
+      Matcher: { HttpCode: '200' }
+      TargetGroupAttributes: [{ Key: deregistration_delay.timeout_seconds, Value: '30' }]
+
+  KeycloakAdminAllowed:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: The API's own Keycloak admin API calls come from the NAT addresses, operators from KeycloakAdminCidr.
+    Properties:
+      ListenerArn: !Ref HttpsListener
+      Priority: 10
+      Conditions:
+        - { Field: host-header, HostHeaderConfig: { Values: [!Sub 'auth.${DomainName}'] } }
+        - { Field: path-pattern, PathPatternConfig: { Values: ['/admin/*'] } }
+        - Field: source-ip
+          SourceIpConfig:
+            Values: !Split [',', !Join [',', [!Ref KeycloakAdminCidr, !ImportValue { 'Fn::Sub': '${NetworkStack}-NatPublicCidrs' }]]]
+      Actions: [{ Type: forward, TargetGroupArn: !Ref KeycloakTargets }]
+  KeycloakAdminDenied:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref HttpsListener
+      Priority: 11
+      Conditions:
+        - { Field: host-header, HostHeaderConfig: { Values: [!Sub 'auth.${DomainName}'] } }
+        - { Field: path-pattern, PathPatternConfig: { Values: ['/admin/*'] } }
+      Actions: [{ Type: fixed-response, FixedResponseConfig: { StatusCode: '403', ContentType: text/plain, MessageBody: Forbidden } }]
+  KeycloakRule:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref HttpsListener
+      Priority: 20
+      Conditions: [{ Field: host-header, HostHeaderConfig: { Values: [!Sub 'auth.${DomainName}'] } }]
+      Actions: [{ Type: forward, TargetGroupArn: !Ref KeycloakTargets }]
+  ApiRule:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref HttpsListener
+      Priority: 30
+      Conditions: [{ Field: host-header, HostHeaderConfig: { Values: [!Sub 'api.${DomainName}'] } }]
+      Actions: [{ Type: forward, TargetGroupArn: !Ref ApiTargets }]
+
+  # ---- Services --------------------------------------------------------------------------------------------------
+  ApiService:
+    Type: AWS::ECS::Service
+    DependsOn: ApiRule
+    Properties:
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      TaskDefinition: !Ref ApiTask
+      DesiredCount: !Ref ApiDesiredCount
+      HealthCheckGracePeriodSeconds: 60
+      DeploymentConfiguration: { MinimumHealthyPercent: 100, MaximumPercent: 200, DeploymentCircuitBreaker: { Enable: true, Rollback: true } }
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets: !Split [',', !ImportValue { 'Fn::Sub': '${NetworkStack}-PrivateSubnets' }]
+          SecurityGroups: [!ImportValue { 'Fn::Sub': '${NetworkStack}-ApiSecurityGroup' }]
+      LoadBalancers: [{ ContainerName: api, ContainerPort: 3000, TargetGroupArn: !Ref ApiTargets }]
+      ServiceRegistries: [{ RegistryArn: !GetAtt ApiDiscovery.Arn }]
+  WorkerService:
+    Type: AWS::ECS::Service
+    Properties:
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      TaskDefinition: !Ref WorkerTask
+      DesiredCount: !Ref WorkerDesiredCount
+      DeploymentConfiguration: { MinimumHealthyPercent: 100, MaximumPercent: 200, DeploymentCircuitBreaker: { Enable: true, Rollback: true } }
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets: !Split [',', !ImportValue { 'Fn::Sub': '${NetworkStack}-PrivateSubnets' }]
+          SecurityGroups: [!ImportValue { 'Fn::Sub': '${NetworkStack}-WorkerSecurityGroup' }]
+  KeycloakService:
+    Type: AWS::ECS::Service
+    DependsOn: KeycloakRule
+    Properties:
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      TaskDefinition: !Ref KeycloakTask
+      DesiredCount: !Ref KeycloakDesiredCount
+      HealthCheckGracePeriodSeconds: 300
+      DeploymentConfiguration: { MinimumHealthyPercent: 0, MaximumPercent: 100, DeploymentCircuitBreaker: { Enable: true, Rollback: true } }
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets: !Split [',', !ImportValue { 'Fn::Sub': '${NetworkStack}-PrivateSubnets' }]
+          SecurityGroups: [!ImportValue { 'Fn::Sub': '${NetworkStack}-KeycloakSecurityGroup' }]
+      LoadBalancers: [{ ContainerName: keycloak, ContainerPort: 8080, TargetGroupArn: !Ref KeycloakTargets }]
+      ServiceRegistries: [{ RegistryArn: !GetAtt KeycloakDiscovery.Arn }]
+  ClamavService:
+    Type: AWS::ECS::Service
+    Properties:
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      TaskDefinition: !Ref ClamavTask
+      DesiredCount: 1
+      DeploymentConfiguration: { MinimumHealthyPercent: 100, MaximumPercent: 200, DeploymentCircuitBreaker: { Enable: true, Rollback: true } }
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets: !Split [',', !ImportValue { 'Fn::Sub': '${NetworkStack}-PrivateSubnets' }]
+          SecurityGroups: [!ImportValue { 'Fn::Sub': '${NetworkStack}-ClamavSecurityGroup' }]
+      ServiceRegistries: [{ RegistryArn: !GetAtt ClamavDiscovery.Arn }]
+  MocksService:
+    Type: AWS::ECS::Service
+    Condition: Mocks
+    Properties:
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      TaskDefinition: !Ref MocksTask
+      DesiredCount: 1
+      DeploymentConfiguration: { DeploymentCircuitBreaker: { Enable: true, Rollback: true } }
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          Subnets: !Split [',', !ImportValue { 'Fn::Sub': '${NetworkStack}-PrivateSubnets' }]
+          SecurityGroups: [!ImportValue { 'Fn::Sub': '${NetworkStack}-MocksSecurityGroup' }]
+      ServiceRegistries: [{ RegistryArn: !GetAtt MocksDiscovery.Arn }]
+
+  # ---- Alarms ----------------------------------------------------------------------------------------------------
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      KmsMasterKeyId: alias/aws/sns
+  AlarmEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlarmEmail
+    Properties: { TopicArn: !Ref AlarmTopic, Protocol: email, Endpoint: !Ref AlarmEmail }
+  ApiUnhealthyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: An API task failed /readyz (Postgres or Redis unreachable) for 3 minutes
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+        - { Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName }
+        - { Name: TargetGroup, Value: !GetAtt ApiTargets.TargetGroupFullName }
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+  Api5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: API returned 20 or more 5xx responses in 5 minutes
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_Target_5XX_Count
+      Dimensions:
+        - { Name: LoadBalancer, Value: !GetAtt LoadBalancer.LoadBalancerFullName }
+        - { Name: TargetGroup, Value: !GetAtt ApiTargets.TargetGroupFullName }
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 20
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+  DbCpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Database CPU above 80% for 15 minutes
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !ImportValue { 'Fn::Sub': '${DataStack}-DbInstanceId' } }]
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref AlarmTopic]
+  DbStorageAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Database free storage below 5 GiB
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !ImportValue { 'Fn::Sub': '${DataStack}-DbInstanceId' } }]
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5368709120
+      ComparisonOperator: LessThanThreshold
+      AlarmActions: [!Ref AlarmTopic]
+
+Outputs:
+  ClusterName:
+    Value: !Ref Cluster
+    Export: { Name: !Sub '${AWS::StackName}-ClusterName' }
+  HttpsListenerArn:
+    Value: !Ref HttpsListener
+    Export: { Name: !Sub '${AWS::StackName}-HttpsListenerArn' }
+  LoadBalancerDnsName:
+    Description: Point api, auth, strata and fm (CNAME or Route 53 alias) at this name.
+    Value: !GetAtt LoadBalancer.DNSName
+    Export: { Name: !Sub '${AWS::StackName}-LoadBalancerDnsName' }
+  LoadBalancerFullName:
+    Value: !GetAtt LoadBalancer.LoadBalancerFullName
+    Export: { Name: !Sub '${AWS::StackName}-LoadBalancerFullName' }
+  ExecutionRoleArn:
+    Value: !GetAtt ExecutionRole.Arn
+    Export: { Name: !Sub '${AWS::StackName}-ExecutionRoleArn' }
+  AlarmTopicArn:
+    Value: !Ref AlarmTopic
+    Export: { Name: !Sub '${AWS::StackName}-AlarmTopicArn' }
+  ApiServiceName:
+    Value: !GetAtt ApiService.Name
+  WorkerServiceName:
+    Value: !GetAtt WorkerService.Name
+  MigrateTaskDefinition:
+    Value: !Ref MigrateTask
+  BootstrapTaskDefinition:
+    Value: !Ref BootstrapTask

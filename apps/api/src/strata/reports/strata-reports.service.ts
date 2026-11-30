@@ -22,6 +22,7 @@ import { localDate } from '@vertex/domain-kit';
 import { sql } from 'kysely';
 import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
 import { CLOCK, type Clock } from '../../core/clock';
+import { csvCell, csvQuoted } from '../../core/csv';
 import { TenantTransaction } from '../../core/database';
 import { Errors } from '../../core/errors';
 import { renderTextPdf } from '../../core/pdf';
@@ -195,9 +196,12 @@ export class StrataReportsService {
   }
 
   agedDebtorsCsv(report: Awaited<ReturnType<StrataReportsService['agedDebtors']>>): string {
-    const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
+    // Names, building, floor, lot and unit are typed by users: neutralised so a spreadsheet never runs them as a
+    // formula (QA-337, CSV injection). The quoted columns keep their existing always-quoted format.
     const header = 'group,building,floor,lot_number,unit,owner,debtor_level,1_30_cents,31_60_cents,61_90_cents,91_plus_cents,total_cents';
-    const lines = [...report.levyRows, ...report.sundryRows].map((r) => [r.chargeGroup, q(r.buildingName ?? ''), q(r.floorLabel ?? ''), r.lotNumber, r.unitLabel ?? '', q(r.ownerName), r.debtorLevel, r.days1to30, r.days31to60, r.days61to90, r.days91plus, r.totalCents].join(','));
+    const lines = [...report.levyRows, ...report.sundryRows].map((r) =>
+      [csvCell(r.chargeGroup), csvQuoted(r.buildingName), csvQuoted(r.floorLabel), csvCell(r.lotNumber), csvCell(r.unitLabel), csvQuoted(r.ownerName), csvCell(r.debtorLevel), r.days1to30, r.days31to60, r.days61to90, r.days91plus, r.totalCents].join(','),
+    );
     return [header, ...lines].join('\n');
   }
 

@@ -28,7 +28,11 @@ const lineSchema = z
   .strict();
 const journalSchema = z.object({ schemeId: z.string().uuid(), entryDate: date, memo: z.string().min(1).max(500), lines: z.array(lineSchema).min(2).max(200) }).strict();
 const reverseSchema = z.object({ date, memo: z.string().max(500).optional() }).strict();
-const ledgerQuery = z.object({ from: date.optional(), to: date.optional() }).strict();
+// QA-D16: a window whose start is after its end is refused (422 on /to), as the report periods already are.
+export const ledgerQuery = z
+  .object({ from: date.optional(), to: date.optional() })
+  .strict()
+  .refine((q) => !q.from || !q.to || q.from <= q.to, { message: 'from must not be after to', path: ['to'] });
 const tbQuery = z.object({ asAt: date.optional() }).strict();
 const accountSchema = z.object({ code: z.string().regex(/^\d{4}$/), name: z.string().min(1).max(100), type: z.enum(['asset', 'liability', 'equity', 'income', 'expense']) }).strict();
 

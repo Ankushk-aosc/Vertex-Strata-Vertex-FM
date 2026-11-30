@@ -1,0 +1,236 @@
+# Vertex on ONE server (DEP-02): a demo / early-customer environment for both products on a single machine
+# (AWS EC2 t3.medium, 4 GB + swap). Same images as the ECS plan (infra/aws), run with Docker Compose.
+#
+#   cd /opt/vertex && docker compose --env-file .env up -d       (setup.sh does the first start for you)
+#
+# Only Caddy is reachable from outside (80, 443). It gets free TLS certificates and routes by host name:
+#   strata.<DOMAIN>  fm.<DOMAIN>  api.<DOMAIN>  auth.<DOMAIN>  mail.<DOMAIN> (demo mailbox, password protected)
+# Inside the network Caddy also answers to those names, so the API reaches Keycloak at https://auth.<DOMAIN>
+# (production refuses plain http) without leaving the machine.
+#
+# DEMO environment: payments, bank, collections, SMS and the resident app are the MOCK providers
+# (ALLOW_MOCK_PROVIDERS=true); outbound email goes to the Mailpit demo mailbox, not to real inboxes.
+name: vertex-live
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: "3000"
+  LOG_LEVEL: info
+  DATABASE_URL: postgres://app_user:${APP_USER_PASSWORD}@db:5432/vertex
+  REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+  S3_ENDPOINT: ${S3_ENDPOINT}
+  S3_REGION: ${S3_REGION}
+  S3_BUCKET_DOCS: ${S3_BUCKET_DOCS}
+  S3_BUCKET_QUARANTINE: ${S3_BUCKET_QUARANTINE}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  OIDC_ISSUER: https://auth.${DOMAIN}/realms/vertex
+  OIDC_AUDIENCE: vertex-api
+  MFA_ENFORCEMENT: required
+  KEYCLOAK_ADMIN_CLIENT_ID: vertex-api-admin
+  KEYCLOAK_ADMIN_CLIENT_SECRET: ${KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+  STRATA_APP_URL: https://strata.${DOMAIN}
+  FM_APP_URL: https://fm.${DOMAIN}
+  TRUST_PROXY: 172.16.0.0/12
+  CURSOR_SECRET: ${CURSOR_SECRET}
+  LOCAL_MASTER_KEY: ${LOCAL_MASTER_KEY}
+  PAYLINK_SIGNING_KEY: ${PAYLINK_SIGNING_KEY}
+  SMTP_URL: smtp://mailpit:1025
+  MAIL_FROM: Vertex demo <no-reply@${DOMAIN}>
+  CLAMAV_HOST: clamav:3310
+  ALLOW_MOCK_PROVIDERS: "true"
+  PAYMENTS_PROVIDER_URL: http://mocks:4010/payments
+  BANK_PROVIDER_URL: http://mocks:4010/bank
+  COLLECTIONS_PROVIDER_URL: http://mocks:4010/collections
+  SMS_PROVIDER_URL: http://mocks:4010/sms
+  RESIDENT_APP_WEBHOOK_URL: http://mocks:4010/resident-app/webhooks
+  PAYMENTS_WEBHOOK_SECRET: ${PAYMENTS_WEBHOOK_SECRET}
+  COLLECTIONS_WEBHOOK_SECRET: ${COLLECTIONS_WEBHOOK_SECRET}
+  RESIDENT_APP_WEBHOOK_SECRET: ${RESIDENT_APP_WEBHOOK_SECRET}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  # Local test only: trust Caddy's internal CA (TLS_MODE=internal). Empty on the real server (Let's Encrypt).
+  NODE_EXTRA_CA_CERTS: ${EXTRA_CA_FILE:-}
+
+x-web-env: &web-env
+  STRATA_APP_URL: https://strata.${DOMAIN}
+  FM_APP_URL: https://fm.${DOMAIN}
+  API_BASE_URL: https://api.${DOMAIN}/api/v1
+  AUTH_BASE_URL: https://auth.${DOMAIN}
+  STORAGE_ORIGIN: ${STORAGE_ORIGIN}
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      TLS_MODE: ${TLS_MODE:-acme}
+      MAILPIT_USER: ${MAILPIT_USER:-demo}
+      MAILPIT_PASSWORD_HASH: ${MAILPIT_PASSWORD_HASH}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      default:
+        aliases: ["strata.${DOMAIN}", "fm.${DOMAIN}", "api.${DOMAIN}", "auth.${DOMAIN}"]
+    logging: *logging
+
+  db:
+    image: pgvector/pgvector:0.8.0-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vertex
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vertex"]
+      interval: 5s
+      retries: 20
+    shm_size: 128m
+    logging: *logging
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    # noeviction: BullMQ jobs and the outbox relay must never be evicted.
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      retries: 20
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD}" }
+    logging: *logging
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1
+    restart: unless-stopped
+    # Imports the demo realm (built by setup.sh) on first start only; an existing realm is left alone.
+    command: ["start", "--import-realm"]
+    volumes: ["./keycloak-import:/opt/keycloak/data/import:ro"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: https://auth.${DOMAIN}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      # One server: no cluster (the default jdbc-ping cluster waits for members that no longer exist).
+      KC_CACHE: local
+      KC_BOOTSTRAP_ADMIN_USERNAME: bootstrap-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=10
+    mem_limit: 900m
+    depends_on:
+      db: { condition: service_healthy }
+    logging: *logging
+
+  clamav:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    environment:
+      # A small server cannot hold two copies of the signatures while reloading.
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    volumes: [clamav-data:/var/lib/clamav]
+    logging: *logging
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    environment: { MP_MAX_MESSAGES: "2000" }
+    logging: *logging
+
+  mocks:
+    image: ${IMAGE_PREFIX:-}vertex-mocks:${TAG}
+    restart: unless-stopped
+    environment:
+      MOCKS_PORT: "4010"
+      LOG_LEVEL: info
+      VERTEX_BASE_URL: http://api:3000/api/v1
+      MOCK_PAYMENTS_WEBHOOK_SECRET: ${PAYMENTS_WEBHOOK_SECRET}
+      MOCK_COLLECTIONS_WEBHOOK_SECRET: ${COLLECTIONS_WEBHOOK_SECRET}
+      MOCK_RESIDENT_WEBHOOK_SECRET: ${RESIDENT_APP_WEBHOOK_SECRET}
+      MOCK_RESIDENT_TOKEN_URL: https://auth.${DOMAIN}/realms/vertex/protocol/openid-connect/token
+      MOCK_RESIDENT_CLIENT_ID: mock-resident-app
+      MOCK_RESIDENT_CLIENT_SECRET: ${MOCK_RESIDENT_CLIENT_SECRET:-}
+      NODE_EXTRA_CA_CERTS: ${EXTRA_CA_FILE:-}
+    volumes: [caddy-data:/caddy-data:ro]
+    logging: *logging
+
+  api:
+    image: ${IMAGE_PREFIX:-}vertex-api:${TAG}
+    restart: unless-stopped
+    environment: { <<: *api-env, ROLE: api }
+    volumes: [caddy-data:/caddy-data:ro]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    logging: *logging
+
+  worker:
+    image: ${IMAGE_PREFIX:-}vertex-api:${TAG}
+    restart: unless-stopped
+    environment: { <<: *api-env, ROLE: worker }
+    volumes: [caddy-data:/caddy-data:ro]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    logging: *logging
+
+  strata-web:
+    image: ${IMAGE_PREFIX:-}vertex-strata-web:${TAG}
+    restart: unless-stopped
+    environment: { <<: *web-env, OIDC_CLIENT_ID: vertex-strata }
+    logging: *logging
+
+  fm-web:
+    image: ${IMAGE_PREFIX:-}vertex-fm-web:${TAG}
+    restart: unless-stopped
+    environment: { <<: *web-env, OIDC_CLIENT_ID: vertex-fm }
+    logging: *logging
+
+  # One-off tasks (setup.sh runs them; `docker compose run --rm <name>`).
+  db-bootstrap:
+    image: ${IMAGE_PREFIX:-}vertex-api:${TAG}
+    profiles: [ops]
+    command: ["node", "scripts/bootstrap-database.mjs"]
+    environment:
+      DATABASE_ADMIN_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/vertex
+      MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    depends_on: { db: { condition: service_healthy } }
+  migrate:
+    image: ${IMAGE_PREFIX:-}vertex-api:${TAG}
+    profiles: [ops]
+    command: ["node", "scripts/migrate.mjs", "up"]
+    environment:
+      NODE_ENV: production
+      DATABASE_MIGRATOR_URL: postgres://migrator:${MIGRATOR_PASSWORD}@db:5432/vertex
+    depends_on: { db: { condition: service_healthy } }
+  seed:
+    image: ${IMAGE_PREFIX:-}vertex-api:${TAG}
+    profiles: [ops]
+    # Synthetic DEMO data only (seed/*.json): tenants Northshore and Riverbend, schemes, lots, FM clients and jobs.
+    entrypoint: ["sh", "-c"]
+    command: ["node scripts/seed-identity.mjs && node dist/seed/strata.seed.js && node dist/seed/fm.seed.js"]
+    environment: { <<: *api-env, ROLE: api }
+    volumes: ["./seed:/seed:ro", "caddy-data:/caddy-data:ro"]
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
+
+volumes:
+  caddy-data:
+  caddy-config:
+  db-data:
+  redis-data:
+  clamav-data:

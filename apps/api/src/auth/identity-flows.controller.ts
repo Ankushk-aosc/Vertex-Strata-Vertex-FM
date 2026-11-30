@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { TenantTransaction } from '../core/database';
 import { Errors } from '../core/errors';
 import { ZodPipe } from '../core/validation';
 import { ApiClientService } from './api-client.service';
+import { BEARER_CLAIMS, BearerTokenGuard, type WithBearerClaims } from './bearer-token.guard';
 import { IdentityFlowsService } from './identity-flows.service';
-import { JwtVerifier } from './jwt-verifier';
 import { Public } from './public.decorator';
 import { Permission } from './rbac/rbac';
 
@@ -67,7 +67,6 @@ export class IdentityFlowsController {
     private readonly tenantTx: TenantTransaction,
     private readonly flows: IdentityFlowsService,
     private readonly apiClients: ApiClientService,
-    private readonly verifier: JwtVerifier,
   ) {}
 
   @Post('invites')
@@ -112,15 +111,16 @@ export class IdentityFlowsController {
 
   /**
    * BACKEND_AUDIT S7: the integration activates its pending registration. Not behind the client-credentials guard
-   * (that resolves only active clients), so the bearer token is verified here: signature, issuer, audience, expiry.
+   * (that resolves only active clients), so BearerTokenGuard verifies the bearer token (signature, issuer, audience,
+   * expiry) before the body is validated: an anonymous caller gets 401, never the body rules (QA-D02).
    */
   @Post('api-clients/verify')
   @Public()
+  @UseGuards(BearerTokenGuard)
   @HttpCode(200)
-  async verifyApiClient(@Headers('authorization') authorization: string | undefined, @Body(new ZodPipe(verifyApiClientSchema)) body: z.infer<typeof verifyApiClientSchema>) {
-    const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? '')?.[1];
-    if (!token) throw Errors.unauthenticated('A client-credentials token is required', true);
-    const claims = await this.verifier.verify(token);
+  async verifyApiClient(@Req() req: WithBearerClaims, @Body(new ZodPipe(verifyApiClientSchema)) body: z.infer<typeof verifyApiClientSchema>) {
+    const claims = req[BEARER_CLAIMS];
+    if (!claims) throw Errors.unauthenticated('A client-credentials token is required', true);
     const res = await this.flows.verifyApiClient(claims, body);
     this.apiClients.forget(res.kcClientId);
     return res;

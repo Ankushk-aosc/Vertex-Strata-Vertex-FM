@@ -10,6 +10,15 @@ RUN pnpm install --frozen-lockfile --filter "@vertex/api..." \
  && pnpm --filter "@vertex/api..." run build \
  && pnpm --filter @vertex/api deploy --prod --legacy /out \
  && cp -r apps/api/dist apps/api/migrations apps/api/scripts /out/
+# AWS RDS only: node-postgres treats sslmode=require as verify-full, so the tasks must trust the RDS certificate
+# authority. The AWS deploy build passes the official bundle URL (and its SHA-256); the task then sets
+# NODE_EXTRA_CA_CERTS=/app/rds-ca.pem. Local and GHCR builds leave it empty and ship no bundle.
+ARG RDS_CA_BUNDLE_URL=
+ARG RDS_CA_BUNDLE_SHA256=
+RUN if [ -n "$RDS_CA_BUNDLE_URL" ]; then \
+      wget -q -O /out/rds-ca.pem "$RDS_CA_BUNDLE_URL" && grep -q "BEGIN CERTIFICATE" /out/rds-ca.pem \
+      && { [ -z "$RDS_CA_BUNDLE_SHA256" ] || echo "$RDS_CA_BUNDLE_SHA256  /out/rds-ca.pem" | sha256sum -c -; }; \
+    fi
 
 FROM node:22-alpine
 ENV NODE_ENV=production ROLE=api

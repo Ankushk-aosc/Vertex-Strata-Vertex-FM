@@ -39,6 +39,11 @@ export interface ProductDefinition {
   sections: MenuSection[];
   /** Product routes. `app` is the /app shell (children render inside it); `root` is for top-level areas. */
   routes?: (parents: ProductRouteParents) => { app?: AnyRoute[]; root?: AnyRoute[] };
+  /**
+   * Runs on every sign-out from this app (the shell, the error screens and the product's own buttons), before the
+   * redirect to the identity provider. For data the product keeps on the device that must not outlive the session.
+   */
+  onSignOut?: () => void;
 }
 
 export interface ProductRouteParents {
@@ -198,7 +203,24 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
           .then((to: string) => router.history.replace(to))
           .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
       }, [auth, router]);
-      return <AuthScreen product={def.product}>{error ? <p role="alert">Sign-in failed: {error}</p> : <p role="status">Signing in…</p>}</AuthScreen>;
+      // A failed return from the identity provider (an expired or reused sign-in, another tab, a forged link) is not a
+      // dead end: the user is told what happened in plain words and can start a fresh sign-in (QA audit 2026-11-29).
+      if (!error) return <AuthScreen product={def.product}><p role="status">Signing in…</p></AuthScreen>;
+      return (
+        <AuthScreen product={def.product} busy={false}>
+          <div role="alert" className="space-y-3">
+            <p className="font-semibold">We couldn’t finish signing you in.</p>
+            <p className="text-sm">This can happen when the sign-in page was left open too long or used in another tab. Please sign in again.</p>
+          </div>
+          <button type="button" className="mt-4 rounded-md bg-navy px-4 py-2 text-sm font-semibold text-white" onClick={() => void auth.login('/app')}>
+            Sign in again
+          </button>
+          <details className="mt-4 text-xs text-muted">
+            <summary>Details</summary>
+            <p>{error}</p>
+          </details>
+        </AuthScreen>
+      );
     },
   });
 

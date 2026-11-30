@@ -160,7 +160,12 @@ describe('FT-ST-17/18: approval routing by amount', () => {
 
     const staff = await submit(await codedInvoice(s, sup, 'R3-801', 80_000));
     expect(staff.json()).toMatchObject({ status: 'pending_approval', route: 'staff' });
-    expect((await decide(staff.json().approvalId, { role: 'strata_accountant' })).statusCode).toBe(200);
+    // Segregation of duties (QA-D11, owner sign-off 2026-11-29): the accountant who entered the invoice cannot
+    // approve it; another staff member does.
+    const own = await decide(staff.json().approvalId, { role: 'strata_accountant' });
+    expect(own.statusCode).toBe(403);
+    expect(own.json().code).toBe('SECOND_APPROVER_REQUIRED');
+    expect((await decide(staff.json().approvalId, { token: approver.token })).statusCode).toBe(200);
   });
 
   it('refuses coding to a non-expense account', async () => {

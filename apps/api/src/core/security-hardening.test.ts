@@ -43,6 +43,13 @@ describe('HTTP Security Headers (SEC-15) and 429 Rate Limit (API-RL-01)', () => 
     expect(res.headers['referrer-policy']).toBe('no-referrer');
   });
 
+  it('QA UISEC-11: API responses are never cached (Cache-Control: no-store), errors included', async () => {
+    for (const url of ['/api/v1/health', '/api/v1/me', '/api/v1/no-such-route']) {
+      const res = await app.inject({ method: 'GET', url });
+      expect(res.headers['cache-control'], url).toBe('no-store');
+    }
+  });
+
   it('API-RL-01: 200 requests in 10s succeed; 201st returns 429 with Retry-After and Problem body', async () => {
     // One request was already made above from default IP 127.0.0.1, so use a dedicated client address (a fresh one
     // each run: with Redis up the counter is shared and outlives this process for the window).

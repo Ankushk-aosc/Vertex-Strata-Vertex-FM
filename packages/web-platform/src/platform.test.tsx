@@ -177,6 +177,20 @@ describe('product shell', () => {
     expect(history.location.search).toBe('?status=open');
   });
 
+  it('QA: a failed sign-in return explains itself and offers a fresh sign-in (no dead end)', async () => {
+    const auth = fakeAuth(null);
+    auth.completeLogin = vi.fn(async () => {
+      throw new Error('No matching state found in storage');
+    });
+    const history = createMemoryHistory({ initialEntries: ['/auth/callback?code=forged&state=forged'] });
+    render(<ProductApp definition={TEST_PRODUCT} config={TEST_CONFIG} auth={auth} fetch={meApi(meFixture(['strata'], PERMS))} history={history} />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('couldn’t finish signing you in');
+    expect(alert.textContent).not.toContain('No matching state');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
+    expect(auth.login).toHaveBeenCalledWith('/app');
+  });
+
   it("product areas: public routes need no session, protected ones do", async () => {
     const auth = fakeAuth(null);
     renderProduct(TEST_PRODUCT, '/pay/abc123', auth, jsonFetch(() => ok({})));

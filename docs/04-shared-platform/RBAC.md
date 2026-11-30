@@ -79,6 +79,7 @@ Legend: ✔ full in scope · O own records only · R read only · — none.
 | RBAC-N01 | owner GET other lot's ledger in same scheme | 404 (not 403, avoid enumeration) |
 | RBAC-N02 | committee member of scheme A approves invoice of scheme B | 404 |
 | RBAC-N03 | occupier GET scheme financial summary | 403 |
+| RBAC-N17 | committee member GET a lot ledger in their scheme (not their own lot) | 404 (committee holds the scheme summary only; owner decision 2026-11-30, QA-D13) |
 | RBAC-N04 | technician GET WO assigned to another technician | 404 |
 | RBAC-N05 | contractor assigns WO | 403 |
 | RBAC-N06 | strata_accountant approves invoice above limit | 403 `APPROVAL_LIMIT_EXCEEDED` |

@@ -8,6 +8,7 @@ import { AppModule } from './app.module';
 import { allowedOrigins, loadConfig } from './config';
 import { DB } from './core/database';
 import { AppError } from './core/errors';
+import { RouteTable, isUnsupportedBody } from './core/http-method-media';
 import { healthBody } from './core/health.controller';
 import { PinoNestLogger, createLogger } from './core/logging';
 import { toProblem } from './core/problem.filter';
@@ -82,6 +83,12 @@ export async function createApp(options: CreateAppOptions = {}): Promise<NestFas
   await limiter.ready();
   const PROBE_PATHS = new Set(['/health', '/healthz', '/readyz']);
 
+  // QA-D06: every route Nest and Fastify register (routes are added at init, after this hook), for 405 + Allow.
+  const routes = new RouteTable();
+  fastify.addHook('onRoute', (route) => routes.add(route.method, route.url));
+  const problemReply = (reply: FastifyReply, req: FastifyRequest, error: AppError) =>
+    reply.status(error.status).header('Content-Type', 'application/problem+json; charset=utf-8').send(JSON.stringify(toProblem(error, req)));
+
   fastify.decorateRequest('traceId', '');
   fastify.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
     req.traceId = resolveTraceId(req.headers.traceparent);
@@ -102,6 +109,16 @@ export async function createApp(options: CreateAppOptions = {}): Promise<NestFas
           .send(JSON.stringify(problem));
       }
     }
+    // QA-D06: a path that exists for other methods is 405 with Allow (not 404); a body that is not JSON is 415.
+    if (req.routeOptions.url === undefined) {
+      const allow = routes.allowed(path);
+      if (allow.length) {
+        reply.header('Allow', allow.join(', '));
+        return problemReply(reply, req, new AppError(405, 'METHOD_NOT_ALLOWED', { detail: `${req.method} is not supported here; use ${allow.join(', ')}` }));
+      }
+    } else if (isUnsupportedBody(req.method, req.headers)) {
+      return problemReply(reply, req, new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', { detail: 'The request body must be JSON (Content-Type: application/json)' }));
+    }
   });
   // SEC-15: API security headers on every response.
   fastify.addHook('onSend', async (_req: FastifyRequest, reply: FastifyReply) => {
@@ -110,6 +127,9 @@ export async function createApp(options: CreateAppOptions = {}): Promise<NestFas
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('X-Frame-Options', 'DENY');
     reply.header('Referrer-Policy', 'no-referrer');
+    // API responses hold tenant data (ledgers, contacts): never kept by browsers or shared caches, so Back after
+    // sign-out cannot show them (QA UISEC-11). A route that sets its own Cache-Control keeps it.
+    if (!reply.hasHeader('Cache-Control')) reply.header('Cache-Control', 'no-store');
   });
   // One summary line per request (LOGGING.md). Headers and bodies are never logged.
   fastify.addHook('onResponse', async (req: FastifyRequest, reply: FastifyReply) => {

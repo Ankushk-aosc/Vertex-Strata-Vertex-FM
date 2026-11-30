@@ -1,0 +1,92 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Vertex container image repositories (ECR): the shared platform image (api and worker), one web image per product
+  (Vertex Strata, Vertex FM) and the demo-only mock providers. Created first, because every service stack pulls
+  from here. Images are pushed by CI (.github/workflows/*.yml) tagged with the git commit SHA.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    why: Separate stack so images can be pushed before the platform and web stacks reference them.
+
+Parameters:
+  EnvName:
+    Type: String
+    AllowedPattern: '^[a-z][a-z0-9-]{1,19}$'
+    Description: Environment name used in repository names (e.g. staging, prod).
+
+Resources:
+  ApiRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: apps/api/Dockerfile, shared by both products (ROLE=api or worker; also runs migrations and the DB bootstrap).
+    Properties:
+      RepositoryName: !Sub 'vertex-${EnvName}/vertex-api'
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EncryptionConfiguration: { EncryptionType: AES256 }
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}'
+
+  StrataWebRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: infra/web/Dockerfile APP=vertex-strata. Deployed independently of FM (strata-app.yml).
+    Properties:
+      RepositoryName: !Sub 'vertex-${EnvName}/vertex-strata-web'
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EncryptionConfiguration: { EncryptionType: AES256 }
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}'
+
+  FmWebRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: infra/web/Dockerfile APP=vertex-fm. Deployed independently of Strata (fm-app.yml).
+    Properties:
+      RepositoryName: !Sub 'vertex-${EnvName}/vertex-fm-web'
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EncryptionConfiguration: { EncryptionType: AES256 }
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}'
+
+  MocksRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: apps/mocks/Dockerfile. Demo and staging only (DeployMocks in vertex-platform.yaml).
+    Properties:
+      RepositoryName: !Sub 'vertex-${EnvName}/vertex-mocks'
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EncryptionConfiguration: { EncryptionType: AES256 }
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"keep the last 30 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":30},"action":{"type":"expire"}}]}'
+
+Outputs:
+  ApiRepositoryUri:
+    Value: !GetAtt ApiRepository.RepositoryUri
+    Export: { Name: !Sub '${AWS::StackName}-ApiRepositoryUri' }
+  StrataWebRepositoryUri:
+    Value: !GetAtt StrataWebRepository.RepositoryUri
+    Export: { Name: !Sub '${AWS::StackName}-StrataWebRepositoryUri' }
+  FmWebRepositoryUri:
+    Value: !GetAtt FmWebRepository.RepositoryUri
+    Export: { Name: !Sub '${AWS::StackName}-FmWebRepositoryUri' }
+  MocksRepositoryUri:
+    Value: !GetAtt MocksRepository.RepositoryUri
+    Export: { Name: !Sub '${AWS::StackName}-MocksRepositoryUri' }

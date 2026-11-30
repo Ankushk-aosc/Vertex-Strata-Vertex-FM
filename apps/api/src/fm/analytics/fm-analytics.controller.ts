@@ -10,7 +10,11 @@ import { FmAnalyticsService } from './fm-analytics.service';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const opsQuery = z.object({ propertyId: z.string().uuid().optional(), priority: z.enum(['P1', 'P2', 'P3', 'P4']).optional() }).strict();
-const analyticsQuery = z.object({ propertyId: z.string().uuid().optional(), from: date.optional(), to: date.optional() }).strict();
+// QA-D16: from after to is refused (422 on /to), as for the ledger and the Strata report periods.
+export const analyticsQuery = z
+  .object({ propertyId: z.string().uuid().optional(), from: date.optional(), to: date.optional() })
+  .strict()
+  .refine((q) => !q.from || !q.to || q.from <= q.to, { message: 'from must not be after to', path: ['to'] });
 
 @Controller('fm')
 export class FmAnalyticsController {
