@@ -1498,6 +1498,428 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/identity/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Members of the active tenant with their role assignments (SEC-19) */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description matches email or name */
+                    q?: string;
+                    status?: "active" | "deactivated";
+                    cursor?: components["parameters"]["Cursor"];
+                    limit?: components["parameters"]["Limit"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MemberPage"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/members/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One member of the active tenant */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    membershipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Member"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/members/{membershipId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a member's role assignments. Roles must be grantable by the caller (never platform roles); tenant scope has no scopeId, other scopes name a record of this tenant. You cannot change your own roles; the tenant keeps at least one active tenant-wide tenant_admin. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    membershipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        roles: components["schemas"]["RoleAssignmentInput"][];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Member"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                /** @description Conflict (LAST_TENANT_ADMIN: the organisation must keep an active tenant-wide tenant_admin) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/members/{membershipId}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deactivate a membership: revokes the user's Keycloak sessions and drops cached roles; the API then refuses the user in this tenant. Not yourself; not the last tenant_admin. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    membershipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Member"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                /** @description Conflict (LAST_TENANT_ADMIN: the organisation must keep an active tenant-wide tenant_admin) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/members/{membershipId}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivate a deactivated membership (not yourself) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    membershipId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Member"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Role catalogue with each role's permissions (read-only; platform roles excluded) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                role: string;
+                                label: string;
+                                permissions: {
+                                    key: string;
+                                    /** @enum {string} */
+                                    access: "full" | "own" | "read" | "acl";
+                                    note?: string | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tenant/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings of the active tenant (SEC-19) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantSettings"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the active tenant's name, time zone, locale or branding. Products, currency, jurisdiction, status and SSO are not changed here (SSO stays with the platform admin and step-up MFA). */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        /** @description IANA time zone */
+                        timezone?: string;
+                        locale?: string;
+                        branding?: {
+                            primaryColour?: string | null;
+                            /** Format: uuid */
+                            logoDocumentId?: string | null;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantSettings"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
     "/audit-events": {
         parameters: {
             query?: never;
@@ -1505,11 +1927,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Audit log of the active tenant, newest first (SEC-19, QA-D01) */
         get: {
             parameters: {
-                query: {
-                    entityType: string;
-                    entityId: string;
+                query?: {
+                    actorId?: string;
+                    action?: string;
+                    entityType?: string;
+                    entityId?: string;
+                    from?: string;
+                    to?: string;
                     cursor?: components["parameters"]["Cursor"];
                     limit?: components["parameters"]["Limit"];
                 };
@@ -1528,6 +1955,17 @@ export interface paths {
                         "application/json": components["schemas"]["AuditEventPage"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                422: components["responses"]["ValidationError"];
             };
         };
         put?: never;
@@ -13477,20 +13915,90 @@ export interface components {
             createdAt?: string;
         };
         AuditEvent: {
-            id?: string;
+            /** Format: uuid */
+            id: string;
             /** Format: date-time */
-            occurredAt?: string;
-            actorType?: string;
-            actorId?: string;
-            action?: string;
-            entityType?: string;
-            entityId?: string;
-            before?: Record<string, never>;
-            after?: Record<string, never>;
+            occurredAt: string;
+            /** @enum {string} */
+            actorType: "user" | "system" | "api_client" | "ai";
+            actorId?: string | null;
+            actorEmail?: string | null;
+            action: string;
+            entityType?: string | null;
+            /** Format: uuid */
+            entityId?: string | null;
+            before?: Record<string, never> | null;
+            after?: Record<string, never> | null;
+            traceId?: string | null;
         };
         AuditEventPage: {
-            data?: components["schemas"]["AuditEvent"][];
-            nextCursor?: string | null;
+            data: components["schemas"]["AuditEvent"][];
+            nextCursor: string | null;
+            hasMore: boolean;
+        };
+        RoleAssignmentInput: {
+            /** @enum {string} */
+            role: "tenant_admin" | "strata_manager" | "strata_accountant" | "committee_member" | "owner" | "occupier" | "fm_manager" | "fm_coordinator" | "technician" | "contractor" | "fm_client" | "auditor";
+            /**
+             * @default tenant
+             * @enum {string}
+             */
+            scopeType: "tenant" | "scheme" | "lot" | "region" | "property" | "supplier" | "client";
+            /** Format: uuid */
+            scopeId?: string | null;
+            approvalLimitCents?: number | null;
+        };
+        Member: {
+            /** Format: uuid */
+            membershipId: string;
+            /** Format: uuid */
+            userId: string;
+            email?: string | null;
+            displayName: string;
+            /** @enum {string} */
+            status: "active" | "deactivated";
+            userStatus?: string;
+            /** Format: date-time */
+            lastLoginAt?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+            roles: {
+                /** Format: uuid */
+                id: string;
+                role: string;
+                scopeType: string;
+                /** Format: uuid */
+                scopeId?: string | null;
+                scopeName?: string | null;
+                approvalLimitCents?: number | null;
+            }[];
+        };
+        MemberPage: {
+            data: components["schemas"]["Member"][];
+            nextCursor: string | null;
+            hasMore: boolean;
+        };
+        TenantSettings: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            products: ("strata" | "fm")[];
+            currency: string;
+            timezone: string;
+            locale: string;
+            jurisdiction: string;
+            status: string;
+            branding: {
+                primaryColour?: string | null;
+                /** Format: uuid */
+                logoDocumentId?: string | null;
+            };
+            sso: {
+                configured?: boolean;
+            };
+            /** Format: date-time */
+            updatedAt?: string;
         };
         ImportJob: {
             /** Format: uuid */
