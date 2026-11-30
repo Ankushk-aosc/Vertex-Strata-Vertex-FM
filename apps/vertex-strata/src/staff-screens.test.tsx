@@ -2,10 +2,10 @@
  * VX-063: Component tests for Strata staff screens (Schemes, Lots, Owners, Levies, Arrears, Approvals)
  * covering loading, empty, error, success, permission protection, and accessibility (axe).
  */
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { fakeAuth, jsonFetch, meFixture, ok, renderProduct, apiPath } from '@vertex/web-platform/testing';
 import axe from 'axe-core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { strataProduct } from './product';
 
 const session = () => fakeAuth({ accessToken: 'tok', expired: false });
@@ -24,6 +24,10 @@ const ALL_STRATA_PERMS = [
   'strata.invoice.approve',
   'strata.report.run',
 ];
+
+/** Like jsonFetch, for handlers that read the request body. */
+const asyncFetch = (handler: (req: Request) => Promise<Response>) =>
+  vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => handler(input instanceof Request ? input : new Request(new URL(String(input), 'http://localhost'), init)));
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -140,7 +144,8 @@ describe('VX-063: Strata staff screens', () => {
     // Real shapes (finance.service.ts budgetDto and schedules).
     const budgets = [{ id: 'b1', fiscalYear: 2026, status: 'proposed', totals: { admin: { amountCents: 1000000, currency: 'AUD' }, capital_works: { amountCents: 500000, currency: 'AUD' } } }];
     let levyRunCalled = false;
-    const api = jsonFetch((req) => {
+    let createdBudget: { lines: Array<{ fund: string; accountCode: string }> } | undefined;
+    const api = asyncFetch(async (req) => {
       const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], ALL_STRATA_PERMS));
       if (url === '/strata/schemes') return ok({ data: [{ id: 's1', name: 'Harbour View', registrationNo: 'SP-100' }] });
@@ -153,6 +158,13 @@ describe('VX-063: Strata staff screens', () => {
       if (url === '/strata/schemes/s1/levy-runs' && req.method === 'POST') {
         levyRunCalled = true;
         return json(201, { created: true });
+      }
+      // The scheme's chart (ledger.controller gl-accounts shape); only expense accounts are offered for budget lines.
+      if (url === '/strata/schemes/s1/gl-accounts')
+        return ok({ data: [{ id: 'g1', code: '1000', name: 'Trust bank – operating', type: 'asset', fund: null }, { id: 'g2', code: '5100', name: 'Insurance', type: 'expense', fund: null }, { id: 'g3', code: '5200', name: 'Repairs', type: 'expense', fund: null }] });
+      if (url === '/strata/schemes/s1/budgets' && req.method === 'POST') {
+        createdBudget = (await req.json()) as typeof createdBudget;
+        return json(201, { id: 'b2' });
       }
       return new Response(null, { status: 404 });
     });
@@ -173,6 +185,13 @@ describe('VX-063: Strata staff screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Issue levy run' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Issue levies' }));
     await waitFor(() => expect(levyRunCalled).toBe(true));
+
+    // Audit: a new budget posts expense accounts chosen from the scheme's chart (never the invalid 5000).
+    const capital = await screen.findByRole('combobox', { name: 'Capital works account' });
+    expect(within(capital).getAllByRole('option').map((o) => o.textContent)).toEqual(['5100 Insurance', '5200 Repairs']);
+    fireEvent.change(capital, { target: { value: '5200' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create budget' }));
+    await waitFor(() => expect(createdBudget?.lines.map((l) => `${l.fund}:${l.accountCode}`)).toEqual(['admin:5100', 'capital_works:5200']));
 
     const axeRes = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
     expect(axeRes.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);

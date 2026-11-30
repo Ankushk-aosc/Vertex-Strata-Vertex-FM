@@ -42,7 +42,7 @@ describe('Vertex Strata app', () => {
   });
 
   it('FE-01 / audit: owners and occupiers land in the owner portal; staff land on their first module', async () => {
-    const owner = meFixture(['strata'], ['strata.scheme.read'], [{ role: 'owner', scopeType: 'lot', scopeId: 'l1' }]);
+    const owner = meFixture(['strata'], ['strata.scheme.read'], [{ role: 'owner', scopeType: 'lot', scopeId: 'l1' }] as never);
     const { history } = renderProduct(strataProduct, '/app', session(), meApi(owner));
     await waitFor(() => expect(history.location.pathname).toBe('/portal'));
     cleanup();
