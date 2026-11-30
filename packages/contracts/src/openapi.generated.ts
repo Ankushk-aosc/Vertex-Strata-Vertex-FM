@@ -10374,6 +10374,8 @@ export interface paths {
                                 action: string;
                                 costCents: number;
                                 priority: number;
+                                /** @description Inputs with no recorded value, replaced by a default (FIX-08, D-11) */
+                                assumedInputs: ("installYear" | "usefulLife" | "replacementCost" | "condition" | "criticality")[];
                             }[];
                             /** @description ISO 4217 code of the tenant; every amount here is in it */
                             currency: string;
@@ -10406,7 +10408,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Plan with yearlyCapex [{year, totalCents}] and lines [{id, assetId, assetName, assetCode, year, action, costCents, priority}] */
+                /** @description Plan with yearlyCapex [{year, totalCents}] and lines [{id, assetId, assetName, assetCode, year, action, costCents, priority, assumedInputs}] */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -10441,6 +10443,8 @@ export interface paths {
                                 action: string;
                                 costCents: number;
                                 priority: number;
+                                /** @description Inputs with no recorded value, replaced by a default (FIX-08, D-11) */
+                                assumedInputs: ("installYear" | "usefulLife" | "replacementCost" | "condition" | "criticality")[];
                             }[];
                             /** @description ISO 4217 code of the tenant; every amount here is in it */
                             currency: string;
@@ -10513,6 +10517,8 @@ export interface paths {
                                 action: string;
                                 costCents: number;
                                 priority: number;
+                                /** @description Inputs with no recorded value, replaced by a default (FIX-08, D-11) */
+                                assumedInputs: ("installYear" | "usefulLife" | "replacementCost" | "condition" | "criticality")[];
                             }[];
                             /** @description ISO 4217 code of the tenant; every amount here is in it */
                             currency: string;
@@ -10590,6 +10596,8 @@ export interface paths {
                                 action: string;
                                 costCents: number;
                                 priority: number;
+                                /** @description Inputs with no recorded value, replaced by a default (FIX-08, D-11) */
+                                assumedInputs: ("installYear" | "usefulLife" | "replacementCost" | "condition" | "criticality")[];
                             }[];
                             /** @description ISO 4217 code of the tenant; every amount here is in it */
                             currency: string;

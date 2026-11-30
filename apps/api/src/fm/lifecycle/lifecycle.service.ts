@@ -121,7 +121,9 @@ export class LifecycleService {
         't.default_useful_life_years',
         't.default_replacement_cost_cents',
       ])
-      .where('a.deleted_at', 'is', null);
+      .where('a.deleted_at', 'is', null)
+      // FIX-08: inactive and disposed assets are not replaced.
+      .where('a.status', '=', 'active');
     if (input.propertyId) q = q.where('a.property_id', '=', input.propertyId);
 
     const assetRows = await q.execute();
@@ -189,7 +191,11 @@ export class LifecycleService {
     const lines = await this.tx
       .selectFrom('fm.asset_plan_lines as l')
       .leftJoin('fm.assets as a', 'a.id', 'l.asset_id')
-      .select(['l.id', 'l.asset_id', 'l.year', 'l.action', 'l.cost_cents', 'l.priority', 'a.name as asset_name', 'a.code as asset_code'])
+      .leftJoin('fm.asset_types as t', 't.id', 'a.asset_type_id')
+      .select([
+        'l.id', 'l.asset_id', 'l.year', 'l.action', 'l.cost_cents', 'l.priority', 'a.name as asset_name', 'a.code as asset_code',
+        'a.install_date', 'a.useful_life_years', 'a.replacement_cost_cents', 'a.condition', 'a.criticality', 't.default_useful_life_years', 't.default_replacement_cost_cents',
+      ])
       .where('l.plan_id', '=', id)
       .orderBy('l.year')
       .orderBy('l.priority', 'desc')
@@ -211,6 +217,7 @@ export class LifecycleService {
         action: l.action,
         costCents: Number(l.cost_cents),
         priority: Number(l.priority),
+        assumedInputs: assumedInputs(l),
       })),
     };
   }
@@ -237,4 +244,19 @@ export class LifecycleService {
     const rows = plan.lines.map((l) => [l.year, l.assetId, csvCell(l.assetCode), csvQuoted(l.assetName), csvCell(l.action), l.costCents, csvCell(l.priority), plan.currency].join(','));
     return [header, ...rows].join('\n');
   }
+}
+
+/**
+ * FIX-08: the planning inputs that had no recorded value on the asset (or its type) and were replaced by a default
+ * (install year = start year - 5, replacement cost $1,000, useful life 15 years, condition and criticality 3; D-11,
+ * default used, not signed off). Read from the asset now, so it reflects the asset's current record.
+ */
+function assumedInputs(r: { install_date: unknown; useful_life_years: unknown; default_useful_life_years: unknown; replacement_cost_cents: unknown; default_replacement_cost_cents: unknown; condition: unknown; criticality: unknown }) {
+  const out: string[] = [];
+  if (r.install_date == null) out.push('installYear');
+  if (r.useful_life_years == null && r.default_useful_life_years == null) out.push('usefulLife');
+  if (r.replacement_cost_cents == null && r.default_replacement_cost_cents == null) out.push('replacementCost');
+  if (r.condition == null) out.push('condition');
+  if (r.criticality == null) out.push('criticality');
+  return out;
 }
