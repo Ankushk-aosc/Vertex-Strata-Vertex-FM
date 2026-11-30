@@ -28,6 +28,8 @@ import { NotificationsService } from '../../platform/notifications/notifications
 import { type LevyFrequency, apportionLevy } from '../domain/levy';
 import { type AllocatableCharge, allocatePayment } from '../domain/receivables';
 import { LedgerService } from '../ledger/ledger.service';
+import { type ListSpec, applyFilters, parseListQuery } from '../../core/list-query';
+import { listPage } from '../../core/pagination';
 import { renderTextPdf } from '../../core/pdf';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -37,6 +39,13 @@ type Fund = 'admin' | 'capital_works';
 export const PAY_LINK_DAYS = 60;
 
 const n = (v: unknown) => Number(v ?? 0);
+/** GET /strata/schemes/{id}/payments (API-01). */
+const PAYMENT_LIST: ListSpec = {
+  filters: { status: { column: 'p.status', type: 'text' }, method: { column: 'p.method', type: 'text' }, lotId: { column: 'p.lot_id', type: 'uuid' } },
+  sortable: { receivedAt: { column: 'p.received_at', type: 'timestamptz' } },
+  defaultSort: '-receivedAt',
+  id: { column: 'p.id', type: 'uuid' },
+};
 const isoDate = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 
 export const budgetDto = (b: Row, lines: Row[], currency: string) => ({
@@ -434,6 +443,77 @@ export class FinanceService {
       startedAt: run.started_at,
       finishedAt: run.finished_at,
       notices: notices.map((x) => ({ id: x.id, lotId: x.lot_id, lotNumber: x.lot_number, crn: x.crn, total: { amountCents: n(x.total_cents), currency }, payLinkUrl: x.pay_link_url, documentId: x.document_id })),
+    };
+  }
+
+  /**
+   * API-01: GET /strata/schemes/{id}/levy-runs — the scheme's levy runs, latest due date first, with the totals of the
+   * charges each run raised (read-only). Same reach as GET /strata/levy-runs/{id}.
+   */
+  async levyRuns(schemeId: string) {
+    await this.scheme(schemeId, 'strata.ledger.read');
+    const currency = (await this.tenant()).currency;
+    const rows = await this.tx
+      .selectFrom('strata.levy_runs as r')
+      .select(['r.id', 'r.scheme_id', 'r.period_due_date', 'r.status', 'r.stats', 'r.started_at', 'r.finished_at'])
+      .select(sql<number>`(SELECT count(*)::int FROM strata.charges c WHERE c.levy_run_id = r.id)`.as('charge_count'))
+      .select(sql<string>`(SELECT coalesce(sum(c.amount_cents), 0) FROM strata.charges c WHERE c.levy_run_id = r.id)`.as('charged_cents'))
+      .select(sql<string>`(SELECT coalesce(sum(c.outstanding_cents), 0) FROM strata.charges c WHERE c.levy_run_id = r.id)`.as('outstanding_cents'))
+      .where('r.scheme_id', '=', schemeId)
+      .orderBy('r.period_due_date', 'desc')
+      .orderBy('r.id')
+      .execute();
+    return rows.map((r) => ({
+      id: r.id,
+      schemeId: r.scheme_id,
+      periodDueDate: isoDate(r.period_due_date),
+      status: r.status,
+      stats: r.stats,
+      startedAt: r.started_at,
+      finishedAt: r.finished_at,
+      chargeCount: n(r.charge_count),
+      charged: { amountCents: n(r.charged_cents), currency },
+      outstanding: { amountCents: n(r.outstanding_cents), currency },
+    }));
+  }
+
+  /**
+   * API-01: GET /strata/schemes/{id}/payments — the scheme's receipts, newest first, with the amount allocated to
+   * charges (read-only; recording a receipt stays POST /strata/payments). Line-level detail: committee "scheme
+   * summary" and lot/own scope do not reach it (LedgerService.schemeDetailInReach).
+   */
+  async payments(schemeId: string, query: Record<string, unknown>) {
+    await this.ledger.schemeDetailInReach(schemeId);
+    const list = parseListQuery(query, PAYMENT_LIST);
+    const qb = applyFilters(
+      this.tx
+        .selectFrom('strata.payments as p')
+        .leftJoin('strata.lots as l', 'l.id', 'p.lot_id')
+        .select(['p.id', 'p.scheme_id', 'p.lot_id', 'l.lot_number', 'p.payer_contact_id', 'p.amount_cents', 'p.method', 'p.provider', 'p.provider_ref', 'p.status', 'p.received_at', 'p.created_at'])
+        .select(sql<string>`(SELECT coalesce(sum(a.amount_cents), 0) FROM strata.payment_allocations a WHERE a.payment_id = p.id)`.as('allocated_cents'))
+        .where('p.scheme_id', '=', schemeId),
+      list,
+      PAYMENT_LIST,
+    );
+    const page = await listPage<Row>(qb, list, { secret: this.config.CURSOR_SECRET, tx: this.tx });
+    const currency = (await this.tenant()).currency;
+    return {
+      ...page,
+      data: page.data.map((r) => ({
+        id: r.id,
+        schemeId: r.scheme_id,
+        lotId: r.lot_id ?? null,
+        lotNumber: r.lot_number ?? null,
+        payerContactId: r.payer_contact_id ?? null,
+        amount: { amountCents: n(r.amount_cents), currency },
+        allocated: { amountCents: n(r.allocated_cents), currency },
+        method: r.method,
+        provider: r.provider ?? null,
+        providerRef: r.provider_ref ?? null,
+        status: r.status,
+        receivedAt: r.received_at instanceof Date ? r.received_at.toISOString() : r.received_at,
+        createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : r.created_at,
+      })),
     };
   }
 

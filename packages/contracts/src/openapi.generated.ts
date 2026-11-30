@@ -3268,7 +3268,40 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** The scheme's levy runs, latest due date first, with the totals of the charges each run raised (API-01) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Levy runs */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["LevyRunSummary"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -3740,6 +3773,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strata/schemes/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The scheme's receipts, newest first, with the amount allocated to charges (API-01; recording one is POST /strata/payments)
+         * @description Line-level detail. The committee's "scheme summary" grant and lot/own scope do not reach it (404, QA-D13).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "pending" | "succeeded" | "failed" | "reconciled" | "refunded";
+                    method?: "pay_link" | "bank_transfer" | "bpay_like" | "manual" | "direct_debit";
+                    lotId?: string;
+                    sort?: "receivedAt" | "-receivedAt";
+                    cursor?: components["parameters"]["Cursor"];
+                    limit?: components["parameters"]["Limit"];
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Receipts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Receipt"][];
+                            nextCursor: string | null;
+                            hasMore: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/journals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The scheme's journal entries, newest first, with totals (API-01; posting stays POST /strata/journals)
+         * @description Line-level detail. The committee's "scheme summary" grant and lot/own scope do not reach it (404, QA-D13).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    sourceType?: string;
+                    /** @description First day of the accounting month */
+                    period?: string;
+                    sort?: "postedAt" | "-postedAt" | "entryDate" | "-entryDate";
+                    cursor?: components["parameters"]["Cursor"];
+                    limit?: components["parameters"]["Limit"];
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Journal entries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["JournalEntrySummary"][];
+                            nextCursor: string | null;
+                            hasMore: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/strata/schemes/{id}/bank-accounts": {
         parameters: {
             query?: never;
@@ -3910,7 +4065,54 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** The bank account's reconciliations, latest period first (API-01) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Reconciliations */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                bankAccountId: string;
+                                /** Format: date */
+                                period: string;
+                                /** @enum {string} */
+                                status: "draft" | "balanced" | "locked";
+                                statementBalanceCents: number;
+                                ledgerMovementCents: number;
+                                outstandingDepositsCents: number;
+                                /** Format: date-time */
+                                lockedAt: string | null;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
         put?: never;
         /** Reconcile a bank account to a statement balance */
         post: {
@@ -12314,6 +12516,140 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fm/sla-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's SLA policies (API-01). A property uses its own policy, else "Standard" (isDefault), else the PROPOSED defaults. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description SLA policies */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["SlaPolicy"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/sla-policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description SLA policy */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SlaPolicy"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change an SLA policy (tenant-wide fm.sla.manage only). Applies when due dates are next computed (new work orders; completion due on resume from on_hold). */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        /** Format: uuid */
+                        calendarId?: string | null;
+                        /** @description Exactly one per priority P1..P4 */
+                        targets?: components["schemas"]["SlaTarget"][];
+                    };
+                };
+            };
+            responses: {
+                /** @description The changed policy */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SlaPolicy"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
     "/fm/technicians": {
         parameters: {
             query?: never;
@@ -13855,6 +14191,90 @@ export interface components {
             /** Format: int64 */
             amountCents: number;
             currency: string;
+        };
+        SlaTarget: {
+            /** @enum {string} */
+            priority: "P1" | "P2" | "P3" | "P4";
+            responseMinutes: number;
+            /** @description Not less than responseMinutes */
+            completionMinutes: number;
+            /** @enum {string} */
+            clock: "business" | "24x7";
+        };
+        SlaPolicy: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            calendar: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            targets: components["schemas"]["SlaTarget"][];
+            /** @description The policy used by properties without their own */
+            isDefault: boolean;
+            /** @description Properties that name this policy */
+            propertyCount: number;
+        };
+        Receipt: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            /** Format: uuid */
+            lotId: string | null;
+            lotNumber: string | null;
+            /** Format: uuid */
+            payerContactId: string | null;
+            amount: components["schemas"]["Money"];
+            allocated: components["schemas"]["Money"];
+            /** @enum {string} */
+            method: "pay_link" | "bank_transfer" | "bpay_like" | "manual" | "direct_debit";
+            provider: string | null;
+            providerRef: string | null;
+            /** @enum {string} */
+            status: "pending" | "succeeded" | "failed" | "reconciled" | "refunded";
+            /** Format: date-time */
+            receivedAt: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        JournalEntrySummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            entryDate: string;
+            /** Format: date */
+            period: string;
+            sourceType: string;
+            /** Format: uuid */
+            sourceId: string | null;
+            memo: string | null;
+            /** Format: uuid */
+            reversalOf: string | null;
+            reversed: boolean;
+            postedBy: string;
+            /** Format: date-time */
+            postedAt: string;
+            total: components["schemas"]["Money"];
+            lineCount: number;
+        };
+        LevyRunSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            /** Format: date */
+            periodDueDate: string;
+            status: string;
+            stats: Record<string, never> | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            chargeCount: number;
+            charged: components["schemas"]["Money"];
+            outstanding: components["schemas"]["Money"];
         };
         PageMeta: {
             nextCursor?: string | null;

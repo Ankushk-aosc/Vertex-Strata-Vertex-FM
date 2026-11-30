@@ -3,6 +3,7 @@
  * work order and approval, budget through levy run, bank account, AI conversation, plans, document). Used by the
  * tenant-isolation tests and the response-contract coverage test. Ids land in `into`, keyed by kind.
  */
+import { randomUUID } from 'node:crypto';
 import type { Harness } from './api-harness';
 import { asTenant } from './test-issuer';
 
@@ -70,4 +71,16 @@ export async function seedFixtures(h: Harness, tenant: number, into: Record<stri
   // FM technicians (M9): a technician-role user with a profile in the fixture region.
   const techUser = await h.identity([{ role: 'technician' }], tenant);
   into.technician = (await call('POST', '/fm/technicians', 'fm_coordinator', { userId: techUser.userId, trades: ['plumbing'], hourlyRateCents: 9_000, regionId: into.region })).id;
+  // API-01: an SLA policy (no create API; same targets as DEFAULT_SLA_MATRIX, so due dates in other tests do not move),
+  // a manual receipt and a reconciliation, so the new lists have a row of each kind per tenant.
+  into.slaPolicy = randomUUID();
+  const defaults = [
+    { priority: 'P1', response_minutes: 60, completion_minutes: 240, clock: '24x7' },
+    { priority: 'P2', response_minutes: 240, completion_minutes: 1440, clock: 'business' },
+    { priority: 'P3', response_minutes: 540, completion_minutes: 2700, clock: 'business' },
+    { priority: 'P4', response_minutes: 2700, completion_minutes: 10800, clock: 'business' },
+  ];
+  await asTenant(h.db, h.tenants[tenant]!, 'INSERT INTO fm.sla_policies (id, tenant_id, name, targets) VALUES ($1, $2, $3, $4::jsonb)', [into.slaPolicy, h.tenants[tenant], `${label} Fixture SLA`, JSON.stringify(defaults)]);
+  into.payment = (await call('POST', '/strata/payments', 'strata_accountant', { schemeId: into.scheme, lotId: into.lot, amount: { amountCents: 12_345 }, method: 'manual' }, { 'idempotency-key': `fixture-receipt-${label}-${tenant}` })).id;
+  into.reconciliation = (await call('POST', `/strata/bank-accounts/${into.bankAccount}/reconciliations`, 'strata_accountant', { period: '2026-07' })).id;
 }
