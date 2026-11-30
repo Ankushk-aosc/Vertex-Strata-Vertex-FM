@@ -41,6 +41,15 @@ describe('Vertex Strata app', () => {
     await waitFor(() => expect(auth.login).toHaveBeenCalledWith('/portal'));
   });
 
+  it('FE-01 / audit: owners and occupiers land in the owner portal; staff land on their first module', async () => {
+    const owner = meFixture(['strata'], ['strata.scheme.read'], [{ role: 'owner', scopeType: 'lot', scopeId: 'l1' }]);
+    const { history } = renderProduct(strataProduct, '/app', session(), meApi(owner));
+    await waitFor(() => expect(history.location.pathname).toBe('/portal'));
+    cleanup();
+    const staff = renderProduct(strataProduct, '/app', session(), meApi(meFixture(['strata'], ['strata.report.run', 'strata.scheme.read'])));
+    await waitFor(() => expect(staff.history.location.pathname).toBe('/app/strata/dashboard'));
+  });
+
   it('an FM-only tenant cannot use the Strata app', async () => {
     renderProduct(strataProduct, '/app', session(), meApi(meFixture(['fm'], BOTH_PRODUCTS_USER)));
     expect(await screen.findByRole('heading', { name: 'Vertex Strata is not enabled' })).toBeTruthy();

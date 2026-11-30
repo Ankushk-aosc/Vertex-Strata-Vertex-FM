@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider, useMutation, useQuery, useQueryClient
 import {
   type AnyRoute,
   type RouterHistory,
+  Navigate,
   Outlet,
   createRootRouteWithContext,
   createRoute,
@@ -54,6 +55,11 @@ export interface ProductDefinition {
    * page is shown and `onSignIn` starts the identity-provider sign-in. The page never takes a password itself.
    */
   loginScreen?: ComponentType<SignInScreenProps>;
+  /**
+   * Where /app sends a user whose work is not in the staff console (e.g. owners to /portal, technicians to /field).
+   * Return undefined to show the normal home page.
+   */
+  homeFor?: (me: Me) => string | undefined;
 }
 
 export interface SignInScreenProps {
@@ -306,7 +312,10 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
     path: '/',
     component: function Home() {
       const me = useQueryClient().getQueryData<Me>(['me']);
-      return me ? <HomePage me={me} product={def.product} /> : null;
+      if (!me) return null;
+      const elsewhere = def.homeFor?.(me);
+      if (elsewhere) return <Navigate to={elsewhere} replace />;
+      return <HomePage me={me} product={def.product} />;
     },
   });
 

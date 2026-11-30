@@ -277,3 +277,24 @@ describe('product-supplied shell and sign-in page (FE-01)', () => {
     await waitFor(() => expect(auth.login).toHaveBeenCalledWith('/app/strata/arrears'));
   });
 });
+
+describe('sign-out ends the server session (audit: logout never called POST /me/logout)', () => {
+  it('posts /me/logout before the identity-provider sign-out', async () => {
+    const calls: string[] = [];
+    const auth = fakeAuth({ accessToken: 'tok', expired: false });
+    auth.logout = vi.fn(async () => {
+      calls.push('idp');
+    });
+    const fetchImpl = jsonFetch((req) => {
+      if (req.url.endsWith('/me')) return ok(meFixture(['strata'], PERMS));
+      if (req.url.endsWith('/me/logout') && req.method === 'POST') {
+        calls.push('api');
+        return ok({ loggedOut: true, keycloakRevoked: true });
+      }
+      return new Response(null, { status: 404 });
+    });
+    renderProduct(TEST_PRODUCT, '/app', auth, fetchImpl);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(calls).toEqual(['api', 'idp']));
+  });
+});
