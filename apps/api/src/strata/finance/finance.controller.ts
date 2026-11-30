@@ -120,6 +120,19 @@ export class FinanceController {
     return r.run;
   }
 
+  // API-01: read-only lists for the Strata finance screens.
+  @Get('schemes/:id/levy-runs')
+  @Permission('strata.ledger.read')
+  levyRuns(@Param('id', ParseUUIDPipe) id: string) {
+    return this.tenantTx.run(async () => ({ data: await this.finance.levyRuns(id) }));
+  }
+
+  @Get('schemes/:id/payments')
+  @Permission('strata.ledger.read')
+  payments(@Param('id', ParseUUIDPipe) id: string, @Query() query: Record<string, unknown>) {
+    return this.tenantTx.run(() => this.finance.payments(id, query));
+  }
+
   @Get('levy-runs/:id')
   @Permission('strata.ledger.read')
   levyRun(@Param('id', ParseUUIDPipe) id: string) {
@@ -188,6 +201,12 @@ export class FinanceController {
   @HttpCode(200)
   reconcile(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(recSchema)) body: z.infer<typeof recSchema>) {
     return this.tenantTx.run(() => this.bank.reconcile(id, body.period.length === 7 ? `${body.period}-01` : body.period));
+  }
+
+  @Get('bank-accounts/:id/reconciliations')
+  @Permission('strata.bank.reconcile')
+  reconciliations(@Param('id', ParseUUIDPipe) id: string) {
+    return this.tenantTx.run(async () => ({ data: await this.bank.reconciliations(id) }));
   }
 
   @Post('reconciliations/:id/lock')

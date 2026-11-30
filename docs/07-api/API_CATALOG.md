@@ -69,6 +69,10 @@ Base URL `/api/v1`. Auth: Bearer JWT (users) or client-credentials token (integr
 | GET | /strata/schemes/{id}/levy-schedules | strata.ledger.read | FR-ST-05 | CONFIRMED EV-021 |
 | POST | /strata/schemes/{id}/levy-runs 🔑 {periodDueDate} | strata.levy.issue | FR-ST-06 | |
 | GET | /strata/levy-runs/{id} | strata.ledger.read | FR-ST-06 | |
+| GET | /strata/schemes/{id}/levy-runs | strata.ledger.read | FR-ST-06 | API-01: runs with charge totals |
+| GET | /strata/schemes/{id}/payments | strata.ledger.read | FR-ST-08 | API-01: receipts, paged; committee summary and lot/own scope 404 |
+| GET | /strata/schemes/{id}/journals | strata.ledger.read | FR-ST-15 | API-01: journal entries, paged; committee summary and lot/own scope 404 |
+| GET | /strata/bank-accounts/{id}/reconciliations | strata.bank.reconcile | FR-ST-10 | API-01 |
 | POST | /strata/charges 🔑 (sundry) | strata.levy.issue | FR-ST-07 | OBSERVED EV-030 |
 | POST | /strata/charges/{id}/void | strata.journal.post | FR-ST-15 | |
 | GET | /strata/lots/{id}/ledger?from=&to= | strata.ledger.read | FR-ST-23 | OBSERVED EV-039 |
@@ -151,6 +155,8 @@ Base URL `/api/v1`. Auth: Bearer JWT (users) or client-credentials token (integr
 | POST | /fm/me/sync (batched offline events) 🔑 | technician/contractor | FR-FM-10 | |
 | GET/POST/PATCH | /fm/sla-policies, /fm/calendars | fm.sla.manage | FR-FM-09 | CONFIRMED EV-098 |
 | GET/POST | /fm/technicians | fm.workorder.assign | FR-FM-11 | CONFIRMED EV-074 |
+| GET | /fm/sla-policies, /fm/sla-policies/{id} | fm.sla.manage | FR-FM-09 | API-01 |
+| PATCH | /fm/sla-policies/{id} | fm.sla.manage (tenant-wide) | FR-FM-09 | API-01: editing needs tenant-wide scope (default used, not signed off) |
 | GET | /fm/dispatch-board?date= | fm.workorder.assign | FR-FM-11 | |
 | GET/POST | /fm/inspection-templates · /fm/work-orders/{id}/inspection | fm.maintenanceplan.manage / execute | FR-FM-14 | INFERRED |
 | GET | /fm/ops-centre?regionId=&propertyId= | fm.workorder.read | FR-FM-15 | CONFIRMED EV-071 |
