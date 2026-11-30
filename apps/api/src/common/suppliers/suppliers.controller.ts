@@ -13,7 +13,7 @@ import { type ListSpec, applyFilters, parseListQuery } from '../../core/list-que
 import { listPage } from '../../core/pagination';
 import { ZodPipe } from '../../core/validation';
 import { ApprovalsModule } from '../approvals/approvals.controller';
-import { SuppliersService, supplierDto } from './suppliers.service';
+import { SuppliersService, supplierDto, ComplianceExpiryJob } from './suppliers.service';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date (YYYY-MM-DD)').refine((d) => !Number.isNaN(Date.parse(d)), 'must be a valid date');
 const trades = z.array(z.string().regex(/^[a-z_]{2,30}$/)).max(20);
@@ -108,5 +108,5 @@ export class SuppliersController {
   }
 }
 
-@Module({ imports: [ApprovalsModule], controllers: [SuppliersController], providers: [SuppliersService], exports: [SuppliersService] })
+@Module({ imports: [ApprovalsModule], controllers: [SuppliersController], providers: [SuppliersService, ComplianceExpiryJob], exports: [SuppliersService, ComplianceExpiryJob] })
 export class SuppliersModule {}

@@ -10,22 +10,25 @@ import type { IdempotentConsumer } from './events/consumer';
 import { EVENTS_QUEUE_NAME, EventsModule, JOBS_QUEUE_NAME, RelayModule, redisConnection } from './events/events.module';
 import type { EventEnvelope } from './events/relay';
 import { OutboxRelay } from './events/relay';
-import { type JobSpec, Scheduler } from './events/scheduler';
-import { INVARIANTS_JOB, InvariantsJob } from './events/invariants.job';
+import { Scheduler } from './events/scheduler';
+import { SCHEDULED_JOBS } from './scheduled-jobs';
+import { ComplianceExpiryJob } from './common/suppliers/suppliers.service';
+import { SuppliersModule } from './common/suppliers/suppliers.controller';
+import { InvariantsJob } from './events/invariants.job';
 import { DocumentScanConsumer } from './platform/documents/document-scan.consumer';
 import { DocumentsModule } from './platform/documents/documents.controller';
-import { APPROVAL_EXPIRY_JOB, ApprovalExpiryJob, ApprovalsModule } from './common/approvals/approvals.controller';
+import { ApprovalExpiryJob, ApprovalsModule } from './common/approvals/approvals.controller';
 import { FmModule } from './fm/fm.module';
-import { PPM_GENERATOR_JOB, PpmGeneratorJob } from './fm/ppm/ppm.service';
-import { ARREARS_JOB, ArrearsEscalationJob } from './strata/arrears/arrears.service';
-import { INSURANCE_REMINDERS_JOB, InsuranceRemindersJob } from './strata/insurance/insurance.service';
-import { FinanceModule, LEVY_RUN_JOB, LevyRunJob } from './strata/finance/finance.controller';
+import { PpmGeneratorJob } from './fm/ppm/ppm.service';
+import { ArrearsEscalationJob } from './strata/arrears/arrears.service';
+import { InsuranceRemindersJob } from './strata/insurance/insurance.service';
+import { FinanceModule, LevyRunJob } from './strata/finance/finance.controller';
 import { StrataModule } from './strata/strata.module';
 import { InviteEmailConsumer } from './platform/notifications/invite-email.consumer';
 import { NotificationsConsumer } from './platform/notifications/notifications.consumer';
 import { NotificationsModule } from './platform/notifications/notifications.controller';
 import { ResidentAppWebhookConsumer } from './fm/work/resident-webhook.consumer';
-import { SLA_MONITOR_JOB, SlaMonitorJob } from './fm/work/sla-monitor.job';
+import { SlaMonitorJob } from './fm/work/sla-monitor.job';
 
 /**
  * Worker entrypoint (same codebase as the API, ADR-001):
@@ -34,20 +37,12 @@ import { SLA_MONITOR_JOB, SlaMonitorJob } from './fm/work/sla-monitor.job';
  *  - Clock-driven scheduler every 15 s → BullMQ queue "vertex-jobs", job id = "<job>:<bucket>" so a period never runs twice.
  * Domain jobs (levy-run, arrears, ppm-generate, sla-monitor, …) and consumers are added by VX-009, VX-023, VX-025, VX-043, VX-044.
  */
-export const SCHEDULED_JOBS: JobSpec[] = [
-  { name: SLA_MONITOR_JOB, schedule: { everyMinutes: 5 } },
-  { name: APPROVAL_EXPIRY_JOB, schedule: { everyMinutes: 60 } },
-  { name: LEVY_RUN_JOB, schedule: { dailyAt: '02:00', timeZone: 'Australia/Brisbane' } },
-  { name: ARREARS_JOB, schedule: { dailyAt: '02:30', timeZone: 'Australia/Brisbane' } },
-  { name: PPM_GENERATOR_JOB, schedule: { dailyAt: '03:00', timeZone: 'Australia/Brisbane' } },
-  { name: INVARIANTS_JOB, schedule: { dailyAt: '03:30', timeZone: 'Australia/Brisbane' } },
-  { name: INSURANCE_REMINDERS_JOB, schedule: { dailyAt: '04:00', timeZone: 'Australia/Brisbane' } },
-];
+export { SCHEDULED_JOBS };
 /** Handlers for scheduled jobs, by job name (filled in main() from the DI container). */
 export const JOB_HANDLERS = new Map<string, (at: Date) => Promise<unknown>>();
 export const CONSUMERS: IdempotentConsumer[] = [];
 
-@Module({ imports: [ConfigModule, CoreModule, EventsModule, RelayModule, DocumentsModule, FmModule, NotificationsModule, ApprovalsModule, StrataModule, FinanceModule] })
+@Module({ imports: [ConfigModule, CoreModule, EventsModule, RelayModule, DocumentsModule, FmModule, NotificationsModule, ApprovalsModule, StrataModule, FinanceModule, SuppliersModule] })
 class WorkerModule {}
 
 async function main(): Promise<void> {
@@ -71,6 +66,8 @@ async function main(): Promise<void> {
   JOB_HANDLERS.set(invariants.name, () => invariants.run());
   const insurance = app.get(InsuranceRemindersJob);
   JOB_HANDLERS.set(insurance.name, (at) => insurance.run(at));
+  const compliance = app.get(ComplianceExpiryJob);
+  JOB_HANDLERS.set(compliance.name, () => compliance.run());
   const clock = app.get<Clock>(CLOCK);
   const connection = redisConnection(config.REDIS_URL);
   const jobs = new Queue(JOBS_QUEUE_NAME, { connection });
