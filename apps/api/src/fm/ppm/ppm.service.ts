@@ -50,6 +50,15 @@ export const planDto = (r: Row) => ({
   active: Boolean(r.active),
 });
 
+/** A plan's checklist (labels, or items from older rows) as work-order checklist items. */
+function checklistItems(raw: unknown) {
+  const list = Array.isArray(raw) ? raw : [];
+  return list
+    .map((x) => (typeof x === 'string' ? { label: x } : (x as { label?: string; required?: boolean })))
+    .filter((x) => typeof x?.label === 'string' && x.label.length > 0)
+    .map((x) => ({ id: randomUUID(), label: x.label as string, required: x.required ?? true, done: false }));
+}
+
 @Injectable()
 export class PpmService {
   constructor(
@@ -188,13 +197,14 @@ export class PpmService {
 
       if (schedStatus === 'planned' && occ.generateOn <= today && plan.active) {
         if (plan.skip_if_open) {
+          // BR-FM-04: an open work order of an earlier occurrence of this plan (FIX-06: it matched any planned job on
+          // the property whose description contained the plan name, so similarly named plans skipped each other).
           const openWo = await this.tx
-            .selectFrom('fm.work_orders')
-            .select('id')
-            .where('property_id', '=', plan.property_id)
-            .where('type', '=', 'planned')
-            .where('status', 'not in', ['completed', 'verified', 'closed', 'cancelled'])
-            .where('description', 'like', `%${plan.name}%`)
+            .selectFrom('fm.work_orders as w')
+            .innerJoin('fm.maintenance_schedules as ms', 'ms.id', 'w.maintenance_schedule_id')
+            .select('w.id')
+            .where('ms.plan_id', '=', plan.id)
+            .where('w.status', 'not in', ['completed', 'verified', 'closed', 'cancelled'])
             .executeTakeFirst();
           if (openWo) {
             await this.tx.updateTable('fm.maintenance_schedules').set({ status: 'skipped' }).where('id', '=', schedId!).execute();
@@ -228,9 +238,20 @@ export class PpmService {
             description: `[PPM] ${plan.name} (due ${occ.dueDate})`,
             maintenance_schedule_id: schedId,
             status: assigneeUserId ? 'assigned' : 'new',
-            checklist: JSON.stringify(plan.checklist ?? []),
+            // Work orders hold {id, label, required, done}; plans store labels (FIX-06: copied as strings, so required
+            // items could not be ticked and the completion guard passed trivially).
+            checklist: JSON.stringify(checklistItems(plan.checklist)),
+            // Planned work is due by the end of the occurrence's due date in the tenant's time zone (KPI-FM-05 "done
+            // by due"); it has no response target.
+            complete_due_at: sql<Date>`((${occ.dueDate}::date + 1)::timestamp AT TIME ZONE ${tz}) - interval '1 second'`,
           })
           .execute();
+        await this.tx.insertInto('fm.work_order_events').values({ tenant_id: this.tenantId, work_order_id: woId, type: 'created', to_status: 'new', actor_id: 'system' }).execute();
+        await this.changes.record(
+          this.tx,
+          { action: 'fm.workorder.create', entityType: 'work_order', entityId: woId, after: { number: woNumber, type: 'planned', planId: plan.id, dueDate: occ.dueDate } },
+          { type: 'fm.workorder.created', subject: { type: 'work_order', id: woId }, data: { workOrderId: woId, propertyId: plan.property_id, priority: plan.priority, planId: plan.id, serviceRequestId: null } },
+        );
         if (technician && assigneeUserId) {
           await this.tx
             .insertInto('fm.assignments')
