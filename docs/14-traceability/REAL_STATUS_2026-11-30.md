@@ -89,3 +89,44 @@ Each fix: own branch `step/<id>`, a test that fails first, gates, PR into integr
 | SEC-19 | Merged (PR #91, 99ff637): tenant administration API (members, roles, deactivate/reactivate, role catalogue, tenant settings, audit log); invites no longer reactivate a deactivated membership | test/db/admin-api.test.ts 12 (A->A, A->B, B->A); TEN-01 covers the new route; CI 10/10 |
 | Strata/FM frontend defects | Owned by the frontend sessions (PR #89, PR #92): budget account picker, owner landing, Settings links, paging, field sync | — |
 | Live demo staff MFA | **Broken on the demo**: real Keycloak tokens carry amr [] after password + OTP, so every staff request gets 403 MFA_REQUIRED. Being diagnosed by the full-stack session | Reported 2026-11-30 08:20 UTC sign-in |
+
+## Status at the end of the audit work (2026-12-01)
+
+All merged into `integration/main-candidate` with every CI check green (nothing merged to `main` by this work):
+
+| Item | PR (merge) | What changed | Evidence |
+|---|---|---|---|
+| SEC-17 | #72 (1df5089) | Rate limit keys on the real client address (TRUST_PROXY) and is shared in Redis | 5 + 3 tests fail on the old code; live demo probe |
+| AUD-01 | #88 (edfc08a) | This document; Plane and EXECUTION_PLAN corrected | — |
+| FIX-01 | #90 (e9409a1) | fm_client can verify; AI service requests through the real path; tasks scoped; chart readable by budget editors | 11 tests (10 fail on the old code) |
+| SEC-19 | #91 (99ff637) | Tenant admin API: members, roles, deactivate/reactivate, role catalogue, tenant settings, audit log | 12 tests (A->A, A->B, B->A) |
+| FIX-02 | #94 (0c10ecf) | Compliance expiry job scheduled; FM SLA % and PPM % per KPI_CATALOG | 5 tests |
+| FIX-04 | #95 (8b3b601) | CI: pnpm audit, Semgrep, Trivy; GCM tag length pinned; npm-free API image; deploy role scoped | gates pass; truncated-tag test |
+| DEP-04 | #96 (0d962a0) | Live demo Keycloak AMR maxAge (staff MFA) | DB rows read back; real sign-in not verified |
+| FIX-05 | #98 (d1a6d16) | FIN-10 test no longer depends on the run date | 7/7 |
+| FIX-06 | #99 (09a0f85) | PPM work orders: tickable checklists, completion target, created events; skip-if-open per plan | 3 tests (2 fail on the old code) |
+| FIX-07 | #100 (178df49) | Client occurredAt bounded (no future, none before the job or its last event) | 4 tests (3 fail on the old code) |
+| FIX-08 | #101 (7c63647) | Lifecycle plans: active assets only; assumedInputs on each line | 1 test (fails on the old code) |
+
+Other sessions in the same period merged SEC-18 (#73), DEP-01/QA work (#74-#87), API-01 (#97: SLA policy API, Strata finance lists)
+and deployed the live demo at 7e80bc0 (integration 178df49 + new frontends; smoke 16/16, probe 15/15).
+
+### Still open
+
+- **Money logic, needs the product owner's go-ahead:** payment batch can pay twice after a bank timeout; bank auto-match
+  can create a duplicate receipt; arrears release has no state guard; payment plans never end; ledger reversals do not
+  update charges.
+- **Security/AI:** AI provider call inside the DB transaction; no prompt-injection/PII guard, budget or per-user AI limit;
+  RAG missing; SSO email linking (suspected); invite acceptance may not set the Keycloak tid (to verify).
+- **FM:** expired variation leaves the work order in awaiting_approval; contractor quotes/invoices, inspections missing.
+- **Dependencies:** 8 advisories excepted until 2026-12-31 (SECURITY_EXCEPTIONS.md): AWS SDK, kysely 0.28.17, zod 4,
+  node-pg-migrate upgrades.
+- **AWS production:** not deployed; blocked on D-16 sign-off, domain, ACM certificate, SES, GitHub environments, real
+  providers (D-07..D-09), LLM key (D-15), KMS.
+- **Verification gaps:** no real staff sign-in on the demo after the MFA fix; no load test; no E2E suite on the seeded demo.
+
+### Estimate
+
+Rough, as before: about 62 % of the documented MVP scope (59 % at the start of the audit). The fixes closed defects
+inside modules that stay Partial, so the module-level estimate moves little; the main gains are correctness and
+security, not new scope.
