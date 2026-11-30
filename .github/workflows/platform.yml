@@ -147,6 +147,13 @@ jobs:
           docker run --rm --entrypoint node vertex-api:${{ github.sha }} -e "require('pg'); console.log('pg present')"
           test -n "$(docker run --rm --entrypoint ls vertex-api:${{ github.sha }} scripts/bootstrap-database.mjs)"
           ! docker run --rm -e NODE_ENV=production vertex-api:${{ github.sha }}
+          # The runtime image carries node only (FIX-04): no npm, npx, corepack or yarn.
+          ! docker run --rm --entrypoint sh vertex-api:${{ github.sha }} -c 'command -v npm || command -v npx || command -v corepack'
+      # FIX-04 (VX-012, DEVSECOPS.md): HIGH/CRITICAL findings that have a fix fail the build. Known findings are listed,
+      # with a reason and an expiry date, in .trivyignore and docs/13-devops/SECURITY_EXCEPTIONS.md.
+      - name: Image vulnerability scan (Trivy)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/work/.trivyignore:ro"             aquasec/trivy:0.58.1 image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1             --ignorefile /work/.trivyignore vertex-api:${{ github.sha }}
       - name: Mock providers image (demo and staging only)
         run: |
           docker build -f apps/mocks/Dockerfile -t vertex-mocks:${{ github.sha }} .
