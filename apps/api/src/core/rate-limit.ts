@@ -87,21 +87,26 @@ export class RedisRateLimiter implements RateLimitStore {
     });
   }
 
-  /** Waits (bounded) for the first connection, so a starting instance counts in Redis from its first request. */
-  async ready(timeoutMs = 1000): Promise<void> {
+  /**
+   * Waits (bounded) for the first connection, so a starting instance counts in Redis from its first request. Stops
+   * waiting at the first connection error: a Redis that refuses connections is down, and start-up should not stall.
+   */
+  async ready(timeoutMs = 5000): Promise<void> {
     if (this.redis.status === 'ready') return;
     await new Promise<void>((resolve) => {
       const done = () => {
         clearTimeout(timer);
         this.redis.off('ready', done);
         this.redis.off('end', done);
+        this.redis.off('error', done);
         resolve();
       };
       const timer = setTimeout(done, timeoutMs);
       this.redis.once('ready', done);
       this.redis.once('end', done);
+      this.redis.once('error', done);
     });
-    if ((this.redis.status as string) !== 'ready') this.markDegraded(`not connected after ${timeoutMs} ms`);
+    if ((this.redis.status as string) !== 'ready') this.markDegraded(`not connected at start-up (waited up to ${timeoutMs} ms)`);
   }
 
   async check(key: string, nowMs = Date.now()): Promise<RateLimitDecision> {
