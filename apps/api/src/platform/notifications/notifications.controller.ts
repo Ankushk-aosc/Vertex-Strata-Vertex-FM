@@ -10,6 +10,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { AUTHENTICATED, Permission, can } from '../../auth/rbac/rbac';
+import { scopeOf } from '../../auth/rbac/scope';
 import { TenantTransaction } from '../../core/database';
 import { Errors } from '../../core/errors';
 import { currentContext } from '../../core/request-context';
@@ -109,7 +110,17 @@ export class TasksController {
   ) {}
 
   private ownOnly() {
-    return can(currentContext()?.principal, 'task.manage').access === 'own';
+    const p = currentContext()?.principal;
+    // Tasks carry no scheme/property key, so only tenant-wide task.manage reaches every task. A scheme-, property- or
+    // region-scoped holder (and "own" holders) work with the tasks assigned to them (INFERRED, not signed off).
+    return can(p, 'task.manage').access === 'own' || !scopeOf(p, 'task.manage').all;
+  }
+
+  /** The assignee must be a member of this tenant (tasks reference users, which are global). */
+  private async assertAssignee(tx: Parameters<Parameters<TenantTransaction['run']>[0]>[0], userId: string | null | undefined) {
+    if (!userId) return;
+    const m = await tx.selectFrom('platform.memberships').select('user_id').where('user_id', '=', userId).where('tenant_id', '=', this.tenantTx.currentTenantId()).executeTakeFirst();
+    if (!m) throw Errors.validation([{ path: '/assigneeUserId', code: 'NOT_FOUND', message: 'Not a member of this organisation' }]);
   }
 
   @Post()
@@ -118,6 +129,7 @@ export class TasksController {
     const p = me();
     if (this.ownOnly() && b.assigneeUserId && b.assigneeUserId !== p.actorId) throw Errors.forbidden('You can only create tasks for yourself');
     return this.tenantTx.run(async (tx) => {
+      await this.assertAssignee(tx, b.assigneeUserId);
       const row = await tx
         .insertInto('platform.tasks')
         .values({ id: randomUUID(), tenant_id: this.tenantTx.currentTenantId(), title: b.title, description: b.description ?? null, assignee_user_id: b.assigneeUserId ?? (this.ownOnly() ? p.actorId : null), due_at: b.dueAt ? new Date(b.dueAt) : null, priority: b.priority ?? 'normal', entity_type: b.entityType ?? null, entity_id: b.entityId ?? null })
@@ -149,6 +161,10 @@ export class TasksController {
       if (this.ownOnly()) q = q.where('assignee_user_id', '=', p.actorId);
       const before = await q.executeTakeFirst();
       if (!before) throw Errors.notFound();
+      if (b.assigneeUserId !== undefined) {
+        if (this.ownOnly() && b.assigneeUserId !== p.actorId) throw Errors.forbidden('You can only assign tasks to yourself');
+        await this.assertAssignee(tx, b.assigneeUserId);
+      }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const set: Record<string, any> = {};
       if (b.title !== undefined) set.title = b.title;

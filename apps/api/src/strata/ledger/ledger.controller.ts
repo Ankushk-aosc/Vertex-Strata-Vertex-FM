@@ -74,11 +74,13 @@ export class LedgerController {
     });
   }
 
+  /** Read: anyone who reads the scheme's ledger (budget editors pick expense accounts from it). Writing the chart stays
+   * strata.journal.post. */
   @Get('schemes/:id/gl-accounts')
-  @Permission('strata.journal.post')
+  @Permission('strata.ledger.read')
   accounts(@Param('id', ParseUUIDPipe) id: string) {
     return this.tenantTx.run(async (tx) => {
-      await this.ledger.schemeInReach(id, 'strata.journal.post'); // BRD SF-05: 404 for an unknown or out-of-scope scheme
+      await this.ledger.schemeInReach(id, 'strata.ledger.read'); // BRD SF-05: 404 for an unknown or out-of-scope scheme
       const rows = await tx.selectFrom('strata.gl_accounts as a').leftJoin('strata.funds as f', 'f.id', 'a.fund_id').select(['a.id', 'a.code', 'a.name', 'a.type', 'f.type as fund']).where('a.scheme_id', '=', id).orderBy('a.code').execute();
       return { data: rows };
     });

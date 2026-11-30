@@ -12749,15 +12749,30 @@ export interface paths {
                             /** Format: uuid */
                             id: string;
                             status: string;
+                            /** @description create_task: taskId. create_service_request: serviceRequestId and number (created through the staff request path, within the caller’s fm.request.create reach, in a tenant that licenses FM). */
                             result: {
                                 /** Format: uuid */
-                                taskId: string;
+                                taskId?: string;
+                                /** Format: uuid */
+                                serviceRequestId?: string;
+                                number?: string;
                             };
                         };
                     };
                 };
                 401: components["responses"]["Unauthorized"];
+                /** @description Missing permission, or PRODUCT_NOT_LICENSED for create_service_request in a tenant without FM */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
                 404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -13107,7 +13122,7 @@ export interface paths {
                                 title: string;
                                 description: string | null;
                                 /** Format: uuid */
-                                assigneeUserId: string;
+                                assigneeUserId: string | null;
                                 /** Format: date-time */
                                 dueAt: string | null;
                                 priority: string;
@@ -13245,7 +13260,7 @@ export interface paths {
                             title: string;
                             description: string | null;
                             /** Format: uuid */
-                            assigneeUserId: string;
+                            assigneeUserId: string | null;
                             /** Format: date-time */
                             dueAt: string | null;
                             priority: string;
@@ -13257,7 +13272,7 @@ export interface paths {
                             /** Format: date-time */
                             createdAt: string;
                             /** Format: date-time */
-                            completedAt: string;
+                            completedAt: string | null;
                         };
                     };
                 };
