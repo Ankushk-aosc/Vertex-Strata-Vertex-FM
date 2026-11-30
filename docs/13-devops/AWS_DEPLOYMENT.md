@@ -93,8 +93,8 @@ ALB, RDS and Fargate make up most of it. This is an estimate, **not checked with
 | AWS account, region and operator credentials (`aws login`; the local CLI session has expired) | everything | owner / ops |
 | Domain and DNS control; an ACM certificate for `*.<domain>` in the region | ALB, Keycloak hostname, CORS | ops |
 | SES: verified sending domain and SMTP credentials | `SMTP_URL` (the API refuses to start without it) | ops |
-| Keycloak production realm: `pnpm auth:production-realm` (SEC-18, **PR #73, not merged**) | sign-in | other session |
-| Client-address rate limiting behind the ALB: `TRUST_PROXY` (SEC-17, **PR #72, not merged**) | rate limits per client | other session |
+| Keycloak production realm: `pnpm auth:production-realm` (SEC-18, PR #73, merged 2026-11-29, 7fb40a2) | sign-in | other session |
+| Client-address rate limiting behind the ALB: `TRUST_PROXY` (SEC-17, PR #72, merged 2026-11-30, 1df5089) | rate limits per client | other session |
 | Real providers (D-07 bank, D-08 payments, D-09 collections, SMS). Without them a demo runs `DeployMocks=true` | production money flows | product owner |
 | `ANTHROPIC_API_KEY` and D-15 approval. Without them AI answers are unavailable | AI | product owner |
 | A KMS path for `LOCAL_MASTER_KEY` (the code has none; the key is a generated secret) | production key management | engineering |
@@ -157,7 +157,7 @@ out() { aws cloudformation describe-stacks --stack-name "$1" --query "Stacks[0].
 10. **Start the platform**, then identity:
     - Redeploy step 7 with `ApiDesiredCount=2 WorkerDesiredCount=1 KeycloakDesiredCount=1`.
     - DNS: point `api.`, `auth.`, `strata.` and `fm.` at `$(out $P-services LoadBalancerDnsName)` (Route 53 alias or CNAME).
-    - Build the realm: `pnpm auth:production-realm --strata-url https://strata.$DOMAIN --fm-url https://fm.$DOMAIN --out <file outside git>`, then `--check` it (needs PR #73).
+    - Build the realm: `pnpm auth:production-realm --strata-url https://strata.$DOMAIN --fm-url https://fm.$DOMAIN --out <file outside git>`, then `--check` it (PR #73, merged).
     - Sign in at `https://auth.$DOMAIN/admin/` from `ADMIN_CIDR` as `bootstrap-admin`. The password is in secret `KeycloakAdminPasswordArn`.
     - Import the realm. Create a named admin and delete `bootstrap-admin`.
     - Copy the `vertex-api-admin` and `mock-resident-app` client secrets into the operator secret (step 6).
@@ -237,7 +237,7 @@ Evidence key: **L** = local (this machine), **CI** = GitHub Actions, **AWS** = a
 | Infrastructure code | cfn-lint, service-side validation | CI `infra.yml`; `aws cloudformation validate-template` needs credentials | NOT TESTED |
 | Production deployment | stacks create; services stable | deployment order above | NOT TESTED (AWS) |
 | API integration | smoke.sh (routing, TLS, readiness, 401, CORS, issuer, admin 403, web config) | `infra/aws/smoke.sh` | NOT TESTED (AWS); syntax only |
-| Login / logout | OIDC code flow + PKCE through auth.<domain>, sign-out | browser | NOT TESTED (AWS); needs the production realm (PR #73) |
+| Login / logout | OIDC code flow + PKCE through auth.<domain>, sign-out | browser | NOT TESTED (AWS); needs the production realm (PR #73, merged) |
 | Authorization / RBAC | staff MFA required, `@Permission` on every route | DB suite (API-PERM-01) runs in CI | other session's audit; NOT TESTED in AWS |
 | Tenant isolation | A→A allowed, A→B and B→A denied | DB suite TEN-01 in CI | other session's audit; NOT TESTED in AWS |
 | Strata / FM workflows | levy run, works order, dispatch, portal | DB suite + app tests in CI | NOT TESTED in AWS |
@@ -259,11 +259,11 @@ Evidence key: **L** = local (this machine), **CI** = GitHub Actions, **AWS** = a
 | RDS bootstrap | DONE | throwaway pg16: idempotent, roles checked | not run on RDS | step 8 |
 | Env templates | DONE | `infra/aws/env/*` cover every `config.ts` variable | docs list 6 variables the code does not read | correct CONFIGURATION.md later |
 | CloudFormation templates | PARTIAL | structural validator + negative test | no cfn-lint run yet, no AWS validation | CI or an operator with credentials |
-| CI deploy paths | PARTIAL | workflows parse; image checks run locally | never run: GitHub Actions refuses runs (billing); vars unset | restore Actions billing; set vars |
-| CI in general | BROKEN | latest runs fail with 0 steps (2026-11-29) | account billing | owner |
+| CI deploy paths | PARTIAL | workflows parse; image checks run in CI | deploy jobs never run: deploy only on push to main with `DEPLOY_ENABLED`; no GitHub environments or vars | create environments `platform`/`strata`/`fm` with reviewers; set vars |
+| CI in general | DONE | PR checks green since billing was restored (2026-11-30); security scans added (FIX-04: pnpm audit, Semgrep, Trivy) | — | — |
 | AWS deployment | MISSING | nothing deployed | D-16 not signed off; no credentials | owner go-ahead |
-| Keycloak production realm | PARTIAL | PR #73 open | not merged | merge #73 |
-| Rate limit behind ALB | PARTIAL | PR #72 open; `TRUST_PROXY` wired | not merged | merge #72 |
+| Keycloak production realm | PARTIAL | PR #73 merged | live demo: real staff tokens carry `amr: []`, so staff get 403 MFA_REQUIRED (2026-11-30, under investigation) | fix and verify a real OTP sign-in |
+| Rate limit behind ALB | DONE (code) | PR #72 merged; `TRUST_PROXY` = VPC CIDR in the templates; demo verified (live probe 15/15) | not run on ECS | — |
 | Keycloak HA | MISSING | one task | needs cache clustering for >1 | later |
 | KMS for LOCAL_MASTER_KEY | MISSING | code reads no KMS_KEY_ID | key is a generated secret | engineering item |
 | Email (SES) | NOT TESTED | — | domain and SMTP credentials | ops |

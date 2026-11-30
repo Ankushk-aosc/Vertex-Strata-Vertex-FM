@@ -13,16 +13,20 @@ import { APP_CONFIG } from './config.module';
 
 const VERSION = 1;
 
+/** Full-length GCM tags only: without a pinned length Node accepts a truncated tag (as short as 4 bytes). */
+const TAG_LENGTH = 16;
+
 function seal(key: Buffer, plain: Buffer, aad: Buffer) {
   const iv = randomBytes(12);
-  const c = createCipheriv('aes-256-gcm', key, iv);
+  const c = createCipheriv('aes-256-gcm', key, iv, { authTagLength: TAG_LENGTH });
   c.setAAD(aad);
   const body = Buffer.concat([c.update(plain), c.final()]);
   return { iv, tag: c.getAuthTag(), body };
 }
 
 function open(key: Buffer, iv: Buffer, tag: Buffer, body: Buffer, aad: Buffer) {
-  const d = createDecipheriv('aes-256-gcm', key, iv);
+  if (iv.length !== 12 || tag.length !== TAG_LENGTH) throw new Error('malformed ciphertext');
+  const d = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: TAG_LENGTH });
   d.setAAD(aad);
   d.setAuthTag(tag);
   return Buffer.concat([d.update(body), d.final()]);
@@ -48,6 +52,7 @@ export class FieldCipher {
 
   decrypt(blob: Buffer, context: string): string {
     if (blob[0] !== VERSION) throw new Error('unsupported ciphertext version');
+    if (blob.length < 1 + 12 + TAG_LENGTH + 32 + 12 + TAG_LENGTH) throw new Error('malformed ciphertext');
     const aad = Buffer.from(context);
     let o = 1;
     const take = (n: number) => blob.subarray(o, (o += n));
