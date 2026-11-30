@@ -54,6 +54,9 @@ describe('FM field app sync (M10)', () => {
   it('applies a queued day of work in order, once; a replay changes nothing', async () => {
     const tech = await technician();
     const wo = await assignedWorkOrder(tech.technicianId);
+    // The queued day is 28 Nov; the job must exist before its first event (FIX-07), so it is dated that morning.
+    await asTenant(h.db, h.tenants[0]!, "UPDATE fm.work_orders SET created_at = '2026-11-28T09:00:00Z' WHERE id = $1", [wo.id]);
+    await asTenant(h.db, h.tenants[0]!, "UPDATE fm.work_order_events SET occurred_at = '2026-11-28T09:00:00Z' WHERE work_order_id = $1", [wo.id]);
     const events = [
       { clientEventId: ev(), workOrderId: wo.id, type: 'transition', to: 'accepted', occurredAt: '2026-11-28T22:00:00+11:00' },
       { clientEventId: ev(), workOrderId: wo.id, type: 'check_in', geo: { lat: -33.86, lng: 151.2 }, occurredAt: '2026-11-28T22:30:00+11:00' },
