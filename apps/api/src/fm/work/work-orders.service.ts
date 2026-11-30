@@ -576,6 +576,22 @@ export class WorkOrdersService implements OnModuleInit {
     return e?.work_order_id as string | undefined;
   }
 
+  /**
+   * A client-supplied event time (offline sync, field app), bounded (FIX-07): at most 5 minutes ahead of the server
+   * (clock skew), and not before the work order was created or its last recorded event (events replay in order). It
+   * becomes completed_at, responded_at and the pause times, so an unbounded value could record a late job as on time.
+   */
+  private async eventTime(wo: Row, raw: string | undefined): Promise<Date> {
+    const now = this.clock.now();
+    if (!raw) return now;
+    const at = new Date(raw);
+    if (at.getTime() > now.getTime() + 5 * 60_000) throw Errors.validation([{ path: '/occurredAt', code: 'IN_FUTURE', message: 'must not be in the future' }]);
+    const last = await this.tx.selectFrom('fm.work_order_events').select(sql<Date>`max(occurred_at)`.as('at')).where('work_order_id', '=', wo.id as string).executeTakeFirst();
+    const floor = Math.max(new Date(wo.created_at as string | Date).getTime(), last?.at ? new Date(last.at).getTime() : 0);
+    if (at.getTime() < floor) throw Errors.validation([{ path: '/occurredAt', code: 'BEFORE_LAST_EVENT', message: 'must not be before the work order was created or its last recorded event' }]);
+    return at;
+  }
+
   async checkIn(id: string, input: { clientEventId: string; geo?: { lat: number; lng: number }; occurredAt?: string }) {
     const prior = await this.replayed(input.clientEventId);
     if (prior) {
@@ -585,9 +601,10 @@ export class WorkOrdersService implements OnModuleInit {
     const wo = await this.load(id, { permission: 'fm.workorder.execute' });
     this.assertExecutor(wo);
     if (wo.status !== 'accepted' && wo.status !== 'in_progress') throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: `Cannot check in to a ${wo.status} work order` });
+    const occurredAt = await this.eventTime(wo, input.occurredAt);
     await this.tx
       .insertInto('fm.work_order_events')
-      .values({ tenant_id: this.tenantId, work_order_id: id, type: 'check_in', from_status: wo.status, to_status: wo.status, actor_id: this.principal?.actorId ?? 'system', geo_lat: input.geo?.lat ?? null, geo_lng: input.geo?.lng ?? null, client_event_id: input.clientEventId, occurred_at: input.occurredAt ? new Date(input.occurredAt) : this.clock.now() })
+      .values({ tenant_id: this.tenantId, work_order_id: id, type: 'check_in', from_status: wo.status, to_status: wo.status, actor_id: this.principal?.actorId ?? 'system', geo_lat: input.geo?.lat ?? null, geo_lng: input.geo?.lng ?? null, client_event_id: input.clientEventId, occurred_at: occurredAt })
       .execute();
     return { replayed: false, workOrder: await this.get(id, { skipScope: true }) };
   }
@@ -621,7 +638,7 @@ export class WorkOrdersService implements OnModuleInit {
     const a = wo.assignment as Row | null;
     if (a) ctx.assignee = { kind: a.assigneeType, userId: this.isAssignee(wo) ? this.principal?.actorId : a.technicianUserId };
     const extra: Row = {};
-    const now = input.occurredAt ? new Date(input.occurredAt) : this.clock.now();
+    const now = await this.eventTime(wo, input.occurredAt);
     const t = await this.tenant();
 
     if (input.to === 'in_progress' && wo.status === 'accepted') {
