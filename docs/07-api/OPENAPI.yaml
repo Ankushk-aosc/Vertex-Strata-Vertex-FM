@@ -812,18 +812,167 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
 
+  /identity/members:
+    get:
+      tags: [Platform]
+      x-permission: platform.user.manage
+      summary: Members of the active tenant with their role assignments (SEC-19)
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 100}, description: matches email or name}
+        - {name: status, in: query, schema: {type: string, enum: [active, deactivated]}}
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MemberPage'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /identity/members/{membershipId}:
+    get:
+      tags: [Platform]
+      x-permission: platform.user.manage
+      summary: One member of the active tenant
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Member'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /identity/members/{membershipId}/roles:
+    put:
+      tags: [Platform]
+      x-permission: platform.user.manage
+      summary: "Replace a member's role assignments. Roles must be grantable by the caller (never platform roles); tenant scope has no scopeId, other scopes name a record of this tenant. You cannot change your own roles; the tenant keeps at least one active tenant-wide tenant_admin."
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [roles]
+              properties:
+                roles: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/RoleAssignmentInput'}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Member'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 'Conflict (LAST_TENANT_ADMIN: the organisation must keep an active tenant-wide tenant_admin)', content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /identity/members/{membershipId}/deactivate:
+    post:
+      tags: [Platform]
+      x-permission: platform.user.manage
+      summary: "Deactivate a membership: revokes the user's Keycloak sessions and drops cached roles; the API then refuses the user in this tenant. Not yourself; not the last tenant_admin."
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Member'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 'Conflict (LAST_TENANT_ADMIN: the organisation must keep an active tenant-wide tenant_admin)', content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+  /identity/members/{membershipId}/reactivate:
+    post:
+      tags: [Platform]
+      x-permission: platform.user.manage
+      summary: Reactivate a deactivated membership (not yourself)
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Member'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /roles:
+    get:
+      tags: [Platform]
+      x-permission: platform.user.manage
+      summary: "Role catalogue with each role's permissions (read-only; platform roles excluded)"
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [role, label, permissions]
+                      properties:
+                        role: {type: string}
+                        label: {type: string}
+                        permissions:
+                          type: array
+                          items:
+                            type: object
+                            required: [key, access]
+                            properties: {key: {type: string}, access: {type: string, enum: [full, own, read, acl]}, note: {type: [string, 'null']}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+  /tenant/settings:
+    get:
+      tags: [Platform]
+      x-permission: platform.settings.manage
+      summary: Settings of the active tenant (SEC-19)
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/TenantSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+    patch:
+      tags: [Platform]
+      x-permission: platform.settings.manage
+      summary: "Change the active tenant's name, time zone, locale or branding. Products, currency, jurisdiction, status and SSO are not changed here (SSO stays with the platform admin and step-up MFA)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name: {type: string, minLength: 1, maxLength: 200}
+                timezone: {type: string, description: IANA time zone}
+                locale: {type: string, pattern: '^[a-z]{2}(-[A-Z]{2})?$'}
+                branding:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    primaryColour: {type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$'}
+                    logoDocumentId: {type: [string, 'null'], format: uuid}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/TenantSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /audit-events:
     get:
       tags: [Platform]
-      x-planned: true
       x-permission: platform.audit.read
+      summary: Audit log of the active tenant, newest first (SEC-19, QA-D01)
       parameters:
-        - {name: entityType, in: query, required: true, schema: {type: string}}
-        - {name: entityId, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: actorId, in: query, schema: {type: string}}
+        - {name: action, in: query, schema: {type: string}}
+        - {name: entityType, in: query, schema: {type: string}}
+        - {name: entityId, in: query, schema: {type: string, format: uuid}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/AuditEventPage'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
 
   /search:
     get:
@@ -6993,8 +7142,53 @@ components:
       properties: {id: {type: string, format: uuid}, title: {type: string}, kind: {type: string}, mime: {type: string}, sizeBytes: {type: integer}, visibility: {type: string}, scanStatus: {type: string}, createdAt: {type: string, format: date-time}}
     AuditEvent:
       type: object
-      properties: {id: {type: string}, occurredAt: {type: string, format: date-time}, actorType: {type: string}, actorId: {type: string}, action: {type: string}, entityType: {type: string}, entityId: {type: string}, before: {type: object}, after: {type: object}}
-    AuditEventPage: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/AuditEvent'}}, nextCursor: {type: [string, 'null']}}}
+      required: [id, occurredAt, actorType, action]
+      properties: {id: {type: string, format: uuid}, occurredAt: {type: string, format: date-time}, actorType: {type: string, enum: [user, system, api_client, ai]}, actorId: {type: [string, 'null']}, actorEmail: {type: [string, 'null']}, action: {type: string}, entityType: {type: [string, 'null']}, entityId: {type: [string, 'null'], format: uuid}, before: {type: [object, 'null']}, after: {type: [object, 'null']}, traceId: {type: [string, 'null']}}
+    AuditEventPage: {type: object, required: [data, nextCursor, hasMore], properties: {data: {type: array, items: {$ref: '#/components/schemas/AuditEvent'}}, nextCursor: {type: [string, 'null']}, hasMore: {type: boolean}}}
+    RoleAssignmentInput:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role: {type: string, enum: [tenant_admin, strata_manager, strata_accountant, committee_member, owner, occupier, fm_manager, fm_coordinator, technician, contractor, fm_client, auditor]}
+        scopeType: {type: string, enum: [tenant, scheme, lot, region, property, supplier, client], default: tenant}
+        scopeId: {type: [string, 'null'], format: uuid}
+        approvalLimitCents: {type: [integer, 'null'], minimum: 0}
+    Member:
+      type: object
+      required: [membershipId, userId, displayName, status, roles]
+      properties:
+        membershipId: {type: string, format: uuid}
+        userId: {type: string, format: uuid}
+        email: {type: [string, 'null']}
+        displayName: {type: string}
+        status: {type: string, enum: [active, deactivated]}
+        userStatus: {type: string}
+        lastLoginAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        roles:
+          type: array
+          items:
+            type: object
+            required: [id, role, scopeType]
+            properties: {id: {type: string, format: uuid}, role: {type: string}, scopeType: {type: string}, scopeId: {type: [string, 'null'], format: uuid}, scopeName: {type: [string, 'null']}, approvalLimitCents: {type: [integer, 'null']}}
+    MemberPage: {type: object, required: [data, nextCursor, hasMore], properties: {data: {type: array, items: {$ref: '#/components/schemas/Member'}}, nextCursor: {type: [string, 'null']}, hasMore: {type: boolean}}}
+    TenantSettings:
+      type: object
+      required: [id, name, slug, products, currency, timezone, locale, jurisdiction, status, branding, sso]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        slug: {type: string}
+        products: {type: array, items: {type: string, enum: [strata, fm]}}
+        currency: {type: string}
+        timezone: {type: string}
+        locale: {type: string}
+        jurisdiction: {type: string}
+        status: {type: string}
+        branding: {type: object, properties: {primaryColour: {type: [string, 'null']}, logoDocumentId: {type: [string, 'null'], format: uuid}}}
+        sso: {type: object, properties: {configured: {type: boolean}}}
+        updatedAt: {type: string, format: date-time}
     ImportJob:
       type: object
       properties: {id: {type: string, format: uuid}, type: {type: string}, status: {type: string, enum: [uploaded, validating, validated, failed, committing, committed, rolled_back]}, dryRunReport: {type: object, properties: {rows: {type: integer}, errors: {type: array, items: {type: object, properties: {row: {type: integer}, column: {type: string}, code: {type: string}, message: {type: string}}}}}}}

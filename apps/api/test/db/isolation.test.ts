@@ -20,11 +20,13 @@ beforeAll(async () => {
   h = await startHarness({ tenants: 2 });
   await seedFixtures(h, 0, A, 'T1');
   await seedFixtures(h, 1, B, 'T2'); // look-alike names on purpose (SEED_DATA.md: T2 has a "Harbour View")
+  // SEC-19: GET /identity/members/:membershipId. Any membership of tenant B (the fixtures' users).
+  B.membership = (await asTenant(h.db, h.tenants[1]!, 'SELECT id FROM platform.memberships ORDER BY created_at LIMIT 1')).rows[0]!.id as string;
 });
 afterAll(async () => h?.close());
 
 /** The resource an :id belongs to, from the path segment before it. Unknown segments fail the coverage check. */
-const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', 'maintenance-plans': 'maintenancePlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', requests: 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'quote-requests': 'quoteRequest', meetings: 'meeting', motions: 'motion', campaigns: 'campaign', 'insurance-policies': 'insurancePolicy', 'compliance-items': 'complianceItem', 'payment-batches': 'paymentBatch', technicians: 'technician', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation' };
+const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', 'maintenance-plans': 'maintenancePlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', requests: 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'quote-requests': 'quoteRequest', meetings: 'meeting', motions: 'motion', campaigns: 'campaign', 'insurance-policies': 'insurancePolicy', 'compliance-items': 'complianceItem', 'payment-batches': 'paymentBatch', technicians: 'technician', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation', members: 'membership' };
 /** A role holding the route's permission with full access, so a 404 proves isolation rather than a missing permission. */
 function roleFor(permission?: string): string {
   const roles = Object.entries(GRANTS as Record<string, Record<string, { access: string }>>);
