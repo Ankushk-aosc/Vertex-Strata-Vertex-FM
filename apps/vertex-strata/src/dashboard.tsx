@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, KPIRow, KPITile, PageHeader, Panel, Skeleton, f
 import { useApi, useMutation, useQuery } from '@vertex/web-platform';
 import { AlertTriangle, Banknote, CheckCircle2, Download, FileText, Landmark } from 'lucide-react';
 import { useState } from 'react';
-import { saveFile, allPages } from './shared';
+import { saveFile, allPages, problemOf } from './shared';
 
 interface SchemeItem {
   id: string;
@@ -62,7 +62,6 @@ interface AgedDebtorsReport {
   grandTotal: { days1to30: number; days31to60: number; days61to90: number; days91plus: number; totalCents: number };
 }
 
-const problemOf = (e: unknown) => (e && typeof e === 'object' ? (e as { detail?: string; title?: string; code?: string }) : { detail: String(e) });
 
 /**
  * Horizontal bars for a few categorical amounts. Each bar's amount is printed beside it, so the length is never the

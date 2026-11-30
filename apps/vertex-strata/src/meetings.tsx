@@ -138,9 +138,8 @@ function MeetingPanel({ id, schemeId }: { id: string; schemeId: string }) {
   const contacts = useQuery({
     queryKey: ['contacts', 'proxy-options'],
     queryFn: async () => {
-      const { data, error } = await api.GET('/contacts', { params: { query: { limit: 100 } as never } });
-      if (error || !data) throw problemOf(error);
-      return (data as { data: Array<{ id: string; displayName?: string | null; firstName?: string | null; lastName?: string | null; companyName?: string | null }> }).data;
+      // Every page, not the first 100 (audit: pickers were cut off).
+      return allPages<{ id: string; displayName?: string | null; firstName?: string | null; lastName?: string | null; companyName?: string | null }>((query) => api.GET('/contacts', { params: { query: query as never } }));
     },
   });
   const done = (text: string) => {

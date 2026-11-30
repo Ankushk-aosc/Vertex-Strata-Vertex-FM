@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, PageTitle, Skeleton, formatMoney } from '@verte
 import { useApi, useMutation, useQuery, useTenantCurrency } from '@vertex/web-platform';
 import { type FormEvent, useState } from 'react';
 import { PaymentBatchesSection } from './payment-batches';
-import { PermissionGate, allPages, usePermissions } from './shared';
+import { PermissionGate, allPages, problemOf, usePermissions } from './shared';
 
 interface SchemeItem {
   id: string;
@@ -15,7 +15,6 @@ interface SchemeItem {
   registrationNo: string;
 }
 
-const problemOf = (e: unknown) => (e && typeof e === 'object' ? (e as { detail?: string; title?: string; code?: string }) : { detail: String(e) });
 
 /** The CSV header the bank import accepts (apps/api/src/strata/finance/bank.service.ts). */
 export const STATEMENT_CSV_HEADER = 'Date,Description,Reference,Amount,Balance,Transaction Id';
