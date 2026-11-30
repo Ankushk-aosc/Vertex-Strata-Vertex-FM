@@ -1465,6 +1465,16 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/ValidationError'}
   /strata/schemes/{id}/levy-runs:
+    get:
+      tags: [Strata]
+      x-permission: strata.ledger.read
+      summary: The scheme's levy runs, latest due date first, with the totals of the charges each run raised (API-01)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Levy runs, content: {application/json: {schema: {type: object, required: [data], properties: {data: {type: array, items: {$ref: '#/components/schemas/LevyRunSummary'}}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden}
+        '404': {$ref: '#/components/responses/NotFound'}
     post:
       tags: [Strata]
       x-permission: strata.levy.issue
@@ -1670,6 +1680,43 @@ paths:
                   totalCreditCents: {type: integer}
                   balanced: {type: boolean}
         '404': {$ref: '#/components/responses/NotFound'}
+  /strata/schemes/{id}/payments:
+    get:
+      tags: [Strata]
+      x-permission: strata.ledger.read
+      summary: The scheme's receipts, newest first, with the amount allocated to charges (API-01; recording one is POST /strata/payments)
+      description: Line-level detail. The committee's "scheme summary" grant and lot/own scope do not reach it (404, QA-D13).
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: status, in: query, schema: {type: string, enum: [pending, succeeded, failed, reconciled, refunded]}}
+        - {name: method, in: query, schema: {type: string, enum: [pay_link, bank_transfer, bpay_like, manual, direct_debit]}}
+        - {name: lotId, in: query, schema: {type: string, format: uuid}}
+        - {name: sort, in: query, schema: {type: string, enum: [receivedAt, -receivedAt]}}
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': {description: Receipts, content: {application/json: {schema: {type: object, required: [data, nextCursor, hasMore], properties: {data: {type: array, items: {$ref: '#/components/schemas/Receipt'}}, nextCursor: {type: [string, 'null']}, hasMore: {type: boolean}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/schemes/{id}/journals:
+    get:
+      tags: [Strata]
+      x-permission: strata.ledger.read
+      summary: The scheme's journal entries, newest first, with totals (API-01; posting stays POST /strata/journals)
+      description: Line-level detail. The committee's "scheme summary" grant and lot/own scope do not reach it (404, QA-D13).
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: sourceType, in: query, schema: {type: string}}
+        - {name: period, in: query, description: First day of the accounting month, schema: {type: string, format: date}}
+        - {name: sort, in: query, schema: {type: string, enum: [postedAt, -postedAt, entryDate, -entryDate]}}
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': {description: Journal entries, content: {application/json: {schema: {type: object, required: [data, nextCursor, hasMore], properties: {data: {type: array, items: {$ref: '#/components/schemas/JournalEntrySummary'}}, nextCursor: {type: [string, 'null']}, hasMore: {type: boolean}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden}
+        '404': {$ref: '#/components/responses/NotFound'}
   /strata/schemes/{id}/bank-accounts:
     get:
       tags: [Strata]
@@ -1755,6 +1802,37 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/ValidationError'}
   /strata/bank-accounts/{id}/reconciliations:
+    get:
+      tags: [Strata]
+      x-permission: strata.bank.reconcile
+      summary: The bank account's reconciliations, latest period first (API-01)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200':
+          description: Reconciliations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, bankAccountId, period, status, statementBalanceCents, ledgerMovementCents, outstandingDepositsCents, lockedAt]
+                      properties:
+                        id: {type: string, format: uuid}
+                        bankAccountId: {type: string, format: uuid}
+                        period: {type: string, format: date}
+                        status: {type: string, enum: [draft, balanced, locked]}
+                        statementBalanceCents: {type: integer}
+                        ledgerMovementCents: {type: integer}
+                        outstandingDepositsCents: {type: integer}
+                        lockedAt: {type: [string, 'null'], format: date-time}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden}
+        '404': {$ref: '#/components/responses/NotFound'}
     post:
       tags: [Strata]
       x-permission: strata.bank.reconcile
@@ -6304,6 +6382,48 @@ paths:
                       required: [id, name]
                 required: [data]
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /fm/sla-policies:
+    get:
+      tags: [FM]
+      x-permission: fm.sla.manage
+      summary: The organisation's SLA policies (API-01). A property uses its own policy, else "Standard" (isDefault), else the PROPOSED defaults.
+      responses:
+        '200': {description: SLA policies, content: {application/json: {schema: {type: object, required: [data], properties: {data: {type: array, items: {$ref: '#/components/schemas/SlaPolicy'}}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden}
+  /fm/sla-policies/{id}:
+    get:
+      tags: [FM]
+      x-permission: fm.sla.manage
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: SLA policy, content: {application/json: {schema: {$ref: '#/components/schemas/SlaPolicy'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [FM]
+      x-permission: fm.sla.manage
+      summary: Change an SLA policy (tenant-wide fm.sla.manage only). Applies when due dates are next computed (new work orders; completion due on resume from on_hold).
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                calendarId: {type: [string, 'null'], format: uuid}
+                targets: {type: array, minItems: 4, maxItems: 4, description: Exactly one per priority P1..P4, items: {$ref: '#/components/schemas/SlaTarget'}}
+      responses:
+        '200': {description: The changed policy, content: {application/json: {schema: {$ref: '#/components/schemas/SlaPolicy'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /fm/technicians:
     get:
       tags: [FM]
@@ -7125,6 +7245,72 @@ components:
       type: object
       required: [amountCents, currency]
       properties: {amountCents: {type: integer, format: int64}, currency: {type: string, pattern: '^[A-Z]{3}$'}}
+    SlaTarget:
+      type: object
+      additionalProperties: false
+      required: [priority, responseMinutes, completionMinutes, clock]
+      properties:
+        priority: {type: string, enum: [P1, P2, P3, P4]}
+        responseMinutes: {type: integer, minimum: 1, maximum: 527040}
+        completionMinutes: {type: integer, minimum: 1, maximum: 527040, description: Not less than responseMinutes}
+        clock: {type: string, enum: [business, 24x7]}
+    SlaPolicy:
+      type: object
+      required: [id, name, calendar, targets, isDefault, propertyCount]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        calendar: {type: [object, 'null'], required: [id, name], properties: {id: {type: string, format: uuid}, name: {type: string}}}
+        targets: {type: array, items: {$ref: '#/components/schemas/SlaTarget'}}
+        isDefault: {type: boolean, description: The policy used by properties without their own}
+        propertyCount: {type: integer, description: Properties that name this policy}
+    Receipt:
+      type: object
+      required: [id, schemeId, lotId, lotNumber, payerContactId, amount, allocated, method, provider, providerRef, status, receivedAt, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        schemeId: {type: string, format: uuid}
+        lotId: {type: [string, 'null'], format: uuid}
+        lotNumber: {type: [string, 'null']}
+        payerContactId: {type: [string, 'null'], format: uuid}
+        amount: {$ref: '#/components/schemas/Money'}
+        allocated: {$ref: '#/components/schemas/Money'}
+        method: {type: string, enum: [pay_link, bank_transfer, bpay_like, manual, direct_debit]}
+        provider: {type: [string, 'null']}
+        providerRef: {type: [string, 'null']}
+        status: {type: string, enum: [pending, succeeded, failed, reconciled, refunded]}
+        receivedAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+    JournalEntrySummary:
+      type: object
+      required: [id, entryDate, period, sourceType, sourceId, memo, reversalOf, reversed, postedBy, postedAt, total, lineCount]
+      properties:
+        id: {type: string, format: uuid}
+        entryDate: {type: string, format: date}
+        period: {type: string, format: date}
+        sourceType: {type: string}
+        sourceId: {type: [string, 'null'], format: uuid}
+        memo: {type: [string, 'null']}
+        reversalOf: {type: [string, 'null'], format: uuid}
+        reversed: {type: boolean}
+        postedBy: {type: string}
+        postedAt: {type: string, format: date-time}
+        total: {$ref: '#/components/schemas/Money'}
+        lineCount: {type: integer}
+    LevyRunSummary:
+      type: object
+      required: [id, schemeId, periodDueDate, status, stats, startedAt, finishedAt, chargeCount, charged, outstanding]
+      properties:
+        id: {type: string, format: uuid}
+        schemeId: {type: string, format: uuid}
+        periodDueDate: {type: string, format: date}
+        status: {type: string}
+        stats: {type: [object, 'null']}
+        startedAt: {type: [string, 'null'], format: date-time}
+        finishedAt: {type: [string, 'null'], format: date-time}
+        chargeCount: {type: integer}
+        charged: {$ref: '#/components/schemas/Money'}
+        outstanding: {$ref: '#/components/schemas/Money'}
     PageMeta: {type: object, properties: {nextCursor: {type: [string, 'null']}}}
     EntityRef: {type: object, required: [entityType, entityId], properties: {entityType: {type: string}, entityId: {type: string, format: uuid}}}
     Priority: {type: string, enum: [P1, P2, P3, P4]}
