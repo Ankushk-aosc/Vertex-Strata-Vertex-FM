@@ -5,7 +5,7 @@
  * chart. Aged Debtors downloads come from the API's own CSV and PDF formats.
  */
 import { EmptyState, ErrorState, KPIRow, KPITile, PageHeader, Panel, Skeleton, formatMoney } from '@vertex/shared-ui';
-import { useApi, useMutation, useQuery } from '@vertex/web-platform';
+import { useApi, useMutation, useQuery, useQueryClient } from '@vertex/web-platform';
 import { AlertTriangle, Banknote, CheckCircle2, Download, FileText, Landmark } from 'lucide-react';
 import { useState } from 'react';
 import { saveFile, allPages, problemOf } from './shared';
@@ -86,6 +86,7 @@ function AmountBars({ rows, currency, label }: { rows: Array<{ key: string; labe
 
 export function StrataDashboardPage() {
   const api = useApi();
+  const firstName = useQueryClient().getQueryData<{ user?: { name?: string } }>(['me'])?.user?.name?.split(/\s+/)[0];
   const [schemeId, setSchemeId] = useState<string>('');
 
   const schemes = useQuery({
@@ -114,26 +115,33 @@ export function StrataDashboardPage() {
 
   return (
     <div className="space-y-5">
-      <section className="relative overflow-hidden rounded-2xl bg-navy px-6 py-6 text-white shadow-soft-md">
-        <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-teal/20" aria-hidden="true" />
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-teal-bright">{selected ? `${selected.name} (${selected.registrationNo})` : 'All schemes'}</p>
-            <h1 className="mt-1 text-2xl font-bold text-white">Strata dashboard</h1>
-            <p className="mt-1 text-sm text-white/75">As at {d.asAt}</p>
+      {/* Hero banner from the approved design (FE-01); the welcome uses the signed-in user's name. */}
+      <section className="relative flex min-h-[170px] items-center justify-between overflow-hidden rounded-2xl border border-[#D5E5F2] bg-white shadow-[0_2px_8px_rgba(8,41,74,0.04)]">
+        <img src="/assets/user-hero-banner.jpg" alt="" className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-right" />
+        <div className="pointer-events-none absolute inset-0 w-[65%] bg-gradient-to-r from-white via-white/85 to-transparent" aria-hidden="true" />
+        <div className="relative z-10 flex max-w-[70%] flex-col py-4 pl-6 sm:max-w-[60%] sm:pl-8">
+          <div className="flex items-stretch gap-3">
+            <span className="w-[3.5px] shrink-0 rounded-full bg-[#00B5A4] shadow-[0_0_6px_rgba(0,181,164,0.3)]" aria-hidden="true" />
+            <div className="flex flex-col">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#008F87]">{firstName ? `Welcome back, ${firstName}` : 'Welcome back'}</p>
+              <h1 className="mt-1 text-xl font-black leading-[1.25] tracking-tight text-[#102747] sm:text-[23px]">Strata dashboard</h1>
+              <p className="mt-1 text-xs font-medium text-[#5A7184]">
+                {selected ? `${selected.name} (${selected.registrationNo})` : 'All schemes'} · as at {d.asAt}
+              </p>
+            </div>
           </div>
-          <label className="text-sm text-white/85">
-            <span className="mr-2">Scheme</span>
-            <select aria-label="Filter by scheme" className="vx-input py-1.5" value={schemeId} onChange={(e) => setSchemeId(e.target.value)}>
-              <option value="">All schemes</option>
-              {(schemes.data ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.registrationNo})
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
+        <label className="relative z-10 mr-5 self-start pt-4 text-xs font-semibold text-[#102747]">
+          <span className="sr-only">Scheme</span>
+          <select aria-label="Filter by scheme" className="rounded-lg border border-[#D5E5F2] bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#102747] shadow-sm" value={schemeId} onChange={(e) => setSchemeId(e.target.value)}>
+            <option value="">All schemes</option>
+            {(schemes.data ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} ({s.registrationNo})
+              </option>
+            ))}
+          </select>
+        </label>
       </section>
 
       <KPIRow label="Key figures">
