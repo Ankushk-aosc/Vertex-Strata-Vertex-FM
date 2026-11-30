@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abnDigits, type ApiSlaPolicy, mapApiSupplierToUI, slaRowProblems, slaRowsOf, targetsOf } from './fmRegistersApi';
+import { abnDigits, type ApiSlaPolicy, conditionText, criticalityText, daysUntil, mapApiSupplierToUI, slaRowProblems, slaRowsOf, targetsOf } from './fmRegistersApi';
 import { problemText, ApiProblemError } from './apiClient';
 
 const policy: ApiSlaPolicy = {
@@ -46,7 +46,7 @@ describe('mapApiSupplierToUI', () => {
       id: 's-1',
       name: 'Bright Electrical',
       taxId: '12345678901',
-      trades: ['Electrical'],
+      trades: ['electrical', 'scaffolding'],
       email: null,
       phone: '02 9000 0000',
       address: { line1: '1 George St', suburb: 'Sydney' },
@@ -57,7 +57,7 @@ describe('mapApiSupplierToUI', () => {
       id: 's-1',
       name: 'Bright Electrical',
       taxId: '12345678901',
-      trades: ['Electrical'],
+      trades: ['Electrical & Automation', 'scaffolding'],
       email: '',
       phone: '02 9000 0000',
       address: '1 George St, Sydney',
@@ -79,8 +79,25 @@ describe('abnDigits', () => {
 describe('problemText', () => {
   it('adds the field messages of a 422 to the detail', () => {
     const e = new ApiProblemError(422, { detail: 'Validation failed.', errors: [{ path: '/targets/0', message: 'completionMinutes must not be less than responseMinutes' }] });
-    expect(problemText(e, 'x')).toBe('Validation failed. completionMinutes must not be less than responseMinutes');
+    expect(problemText(e, 'x')).toBe('Validation failed. targets/0: completionMinutes must not be less than responseMinutes');
     expect(problemText(new ApiProblemError(403, {}), 'x')).toBe('You do not have permission for this.');
     expect(problemText(new TypeError('fetch failed'), 'x')).toMatch(/could not be reached/);
+  });
+});
+
+describe('asset helpers', () => {
+  it('shows condition and criticality as the API numbers, and "Not rated" without one', () => {
+    expect(conditionText(1)).toBe('1 · Excellent');
+    expect(conditionText(5)).toBe('5 · Very poor');
+    expect(conditionText(null)).toBe('Not rated');
+    expect(criticalityText(4)).toBe('4 of 5');
+    expect(criticalityText(null)).toBe('Not rated');
+  });
+
+  it('counts whole days to a date, negative once past, null without one', () => {
+    const now = new Date('2026-12-01T15:00:00Z');
+    expect(daysUntil('2026-12-31', now)).toBe(30);
+    expect(daysUntil('2026-11-30', now)).toBe(-1);
+    expect(daysUntil(null, now)).toBeNull();
   });
 });

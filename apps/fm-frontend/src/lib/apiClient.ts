@@ -121,7 +121,7 @@ export function apiPatch<T>(path: string, body: unknown): Promise<T> {
 export function problemText(e: unknown, fallback: string): string {
   if (e instanceof ApiProblemError) {
     if (e.status === 403) return 'You do not have permission for this.';
-    const fields = (e.errors ?? []).map((x) => x.message).filter(Boolean);
+    const fields = (e.errors ?? []).filter((x) => x.message).map((x) => (x.path ? `${x.path.replace(/^\//, '')}: ${x.message}` : x.message));
     const head = e.detail || e.title || fallback;
     return fields.length ? `${head} ${fields.join(' ')}` : head;
   }

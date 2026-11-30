@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { DataTable } from '../../components/ui/DataTable';
 import { StatusBadge, CATEGORY_STYLES } from '../../components/ui/StatusBadge';
 import { problemText } from '../../lib/apiClient';
-import { abnDigits, createSupplier, fetchSuppliers, mapApiSupplierToUI } from '../../lib/fmRegistersApi';
+import { abnDigits, createSupplier, fetchSuppliers, mapApiSupplierToUI, TRADE_OPTIONS } from '../../lib/fmRegistersApi';
 import { type Supplier } from '../../types/common';
 import { ShieldCheck, Plus, Phone, Mail, X } from 'lucide-react';
 import { Toast } from '../../components/ui/Toast';
@@ -17,7 +17,7 @@ export const SuppliersList: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const emptyForm = { name: '', taxId: '', trade: 'HVAC & Mechanical', phone: '', email: '' };
+  const emptyForm = { name: '', taxId: '', trade: TRADE_OPTIONS[0]!.code, phone: '', email: '' };
   const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
@@ -241,12 +241,11 @@ export const SuppliersList: React.FC = () => {
                     onChange={(e) => setForm({ ...form, trade: e.target.value })}
                     className="w-full px-3 py-2 border border-[#CBD5E1] rounded-lg text-xs font-semibold focus:outline-none focus:border-[#00B5A4]"
                   >
-                    <option value="HVAC & Mechanical">HVAC & Mechanical</option>
-                    <option value="Fire Safety">Fire Safety</option>
-                    <option value="Hydraulics & Plumbing">Hydraulics & Plumbing</option>
-                    <option value="Electrical & Automation">Electrical & Automation</option>
-                    <option value="Vertical Transport">Vertical Transport</option>
-                    <option value="Access Control & Security">Access Control & Security</option>
+                    {TRADE_OPTIONS.map((t) => (
+                      <option key={t.code} value={t.code}>
+                        {t.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

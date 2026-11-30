@@ -100,6 +100,24 @@ export async function fetchSuppliers(params?: { limit?: number; cursor?: string;
   return { data: res.data ?? [], nextCursor: res.nextCursor ?? null };
 }
 
+/**
+ * The trade codes the API stores (lowercase, ^[a-z_]{2,30}$) and this screen's labels for them. electrical, plumbing,
+ * gas and hvac are the codes the compliance rules use; the others are this screen's codes (default used, not signed off).
+ */
+export const TRADE_OPTIONS: Array<{ code: string; label: string }> = [
+  { code: 'hvac', label: 'HVAC & Mechanical' },
+  { code: 'fire_safety', label: 'Fire Safety' },
+  { code: 'plumbing', label: 'Hydraulics & Plumbing' },
+  { code: 'gas', label: 'Gas Fitting' },
+  { code: 'electrical', label: 'Electrical & Automation' },
+  { code: 'lifts', label: 'Vertical Transport' },
+  { code: 'security', label: 'Access Control & Security' },
+];
+
+export function tradeLabel(code: string): string {
+  return TRADE_OPTIONS.find((t) => t.code === code)?.label ?? code;
+}
+
 export function createSupplier(body: { name: string; taxId?: string; trades?: string[]; email?: string; phone?: string }): Promise<ApiSupplier> {
   return apiPost<ApiSupplier>('/suppliers', body);
 }
@@ -118,7 +136,7 @@ export function mapApiSupplierToUI(s: ApiSupplier): Supplier {
     id: s.id,
     name: s.name,
     taxId: s.taxId ?? '',
-    trades: s.trades ?? [],
+    trades: (s.trades ?? []).map(tradeLabel),
     email: s.email ?? '',
     phone: s.phone ?? '',
     address: addressText(s.address),
@@ -132,4 +150,110 @@ export function mapApiSupplierToUI(s: ApiSupplier): Supplier {
 export function abnDigits(text: string): string | null {
   const d = text.replace(/\s+/g, '');
   return /^\d{11}$/.test(d) ? d : null;
+}
+
+// ---- Assets (GET /fm/assets, /fm/assets/{id}, /fm/assets/{id}/history; OPENAPI.yaml Asset) ---------------------------
+
+export interface ApiAsset {
+  id: string;
+  propertyId: string;
+  locationId: string | null;
+  assetTypeId: string;
+  assetTypeName?: string;
+  code: string;
+  name: string;
+  make: string | null;
+  model: string | null;
+  serial: string | null;
+  installDate: string | null;
+  warrantyExpiry: string | null;
+  condition: number | null;
+  criticality: number | null;
+  replacementCost: { amountCents: number; currency: string } | null;
+  status: string;
+  underWarranty?: boolean;
+  remainingLifeYears?: number | null;
+}
+
+export interface ApiAssetHistory {
+  assetId: string;
+  events: Array<{ id: string; occurredAt: string; actorType: string; actorId: string; action: string }>;
+  workOrders: Array<{ id: string; number: string; status: string; priority: string; category: string; costCents: number; createdAt: string; completedAt: string | null }>;
+}
+
+export async function fetchAssets(params?: { limit?: number; cursor?: string; propertyId?: string }): Promise<{ data: ApiAsset[]; nextCursor: string | null }> {
+  const res = await apiGet<{ data?: ApiAsset[]; nextCursor?: string | null }>('/fm/assets', {
+    limit: params?.limit ?? 100,
+    cursor: params?.cursor,
+    propertyId: params?.propertyId,
+  });
+  return { data: res.data ?? [], nextCursor: res.nextCursor ?? null };
+}
+
+export function fetchAsset(id: string): Promise<ApiAsset> {
+  return apiGet<ApiAsset>(`/fm/assets/${id}`);
+}
+
+export function fetchAssetHistory(id: string): Promise<ApiAssetHistory> {
+  return apiGet<ApiAssetHistory>(`/fm/assets/${id}/history`);
+}
+
+export async function fetchPropertyLocations(propertyId: string): Promise<Array<{ id: string; name: string }>> {
+  const res = await apiGet<{ data?: Array<{ id: string; name: string }> }>(`/fm/properties/${propertyId}/locations`);
+  return res.data ?? [];
+}
+
+export interface ApiMaintenancePlan {
+  id: string;
+  name: string;
+  targetType: string;
+  targetId: string;
+  propertyId: string;
+  rrule: string;
+  isStatutory?: boolean;
+  trade?: string | null;
+  active?: boolean;
+}
+
+export async function fetchMaintenancePlans(propertyId: string): Promise<ApiMaintenancePlan[]> {
+  const res = await apiGet<{ items?: ApiMaintenancePlan[] }>('/fm/maintenance-plans', { propertyId });
+  return res.items ?? [];
+}
+
+export interface ApiDocument {
+  id: string;
+  title: string;
+  kind: string;
+  mime: string;
+  sizeBytes: number;
+  scanStatus: string;
+  createdAt: string;
+}
+
+export async function fetchEntityDocuments(entityType: string, entityId: string): Promise<ApiDocument[]> {
+  const res = await apiGet<{ data?: ApiDocument[] }>('/documents', { entityType, entityId });
+  return res.data ?? [];
+}
+
+/**
+ * Condition 1..5 as the API defines it (docs/03-fm/ASSET_LIFECYCLE.md: 1 = best, adds life; 5 = worst).
+ * The words are this screen's labels for those numbers.
+ */
+export const CONDITION_LABEL: Record<number, string> = { 1: 'Excellent', 2: 'Good', 3: 'Fair', 4: 'Poor', 5: 'Very poor' };
+
+export function conditionText(c: number | null): string {
+  return c == null ? 'Not rated' : `${c} · ${CONDITION_LABEL[c] ?? ''}`.trim();
+}
+
+export function criticalityText(c: number | null): string {
+  return c == null ? 'Not rated' : `${c} of 5`;
+}
+
+/** Days from today to a YYYY-MM-DD date (negative once past), or null without a date. */
+export function daysUntil(date: string | null, now = new Date()): number | null {
+  if (!date) return null;
+  const t = Date.parse(`${date}T00:00:00Z`);
+  if (!Number.isFinite(t)) return null;
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return Math.round((t - today) / 86_400_000);
 }

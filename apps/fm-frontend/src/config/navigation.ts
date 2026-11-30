@@ -74,7 +74,7 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     subModules: [
       { name: 'Properties & Sites', to: '/app/fm/properties', icon: Building2, isDemo: true },
       { name: 'Location Tree', to: '/app/fm/locations', icon: FolderTree, isDemo: true },
-      { name: 'Asset Register', to: '/app/fm/assets', icon: Layers, isDemo: true },
+      { name: 'Asset Register', to: '/app/fm/assets', icon: Layers },
       { name: 'Lifecycle Planner', to: '/app/fm/lifecycle', icon: Activity, isDemo: true },
     ],
   },
@@ -96,7 +96,7 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     isDemo: true,
     subModules: [
       { name: 'Inspections', to: '/app/fm/inspections', icon: CheckSquare, isDemo: true },
-      { name: 'Compliance', to: '/app/fm/sla', icon: ShieldCheck, isDemo: true },
+      { name: 'Compliance', to: '/app/fm/sla', icon: ShieldCheck },
     ],
   },
   {
@@ -106,7 +106,7 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     icon: Users,
     description: 'Manage contractor vendor networks, CRM property occupants, and the live Operations Centre.',
     subModules: [
-      { name: 'Suppliers', to: '/app/common/suppliers', icon: Users, isDemo: true },
+      { name: 'Suppliers', to: '/app/common/suppliers', icon: Users },
       { name: 'CRM Contacts', to: '/app/fm/contacts', icon: Building, isDemo: true },
       { name: 'Ops Centre', to: '/app/fm/ops-centre', icon: Radio },
     ],
