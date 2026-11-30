@@ -170,8 +170,12 @@ describe('work order lifecycle (SM-17)', () => {
   it('FT-FM-10: two hours on hold extend the completion due time by the paused working time', async () => {
     const wo = await newWorkOrder({ priority: 'P1', category: 'electrical' }); // P1 runs 24×7
     await startWork(tara, wo);
+    // Event times must be real past times (FIX-07: no future occurredAt, none before the last event), so the job's
+    // history is moved 4 hours back and the two-hour hold happens in the past.
+    await asTenant(h.db, h.tenants[0]!, "UPDATE fm.work_orders SET created_at = created_at - interval '4 hours', response_due_at = response_due_at - interval '4 hours', complete_due_at = complete_due_at - interval '4 hours', responded_at = responded_at - interval '4 hours' WHERE id = $1", [wo.id]);
+    await asTenant(h.db, h.tenants[0]!, "UPDATE fm.work_order_events SET occurred_at = occurred_at - interval '4 hours' WHERE work_order_id = $1", [wo.id]);
     const before = (await coord('GET', `/fm/work-orders/${wo.id}`)).json().sla.completeDueAt as string;
-    const holdAt = new Date(Date.now() + 10 * 60_000);
+    const holdAt = new Date(Date.now() - 130 * 60_000);
     expect((await tr(tara, wo.id, 'on_hold', { reason: 'awaiting_parts', occurredAt: holdAt.toISOString() })).json()).toMatchObject({ status: 'on_hold', holdReason: 'awaiting_parts' });
     expect((await tr(tara, wo.id, 'on_hold', { reason: 'lunch' })).statusCode).toBe(409);
     const resumed = (await tr(tara, wo.id, 'in_progress', { occurredAt: new Date(holdAt.getTime() + 120 * 60_000).toISOString() })).json();
