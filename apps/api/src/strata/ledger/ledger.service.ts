@@ -17,6 +17,17 @@ import { type Principal, type Tx, currentContext } from '../../core/request-cont
 import { GRANTS, type PermissionKey } from '../../auth/rbac/catalog.generated';
 import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
 import { ChangeRecorder } from '../../events/outbox.service';
+import { type ListSpec, applyFilters, parseListQuery } from '../../core/list-query';
+import { listPage } from '../../core/pagination';
+
+/** GET /strata/schemes/{id}/journals (API-01). */
+const JOURNAL_LIST: ListSpec = {
+  filters: { sourceType: { column: 'e.source_type', type: 'text' }, period: { column: 'e.period', type: 'date' } },
+  sortable: { postedAt: { column: 'e.posted_at', type: 'timestamptz' }, entryDate: { column: 'e.entry_date', type: 'date' } },
+  defaultSort: '-postedAt',
+  id: { column: 'e.id', type: 'uuid' },
+};
+const dateOnly = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : d == null ? null : String(d).slice(0, 10));
 
 export type SourceType = 'levy' | 'penalty' | 'sundry' | 'fee' | 'discount' | 'receipt' | 'supplier_invoice' | 'supplier_payment' | 'bank_fee' | 'manual' | 'reversal';
 
@@ -308,6 +319,53 @@ export class LedgerService {
     const entry = await this.tx.selectFrom('strata.journal_entries').select('scheme_id').where('id', '=', entryId).executeTakeFirst();
     if (!entry) throw Errors.notFound();
     await this.schemeInReach(entry.scheme_id as string, permission);
+  }
+
+  /**
+   * API-01: the scheme whose line-level ledger detail (receipts, journals) the caller may read: in reach for
+   * strata.ledger.read without the committee's "scheme summary" grant (QA-D13 / BR-ST-20) and without lot or own scope
+   * (SF-05). 404 otherwise, as for a scheme outside the caller's reach.
+   */
+  async schemeDetailInReach(schemeId: string) {
+    const scope = scopeOf(withoutSummaryGrants(currentContext()?.principal), 'strata.ledger.read');
+    const scheme = await this.tx.selectFrom('strata.schemes').select('id').where('id', '=', schemeId).where('deleted_at', 'is', null).where((eb) => scopeWhere(eb, { ...scope, lotIds: [], ownLotsOf: undefined }, { scheme: 'id' })).executeTakeFirst();
+    if (!scheme) throw Errors.notFound();
+  }
+
+  /** API-01: GET /strata/schemes/{id}/journals — the scheme's journal entries, newest first, with totals (read-only). */
+  async journals(schemeId: string, query: Record<string, unknown>, secret: string) {
+    await this.schemeDetailInReach(schemeId);
+    const list = parseListQuery(query, JOURNAL_LIST);
+    const qb = applyFilters(
+      this.tx
+        .selectFrom('strata.journal_entries as e')
+        .select(['e.id', 'e.entry_date', 'e.period', 'e.source_type', 'e.source_id', 'e.memo', 'e.reversal_of', 'e.posted_by', 'e.posted_at'])
+        .select(sql<string>`(SELECT coalesce(sum(l.debit_cents), 0) FROM strata.ledger_lines l WHERE l.journal_entry_id = e.id)`.as('total_cents'))
+        .select(sql<number>`(SELECT count(*)::int FROM strata.ledger_lines l WHERE l.journal_entry_id = e.id)`.as('line_count'))
+        .select(sql<boolean>`EXISTS (SELECT 1 FROM strata.journal_entries r WHERE r.reversal_of = e.id)`.as('reversed'))
+        .where('e.scheme_id', '=', schemeId),
+      list,
+      JOURNAL_LIST,
+    );
+    const page = await listPage<Record<string, unknown>>(qb, list, { secret, tx: this.tx });
+    const currency = await this.currency();
+    return {
+      ...page,
+      data: page.data.map((r) => ({
+        id: r.id,
+        entryDate: dateOnly(r.entry_date),
+        period: dateOnly(r.period),
+        sourceType: r.source_type,
+        sourceId: r.source_id ?? null,
+        memo: r.memo ?? null,
+        reversalOf: r.reversal_of ?? null,
+        reversed: r.reversed === true,
+        postedBy: r.posted_by,
+        postedAt: r.posted_at instanceof Date ? r.posted_at.toISOString() : r.posted_at,
+        total: { amountCents: Number(r.total_cents), currency },
+        lineCount: Number(r.line_count),
+      })),
+    };
   }
 
   // ---------------------------------------------------------------- queries
