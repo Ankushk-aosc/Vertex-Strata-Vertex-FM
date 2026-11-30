@@ -19,12 +19,12 @@ import {
   useRouter,
   useSearch,
 } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentType, useEffect, useRef, useState } from 'react';
 import type { Api } from './api';
 import { type Auth, safeReturnTo } from './auth';
 import { PRODUCT_NAMES, PRODUCTS, type Product, type RuntimeConfig } from './config';
 import { type MenuSection, SHARED_SECTIONS, isLicensed } from './menu';
-import { AppShell, AuthScreen, HomePage, NotBuiltYet, ProductNotLicensed, type ProductLink } from './shell';
+import { AppShell, type AppShellProps, AuthScreen, HomePage, NotBuiltYet, ProductNotLicensed, type ProductLink } from './shell';
 
 export interface RouterContext {
   auth: Auth;
@@ -44,6 +44,21 @@ export interface ProductDefinition {
    * redirect to the identity provider. For data the product keeps on the device that must not outlive the session.
    */
   onSignOut?: () => void;
+  /**
+   * The product's own staff shell (its approved visual design). It gets the same props as the platform AppShell and
+   * must render <Outlet /> for the page. Without it the platform AppShell is used.
+   */
+  shell?: ComponentType<AppShellProps>;
+  /**
+   * The product's own sign-in landing page. Without it /login goes straight to the identity provider; with it the
+   * page is shown and `onSignIn` starts the identity-provider sign-in. The page never takes a password itself.
+   */
+  loginScreen?: ComponentType<SignInScreenProps>;
+}
+
+export interface SignInScreenProps {
+  product: Product;
+  onSignIn: () => void;
 }
 
 export interface ProductRouteParents {
@@ -84,11 +99,13 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
       const { returnTo } = useSearch({ strict: false }) as { returnTo: string };
       const { auth } = loginRoute.useRouteContext();
       const started = useRef(false);
+      const Landing = def.loginScreen;
       useEffect(() => {
-        if (started.current) return;
+        if (Landing || started.current) return;
         started.current = true;
         void auth.login(returnTo);
-      }, [auth, returnTo]);
+      }, [Landing, auth, returnTo]);
+      if (Landing) return <Landing product={def.product} onSignIn={() => void auth.login(returnTo)} />;
       return (
         <AuthScreen product={def.product}>
           <p role="status">Redirecting to sign in…</p>
@@ -260,8 +277,9 @@ export function buildProductRouter(def: ProductDefinition, appUrls: RuntimeConfi
         );
       const other = otherProductLink(def.product, me.data, appUrls);
       if (!isLicensed(me.data, def.product)) return <ProductNotLicensed product={def.product} me={me.data} otherProduct={other} onLogout={() => void auth.logout()} />;
+      const Shell = def.shell ?? AppShell;
       return (
-        <AppShell
+        <Shell
           product={def.product}
           me={me.data}
           sections={sections}

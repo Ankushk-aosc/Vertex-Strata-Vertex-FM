@@ -13,9 +13,11 @@ describe('Vertex Strata app', () => {
   it('shows Strata and the shared sections, never FM — even for a user and tenant with both products', async () => {
     renderProduct(strataProduct, '/app', session(), meApi(meFixture(['strata', 'fm'], BOTH_PRODUCTS_USER)));
     const nav = await screen.findByRole('complementary', { name: 'Main navigation' });
-    expect(within(nav).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Strata', 'Common']);
-    expect(within(nav).getByRole('link', { name: 'Schemes' })).toBeTruthy();
-    expect(within(nav).queryByRole('link', { name: 'Work orders' })).toBeNull();
+    // Approved IA (FE-01): primary modules the user may use; shared suppliers sit inside Operations.
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['VERTEXStrata', 'Properties', 'Financials', 'Operations']);
+    expect(within(nav).getByRole('link', { name: 'Properties' }).getAttribute('href')).toBe('/app/strata/schemes');
+    expect(within(nav).getByRole('link', { name: 'Operations' }).getAttribute('href')).toBe('/app/common/suppliers');
+    expect(within(nav).queryByRole('link', { name: /work orders/i })).toBeNull();
     // Same user, same tenant, other product: a link to the FM app on its own domain.
     expect(screen.getByRole('link', { name: 'Open Vertex FM' }).getAttribute('href')).toBe('https://fm.vertex.test/app');
   });
@@ -34,6 +36,8 @@ describe('Vertex Strata app', () => {
     expect(auth.login).not.toHaveBeenCalled();
     cleanup();
     renderProduct(strataProduct, '/portal', auth, meApi(meFixture(['strata'], [])));
+    // The approved sign-in page is shown first; its button starts single sign-on and returns to the portal.
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in to Vertex Strata' }));
     await waitFor(() => expect(auth.login).toHaveBeenCalledWith('/portal'));
   });
 

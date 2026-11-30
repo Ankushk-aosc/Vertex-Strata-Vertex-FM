@@ -17,32 +17,17 @@ import { MeetingsPage } from './meetings';
 import { PayPage } from './pay';
 import { PortalPage } from './portal';
 import { WorksPage } from './works';
+import { SoonPage } from './shell/SoonPage';
+import { StrataShell } from './shell/StrataShell';
+import { StrataSignIn } from './shell/StrataSignIn';
+import { STRATA_SECTIONS } from './shell/strata-nav';
 
 export const strataProduct: ProductDefinition = {
   product: 'strata',
-  sections: [
-    {
-      id: 'strata',
-      label: 'Strata',
-      products: ['strata'],
-      items: [
-        { label: 'Dashboard', to: '/app/strata/dashboard', icon: 'dashboard', anyOf: ['strata.report.run'] },
-        { label: 'Schemes', to: '/app/strata/schemes', icon: 'building', anyOf: ['strata.scheme.read'] },
-        { label: 'Owners', to: '/app/strata/owners', icon: 'users', anyOf: ['strata.contact.manage'] },
-        { label: 'Levies', to: '/app/strata/levies', icon: 'receipt', anyOf: ['strata.levy.issue', 'strata.budget.edit'] },
-        { label: 'Receipts', to: '/app/strata/receipts', icon: 'wallet', anyOf: ['strata.payment.create'] },
-        { label: 'Banking & reconciliation', to: '/app/strata/banking', icon: 'landmark', anyOf: ['strata.bank.reconcile'] },
-        { label: 'Arrears', to: '/app/strata/arrears', icon: 'alarm', anyOf: ['strata.arrears.manage'] },
-        { label: 'Invoices & payment batches', to: '/app/strata/invoices', icon: 'invoice', anyOf: ['strata.invoice.code'] },
-        { label: 'Works', to: '/app/strata/works', icon: 'wrench', anyOf: ['strata.workorder.manage'] },
-        { label: 'Meetings', to: '/app/strata/meetings', icon: 'calendar', anyOf: ['strata.meeting.manage'] },
-        { label: 'Comms', to: '/app/strata/comms', icon: 'megaphone', anyOf: ['strata.campaign.send'] },
-        { label: 'Insurance & compliance', to: '/app/strata/insurance', icon: 'shield', anyOf: ['strata.insurance.manage'] },
-        { label: 'Reports', to: '/app/strata/reports', icon: 'report', anyOf: ['strata.report.run'] },
-        { label: 'Ledger', to: '/app/strata/ledger', icon: 'ledger', anyOf: ['strata.ledger.read'] },
-      ],
-    },
-  ],
+  // Approved frontend (FE-01): its information architecture, shell and sign-in page.
+  sections: STRATA_SECTIONS,
+  shell: StrataShell,
+  loginScreen: StrataSignIn,
   routes: (parents) => ({
     app: [
       appPage(parents, '/strata/dashboard', StrataDashboardPage),
@@ -60,6 +45,7 @@ export const strataProduct: ProductDefinition = {
       appPage(parents, '/strata/insurance', InsurancePage),
       appPage(parents, '/strata/reports', ReportsPage),
       appPage(parents, '/strata/ledger', LedgerPage),
+      appPage(parents, '/strata/soon/$feature', SoonPage),
       appPage(parents, '/common/approvals', ApprovalsPage),
       appPage(parents, '/common/suppliers', SuppliersPage),
     ],
