@@ -35,6 +35,7 @@ RBAC-N01..N10 defined in [../04-shared-platform/RBAC.md](../04-shared-platform/R
 | RBAC-N14 | Revoked role still in active token | Denied within 60 s (server-side roles) |
 | RBAC-N15 | Contractor views owner phone numbers beyond job site contact | Fields absent |
 | RBAC-N16 | Committee member of scheme A lists portal approvals | Only scheme A |
+| RBAC-N17 | Committee member (no owner role on that lot) GET /strata/lots/{id}/ledger in their own scheme | 404, as RBAC-N01; the scheme summary still 200 (QA-D13, owner decision 2026-11-30) |
 
 ## Tenant isolation (TEN)
 | ID | Case | Expected |
