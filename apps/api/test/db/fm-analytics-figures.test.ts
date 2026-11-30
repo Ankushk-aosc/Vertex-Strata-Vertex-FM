@@ -68,9 +68,11 @@ describe('VX-046: Ops Centre and analytics figures', () => {
     const res = await h.call('GET', `/fm/analytics?propertyId=${propertyId}`, { role: 'fm_manager' });
     expect(res.statusCode).toBe(200);
     const k = res.json().kpis;
-    // Completed WOs: the two SLA rows (1 met, 1 missed) and the completed planned WO (no due time ⇒ met): 2 of 3.
+    // Completed WOs: the two SLA rows (1 met, 1 missed) and the completed planned WO. KPI-FM-02 counts only work
+    // orders with a completion target, so the planned WO (no due time) is left out: 1 of 2. (FIX-02: it used to count
+    // as met, giving 2 of 3 = 66.7.)
     expect(k.completedCount).toBe(3);
-    expect(k.slaCompletionPct).toBe(66.7);
+    expect(k.slaCompletionPct).toBe(50);
     // Two occurrences, one with a completed WO.
     expect(k.ppmCompliancePct).toBe(50);
   });
