@@ -143,7 +143,7 @@ function onMfaRequired(code: string): void {
   window.location.assign(`/mfa?reason=${reason}&returnTo=${encodeURIComponent(back)}`);
 }
 
-async function apiGet<T>(path: string, params?: Record<string, string | boolean | undefined>): Promise<T> {
+export async function apiGet<T>(path: string, params?: Record<string, string | boolean | undefined>): Promise<T> {
   const base = getApiBaseUrl().replace(/\/+$/, '');
   const url = new URL(`${base}${path}`);
   if (params) {
