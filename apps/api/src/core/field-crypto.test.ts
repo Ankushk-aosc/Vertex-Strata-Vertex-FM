@@ -22,6 +22,15 @@ describe('FieldCipher (AES-256-GCM envelope, SECURITY_ARCHITECTURE.md)', () => {
     expect(() => new FieldCipher('short')).toThrow();
   });
 
+  it('refuses a truncated authentication tag (GCM tag length pinned to 16 bytes; Semgrep gcm-no-tag-length)', () => {
+    // An empty value has an empty body, so cutting 12 bytes off the end leaves the first 4 bytes of the real tag.
+    // Without a pinned tag length Node accepts a 4-byte GCM tag, which makes forgery far cheaper.
+    const blob = c.encrypt('', 'bank:1');
+    expect(c.decrypt(blob, 'bank:1')).toBe('');
+    expect(() => c.decrypt(blob.subarray(0, blob.length - 12), 'bank:1')).toThrow();
+    expect(() => c.decrypt(Buffer.from([1, 2, 3]), 'bank:1')).toThrow();
+  });
+
   it('shows only the last four digits', () => {
     expect(last4('064-000 1234 5678')).toBe('5678');
     expect(last4('12')).toBe('0012');
