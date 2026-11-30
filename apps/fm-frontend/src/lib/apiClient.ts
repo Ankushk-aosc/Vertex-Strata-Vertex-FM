@@ -32,14 +32,17 @@ export class ApiProblemError extends Error {
   detail?: string;
   title?: string;
   code?: string;
+  /** Field-level validation messages (422), when the API gives them. */
+  errors?: Array<{ path?: string; code?: string; message?: string }>;
 
-  constructor(status: number, body?: { detail?: string; title?: string; code?: string }) {
+  constructor(status: number, body?: { detail?: string; title?: string; code?: string; errors?: Array<{ path?: string; code?: string; message?: string }> }) {
     super(body?.detail || body?.title || `API request failed (${status})`);
     this.name = 'ApiProblemError';
     this.status = status;
     this.detail = body?.detail;
     this.title = body?.title;
     this.code = body?.code;
+    this.errors = Array.isArray(body?.errors) ? body.errors : undefined;
   }
 }
 
@@ -66,14 +69,14 @@ function buildUrl(path: string, query?: Record<string, string | number | undefin
   return url.toString();
 }
 
-async function send<T>(method: 'GET' | 'POST', url: string, body?: unknown): Promise<T> {
+async function send<T>(method: 'GET' | 'POST' | 'PATCH', url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
     headers: await buildHeaders(body !== undefined),
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
-    let errBody: { detail?: string; title?: string; code?: string };
+    let errBody: { detail?: string; title?: string; code?: string; errors?: Array<{ path?: string; code?: string; message?: string }> };
     try {
       errBody = await res.json();
     } catch {
@@ -108,4 +111,19 @@ export function apiGet<T>(path: string, query?: Record<string, string | number |
 
 export function apiPost<T>(path: string, body?: unknown): Promise<T> {
   return send<T>('POST', buildUrl(path), body);
+}
+
+export function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  return send<T>('PATCH', buildUrl(path), body);
+}
+
+/** A message for the person using the screen: the API's own problem detail, a permission note, or a reach failure. */
+export function problemText(e: unknown, fallback: string): string {
+  if (e instanceof ApiProblemError) {
+    if (e.status === 403) return 'You do not have permission for this.';
+    const fields = (e.errors ?? []).map((x) => x.message).filter(Boolean);
+    const head = e.detail || e.title || fallback;
+    return fields.length ? `${head} ${fields.join(' ')}` : head;
+  }
+  return 'The Vertex API could not be reached. Check your connection and try again.';
 }

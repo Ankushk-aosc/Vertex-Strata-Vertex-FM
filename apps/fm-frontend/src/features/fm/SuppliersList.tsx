@@ -1,51 +1,73 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { DataTable } from '../../components/ui/DataTable';
 import { StatusBadge, CATEGORY_STYLES } from '../../components/ui/StatusBadge';
-import { mockSuppliers } from '../../lib/mockData';
+import { problemText } from '../../lib/apiClient';
+import { abnDigits, createSupplier, fetchSuppliers, mapApiSupplierToUI } from '../../lib/fmRegistersApi';
 import { type Supplier } from '../../types/common';
 import { ShieldCheck, Plus, Phone, Mail, X } from 'lucide-react';
 import { Toast } from '../../components/ui/Toast';
 
 export const SuppliersList: React.FC = () => {
-  const [suppliers, setSuppliers] = useState<Supplier[]>(mockSuppliers);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  const [form, setForm] = useState({
-    name: '',
-    taxId: '38 901 245 771',
-    trade: 'HVAC & Mechanical',
-    phone: '+61 2 9845 2211',
-    email: 'service@contractor.com.au',
-  });
+  const emptyForm = { name: '', taxId: '', trade: 'HVAC & Mechanical', phone: '', email: '' };
+  const [form, setForm] = useState(emptyForm);
 
-  const handleAddContractor = (e: React.FormEvent) => {
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetchSuppliers({ limit: 100 });
+        if (!active) return;
+        setSuppliers(res.data.map(mapApiSupplierToUI));
+        setHasMore(res.nextCursor !== null);
+      } catch (e) {
+        if (active) setLoadError(problemText(e, 'Suppliers could not be loaded.'));
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleAddContractor = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
-
-    const newSupplier: Supplier = {
-      id: `sup-${Date.now().toString().slice(-4)}`,
-      name: form.name.trim(),
-      taxId: form.taxId,
-      trades: [form.trade],
-      complianceStatus: 'compliant',
-      expiringNext: '2027-10-31',
-      openWOsCount: 0,
-      phone: form.phone,
-      email: form.email,
-      address: 'Unit 4, 18 Commercial Rd, Alexandria NSW 2015',
-    };
-
-    setSuppliers([newSupplier, ...suppliers]);
-    setIsAddModalOpen(false);
-    setForm({
-      name: '',
-      taxId: '38 901 245 771',
-      trade: 'HVAC & Mechanical',
-      phone: '+61 2 9845 2211',
-      email: 'service@contractor.com.au',
-    });
-    setToastMessage(`Contractor "${newSupplier.name}" added to approved vendor registry.`);
+    const taxId = form.taxId.trim() ? abnDigits(form.taxId) : undefined;
+    if (taxId === null) {
+      setFormError('The ABN must be 11 digits.');
+      return;
+    }
+    setSaving(true);
+    setFormError(null);
+    try {
+      const created = mapApiSupplierToUI(
+        await createSupplier({
+          name: form.name.trim(),
+          ...(taxId ? { taxId } : {}),
+          trades: [form.trade],
+          ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+          ...(form.email.trim() ? { email: form.email.trim() } : {}),
+        }),
+      );
+      setSuppliers([created, ...suppliers]);
+      setIsAddModalOpen(false);
+      setForm(emptyForm);
+      setToastMessage(`Contractor "${created.name}" added to the supplier register.`);
+    } catch (err) {
+      setFormError(problemText(err, 'The contractor could not be added.'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -69,6 +91,27 @@ export const SuppliersList: React.FC = () => {
         </button>
       </div>
 
+      {loadError && (
+        <p role="alert" className="p-3 rounded-xl border border-red-200 bg-red-50 text-xs text-red-700 font-medium">
+          {loadError}
+        </p>
+      )}
+      {loading && (
+        <p role="status" className="text-xs text-[#334B68] font-medium">
+          Loading suppliers…
+        </p>
+      )}
+      {!loading && !loadError && suppliers.length === 0 && (
+        <p role="status" className="text-xs text-[#334B68] font-medium">
+          No suppliers yet. Use Add Contractor to register the first one.
+        </p>
+      )}
+      {hasMore && (
+        <p role="status" className="text-xs text-[#71849A] font-medium">
+          Showing the first 100 suppliers by name.
+        </p>
+      )}
+
       <DataTable
         data={suppliers}
         keyExtractor={(s) => s.id}
@@ -79,7 +122,7 @@ export const SuppliersList: React.FC = () => {
             render: (s) => (
               <div>
                 <div className="font-sans font-bold text-[#102747] text-xs">{s.name}</div>
-                <div className="font-sans font-normal text-[11px] text-[#71849A]">ABN: {s.taxId}</div>
+                <div className="font-sans font-normal text-[11px] text-[#71849A]">ABN: {s.taxId || '—'}</div>
               </div>
             ),
           },
@@ -116,7 +159,12 @@ export const SuppliersList: React.FC = () => {
             key: 'expiringNext',
             header: 'Cover Expiry Next',
             className: 'whitespace-nowrap',
-            render: (s) => <span className="font-sans font-bold text-[#102747] text-xs">{s.expiringNext}</span>,
+            render: (s) =>
+              s.expiringNext ? (
+                <span className="font-sans font-bold text-[#102747] text-xs">{s.expiringNext}</span>
+              ) : (
+                <span className="text-[11px] text-[#71849A]" title="Expiry dates are kept on each supplier's compliance records">—</span>
+              ),
           },
           {
             key: 'openWOsCount',
@@ -124,7 +172,7 @@ export const SuppliersList: React.FC = () => {
             align: 'left',
             render: (s) => (
               <span className="font-bold text-[#102747] text-xs">
-                {s.openWOsCount}
+                {s.openWOsCount ?? <span className="font-normal text-[#71849A]" title="The supplier list does not report work-order counts">—</span>}
               </span>
             ),
           },
@@ -135,11 +183,11 @@ export const SuppliersList: React.FC = () => {
               <div className="text-[11px] space-y-1">
                 <div className="flex items-center gap-1.5 text-[#102747] font-bold">
                   <Mail className="w-3.5 h-3.5 text-[#00B5A4]" />
-                  <span>{s.email}</span>
+                  <span>{s.email || '—'}</span>
                 </div>
                 <div className="flex items-center gap-1.5 font-sans font-normal text-[11px] text-[#71849A]">
                   <Phone className="w-3.5 h-3.5 text-[#71849A]" />
-                  <span>{s.phone}</span>
+                  <span>{s.phone || '—'}</span>
                 </div>
               </div>
             ),
@@ -179,7 +227,8 @@ export const SuppliersList: React.FC = () => {
                   <label className="block text-[11px] font-bold text-[#102747] mb-1">Australian Business # (ABN)</label>
                   <input
                     type="text"
-                    required
+                    inputMode="numeric"
+                    placeholder="11 digits"
                     value={form.taxId}
                     onChange={(e) => setForm({ ...form, taxId: e.target.value })}
                     className="w-full px-3 py-2 border border-[#CBD5E1] rounded-lg text-xs font-mono font-semibold focus:outline-none focus:border-[#00B5A4]"
@@ -207,7 +256,6 @@ export const SuppliersList: React.FC = () => {
                   <label className="block text-[11px] font-bold text-[#102747] mb-1">Contact Phone</label>
                   <input
                     type="text"
-                    required
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     className="w-full px-3 py-2 border border-[#CBD5E1] rounded-lg text-xs font-semibold focus:outline-none focus:border-[#00B5A4]"
@@ -217,7 +265,6 @@ export const SuppliersList: React.FC = () => {
                   <label className="block text-[11px] font-bold text-[#102747] mb-1">Dispatch Email</label>
                   <input
                     type="email"
-                    required
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     className="w-full px-3 py-2 border border-[#CBD5E1] rounded-lg text-xs font-semibold focus:outline-none focus:border-[#00B5A4]"
@@ -228,9 +275,15 @@ export const SuppliersList: React.FC = () => {
               <div className="p-3 bg-[#E6F8F6] border border-[#00B5A4]/30 rounded-lg flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-[#008F87] shrink-0" />
                 <span className="text-[11px] text-[#008F87] font-semibold">
-                  Automatic Public Liability Insurance & Workers Comp credential check enabled.
+                  Add the supplier's insurance and licence records after registering; compliance status follows those records.
                 </span>
               </div>
+
+              {formError && (
+                <p role="alert" className="p-2.5 rounded-lg border border-red-200 bg-red-50 text-[11px] text-red-700 font-medium">
+                  {formError}
+                </p>
+              )}
 
               <div className="pt-3 border-t border-[#E5EEF5] flex items-center justify-end gap-2.5">
                 <button
@@ -242,9 +295,10 @@ export const SuppliersList: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#00B5A4] hover:bg-[#008F87] text-white rounded-lg font-bold shadow-2xs"
+                  disabled={saving}
+                  className="px-4 py-2 bg-[#00B5A4] hover:bg-[#008F87] disabled:opacity-50 text-white rounded-lg font-bold shadow-2xs"
                 >
-                  Register Contractor
+                  {saving ? 'Registering…' : 'Register Contractor'}
                 </button>
               </div>
             </form>
