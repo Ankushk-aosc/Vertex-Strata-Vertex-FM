@@ -22,6 +22,9 @@ RUN if [ -n "$RDS_CA_BUNDLE_URL" ]; then \
 
 FROM node:22-alpine
 ENV NODE_ENV=production ROLE=api
+# The tasks run `node` only (API, worker, migrate, bootstrap, seed). The base image's npm, npx, corepack and yarn are
+# never used at run time and carried most of the image's HIGH findings (FIX-04 Trivy baseline), so they are removed.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx       /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 WORKDIR /app
 COPY --from=build --chown=node:node /out /app
 USER node

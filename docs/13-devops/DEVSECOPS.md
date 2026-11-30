@@ -1,6 +1,13 @@
 # DevSecOps
 
-Pipeline security controls (all PROPOSED for the POC):
+Pipeline security controls (PROPOSED for the POC unless marked BUILT).
+
+**Built (FIX-04, 2026-11-30):** gitleaks; Semgrep 1.99.0 (`p/typescript`, `p/nodejs`, `p/secrets`, any finding fails);
+`pnpm audit --prod --audit-level=high`; Trivy 0.58.1 image scan of `vertex-api` (HIGH/CRITICAL with a fix fails).
+Waivers with expiry: [SECURITY_EXCEPTIONS.md](SECURITY_EXCEPTIONS.md), `.trivyignore`, `package.json` `pnpm.auditConfig`.
+Not built yet: OSV-Scanner, hadolint, Trivy config (IaC), oasdiff, SBOM, cosign, ZAP, CODEOWNERS/branch protection
+(GitHub Free returns 403), Renovate.
+
 
 | Stage | Control | Tool | Fail condition |
 |---|---|---|---|

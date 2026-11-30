@@ -103,6 +103,8 @@ export function buildServer(opts: MockOptions = {}): FastifyInstance & { state: 
     const s = state.sessions.get((req.params as { id: string }).id);
     if (!s) return reply.code(404).send({ error: 'not found' });
     return reply.type('text/html').send(
+      // Every interpolated value goes through esc(); this page belongs to the local mock provider only.
+      // nosemgrep: javascript.express.security.injection.raw-html-format.raw-html-format
       html('Mock payment', `<h1>Mock payment provider</h1><p>Test page — no real money moves.</p><p>Pay <strong>${esc(s.currency)} ${(s.amountCents / 100).toFixed(2)}</strong> for reference <code>${esc(s.reference)}</code>.</p><p>Status: ${esc(s.status)}</p>${s.status === 'open' ? `<form method="post" action="/payments/checkout/${esc(s.id)}/pay"><button>Pay</button></form><form method="post" action="/payments/checkout/${esc(s.id)}/decline"><button>Decline</button></form>` : ''}`),
     );
   });
