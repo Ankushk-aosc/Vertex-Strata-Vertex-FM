@@ -80,3 +80,12 @@ Each fix: own branch `step/<id>`, a test that fails first, gates, PR into integr
 5. Money fixes (payment batch double pay, bank duplicate receipt, arrears release guard, payment plans, ledger drift):
    **need the product owner's go-ahead** (CLAUDE.md: payment and ledger logic).
 
+
+## Progress since the audit (same day)
+
+| Item | Result | Evidence |
+|---|---|---|
+| FIX-01 | Merged (PR #90, e9409a1): fm_client can verify work; AI service requests go through the staff request path with reach and FM licence checks; tasks limited to the caller's own unless tenant-wide; budget editors read the scheme chart (strata.ledger.read) | test/db/fix01-api-p0.test.ts 11 (10 fail on the old code); CI 10/10 |
+| SEC-19 | Merged (PR #91, 99ff637): tenant administration API (members, roles, deactivate/reactivate, role catalogue, tenant settings, audit log); invites no longer reactivate a deactivated membership | test/db/admin-api.test.ts 12 (A->A, A->B, B->A); TEN-01 covers the new route; CI 10/10 |
+| Strata/FM frontend defects | Owned by the frontend sessions (PR #89, PR #92): budget account picker, owner landing, Settings links, paging, field sync | — |
+| Live demo staff MFA | **Broken on the demo**: real Keycloak tokens carry amr [] after password + OTP, so every staff request gets 403 MFA_REQUIRED. Being diagnosed by the full-stack session | Reported 2026-11-30 08:20 UTC sign-in |
