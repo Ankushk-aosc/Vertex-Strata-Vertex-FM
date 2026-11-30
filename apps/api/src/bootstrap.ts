@@ -12,7 +12,7 @@ import { RouteTable, isUnsupportedBody } from './core/http-method-media';
 import { healthBody } from './core/health.controller';
 import { PinoNestLogger, createLogger } from './core/logging';
 import { toProblem } from './core/problem.filter';
-import { RateLimiter } from './core/rate-limit';
+import { RedisRateLimiter } from './core/rate-limit';
 import { checkPostgres, checkRedis } from './core/readiness';
 import { type Db, resolveRequestId, resolveTraceId } from './core/request-context';
 
@@ -51,7 +51,9 @@ export async function createApp(options: CreateAppOptions = {}): Promise<NestFas
   }
 
   const adapter = new FastifyAdapter({
-    trustProxy: true,
+    // SF-11: X-Forwarded-For is believed only from the configured proxies (TRUST_PROXY); by default from none, so a
+    // client cannot pick the address it is rate-limited and logged under.
+    trustProxy: typeof config.TRUST_PROXY === 'number' ? hopsTrusted(config.TRUST_PROXY) : config.TRUST_PROXY,
     bodyLimit: BODY_LIMIT_BYTES,
     loggerInstance: logger,
     // Fastify's own per-request lines are off; the onResponse hook below writes one summary line instead.
@@ -76,7 +78,9 @@ export async function createApp(options: CreateAppOptions = {}): Promise<NestFas
   });
 
   const fastify = app.getHttpAdapter().getInstance();
-  const limiter = new RateLimiter(config.RATE_LIMIT_MAX, config.RATE_LIMIT_WINDOW_MS);
+  const limiter = new RedisRateLimiter(config.REDIS_URL, config.RATE_LIMIT_MAX, config.RATE_LIMIT_WINDOW_MS, logger);
+  fastify.addHook('onClose', async () => limiter.close());
+  await limiter.ready();
   const PROBE_PATHS = new Set(['/health', '/healthz', '/readyz']);
 
   // QA-D06: every route Nest and Fastify register (routes are added at init, after this hook), for 405 + Allow.
@@ -92,7 +96,7 @@ export async function createApp(options: CreateAppOptions = {}): Promise<NestFas
     const path = req.url.split('?')[0] ?? '';
     if (!PROBE_PATHS.has(path)) {
       const key = `ip:${req.ip ?? 'unknown'}`;
-      const decision = limiter.check(key);
+      const decision = await limiter.check(key);
       if (!decision.allowed) {
         const problem = toProblem(
           new AppError(429, 'RATE_LIMITED', { detail: 'Rate limit exceeded. Retry later.', retryAfter: decision.retryAfterSeconds }),
@@ -156,4 +160,9 @@ export async function createApp(options: CreateAppOptions = {}): Promise<NestFas
 
   app.enableShutdownHooks();
   return app;
+}
+
+/** TRUST_PROXY as a hop count: believe X-Forwarded-For for that many proxies back from the socket (Fastify trustProxy: n). */
+function hopsTrusted(hops: number) {
+  return (_address: string, hop: number) => hop < hops;
 }
