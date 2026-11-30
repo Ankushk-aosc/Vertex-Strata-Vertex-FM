@@ -60,7 +60,8 @@ Base URL `/api/v1`. Auth: Bearer JWT (users) or client-credentials token (integr
 | GET/POST/PATCH | /contacts, /contacts/{id} | strata.contact.manage | FR-ST-01, FR-FM-17 | |
 | GET | /strata/schemes/{id}/roll | strata.scheme.read | FR-ST-01 | |
 | GET | /strata/schemes/{id}/funds | strata.ledger.read | FR-ST-03 | OBSERVED EV-038 |
-| GET/POST | /strata/schemes/{id}/gl-accounts | strata.journal.post | FR-ST-15 | CONFIRMED EV-044 |
+| GET | /strata/schemes/{id}/gl-accounts | strata.ledger.read (scheme scope; budget editors pick accounts, FIX-01) | FR-ST-15 | CONFIRMED EV-044 |
+| POST | /strata/schemes/{id}/gl-accounts | strata.journal.post | FR-ST-15 | CONFIRMED EV-044 |
 | GET/POST | /strata/schemes/{id}/budgets | strata.budget.edit | FR-ST-04 | CONFIRMED EV-020 |
 | PUT | /strata/budgets/{id}/lines | strata.budget.edit | FR-ST-04 | |
 | POST | /strata/budgets/{id}/propose · /approve | strata.budget.edit / approve | FR-ST-04 | |

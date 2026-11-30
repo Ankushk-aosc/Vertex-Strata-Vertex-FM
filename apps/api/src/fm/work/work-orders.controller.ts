@@ -6,7 +6,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { Permission } from '../../auth/rbac/rbac';
+import { Permission, PermissionCheckedInHandler } from '../../auth/rbac/rbac';
 import type { AppConfig } from '../../config';
 import { APP_CONFIG } from '../../core/config.module';
 import { TenantTransaction } from '../../core/database';
@@ -199,7 +199,7 @@ export class WorkOrdersController {
 
   /** Per-transition permission is checked in the service (API_CATALOG "per transition"). */
   @Post('work-orders/:id/transitions')
-  @Permission('fm.workorder.read')
+  @PermissionCheckedInHandler('fm.workorder.read')
   @HttpCode(200)
   async transition(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(transitionSchema)) body: z.infer<typeof transitionSchema>, @Res({ passthrough: true }) reply: FastifyReply) {
     const r = await this.tenantTx.run(() => this.wo.transition(id, body));

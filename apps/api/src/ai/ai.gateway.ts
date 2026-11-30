@@ -11,6 +11,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'kysely';
+import { z } from 'zod';
 import { can } from '../auth/rbac/rbac';
 import { scopeOf, scopeWhere } from '../auth/rbac/scope';
 import type { AppConfig } from '../config';
@@ -80,6 +81,8 @@ export class MessagesApiProvider {
 
 export const SYSTEM_PROMPT =
   'You are the Vertex assistant for strata and facilities staff. Answer briefly. If you are not sure, say so. You cannot change data; you may only suggest next steps.';
+
+const serviceRequestArgs = z.object({ propertyId: z.string().uuid(), locationId: z.string().uuid().optional(), assetId: z.string().uuid().optional(), title: z.string().min(1).max(200), description: z.string().max(4000).optional(), category: z.string().min(1).max(50).optional() });
 
 @Injectable()
 export class AiGateway {
@@ -268,15 +271,20 @@ export class AiGateway {
     const args = (prop.args ?? {}) as Record<string, unknown>;
     let result: Record<string, unknown> = {};
     if (prop.action === 'create_task') {
+      // Tasks are assigned to the confirming user, so any write-capable task.manage holder may create one.
       if (!can(p, 'task.manage', undefined, true).allowed) throw Errors.forbidden('Missing task.manage permission');
       const taskId = randomUUID();
       await this.tx.insertInto('platform.tasks').values({ id: taskId, tenant_id: this.tenantTx.currentTenantId(), title: String(args.title ?? 'AI Follow-up Task'), assignee_user_id: p.actorId, status: 'open' }).execute();
       result = { taskId };
     } else if (prop.action === 'create_service_request') {
-      if (!can(p, 'fm.request.create', undefined, true).allowed) throw Errors.forbidden('Missing fm.request.create permission');
-      const srId = randomUUID();
-      await this.tx.insertInto('common.service_requests').values({ id: srId, tenant_id: this.tenantTx.currentTenantId(), domain: 'fm', source: 'ai', property_id: args.propertyId ? String(args.propertyId) : null, title: String(args.title ?? 'AI Service Request'), description: String(args.description ?? ''), status: 'new' }).execute();
-      result = { serviceRequestId: srId };
+      // The same path as staff requests (number, placement checks, property reach for fm.request.create), and only in a
+      // tenant that licenses FM (/ai is not under /fm, so the product guard does not apply here).
+      if (!(p.products ?? []).includes('fm')) throw Errors.productNotLicensed('fm');
+      const parsed = serviceRequestArgs.safeParse(args);
+      if (!parsed.success) throw Errors.validation(parsed.error.issues.map((i) => ({ path: `/args/${i.path.join('/')}`, code: 'INVALID', message: i.message })));
+      const a = parsed.data;
+      const created = await this.workOrders.createRequest({ propertyId: a.propertyId, locationId: a.locationId, assetId: a.assetId, category: a.category ?? 'general', description: [a.title, a.description].filter(Boolean).join('\n\n'), source: 'staff' });
+      result = { serviceRequestId: created.request.id, number: created.request.number };
     }
 
     await this.tx.updateTable('ai.action_proposals').set({ status: 'executed', result: JSON.stringify(result) }).where('id', '=', id).execute();
