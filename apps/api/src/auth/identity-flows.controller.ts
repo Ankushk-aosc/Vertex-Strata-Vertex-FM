@@ -9,7 +9,7 @@ import { IdentityFlowsService } from './identity-flows.service';
 import { Public } from './public.decorator';
 import { Permission } from './rbac/rbac';
 
-const inviteRoleSchema = z
+export const inviteRoleSchema = z
   .object({
     // platform_admin is not invitable: platform roles are never granted from inside a tenant (BACKEND_AUDIT S1).
     role: z.enum([
