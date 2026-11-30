@@ -11,9 +11,12 @@ Base URL `/api/v1`. Auth: Bearer JWT (users) or client-credentials token (integr
 | POST | /me/tenant-switch | authenticated | FR-SH-01 | — |
 | GET/POST | /tenants | platform.tenant.manage | FR-SH-01 | INFERRED EV-015 |
 | PATCH | /tenants/{id} | platform.tenant.manage | FR-SH-01 | |
-| GET/POST | /users | platform.user.manage | FR-SH-05 | |
-| POST | /users/{id}/role-assignments | platform.user.manage | FR-SH-05 | |
-| DELETE | /role-assignments/{id} | platform.user.manage | FR-SH-05 | |
+| GET | /identity/members?q=&status= | platform.user.manage | FR-SH-05 | Built SEC-19 (replaces the planned /users): members with role assignments; users join by invite (POST /identity/invites) |
+| GET | /identity/members/{membershipId} | platform.user.manage | FR-SH-05 | SEC-19 |
+| PUT | /identity/members/{membershipId}/roles | platform.user.manage | FR-SH-05 | SEC-19: replaces the role set (replaces the planned role-assignments POST/DELETE); not yourself; keeps one tenant-wide tenant_admin |
+| POST | /identity/members/{membershipId}/deactivate, /reactivate | platform.user.manage | FR-SH-05 | SEC-19: deactivation revokes Keycloak sessions |
+| GET | /roles | platform.user.manage | FR-SH-05 | SEC-19: role catalogue (read-only) |
+| GET/PATCH | /tenant/settings | platform.settings.manage | FR-SH-04 | SEC-19: name, time zone, locale, branding of the active tenant |
 | PUT | /settings/sso | platform.settings.manage | FR-SH-04 | CONFIRMED EV-006 |
 | POST | /documents (init upload → presigned URL) | document.write | FR-SH-06 | CONFIRMED EV-014 |
 | POST | /documents/{id}/complete | document.write | FR-SH-06 | |
@@ -21,7 +24,7 @@ Base URL `/api/v1`. Auth: Bearer JWT (users) or client-credentials token (integr
 | GET | /documents/{id}/download | document.read | FR-SH-06 | |
 | GET | /notifications | authenticated (own) | FR-SH-07 | CONFIRMED EV-092 |
 | POST | /notifications/{id}/read | own | FR-SH-07 | |
-| GET | /audit-events?entityType=&entityId= | platform.audit.read | FR-SH-09 | CONFIRMED EV-013 |
+| GET | /audit-events?actorId=&action=&entityType=&entityId=&from=&to= | platform.audit.read | FR-SH-09 | CONFIRMED EV-013; built SEC-19 |
 | GET | /search?q= | authenticated (scoped) | FR-SH-10 | |
 | GET/POST/PATCH | /tasks, /tasks/{id} | task.manage | FR-SH-11 | CONFIRMED EV-012 |
 | GET/POST | /notes?entityType=&entityId= | task.manage | FR-SH-11 | |
@@ -57,7 +60,8 @@ Base URL `/api/v1`. Auth: Bearer JWT (users) or client-credentials token (integr
 | GET/POST/PATCH | /contacts, /contacts/{id} | strata.contact.manage | FR-ST-01, FR-FM-17 | |
 | GET | /strata/schemes/{id}/roll | strata.scheme.read | FR-ST-01 | |
 | GET | /strata/schemes/{id}/funds | strata.ledger.read | FR-ST-03 | OBSERVED EV-038 |
-| GET/POST | /strata/schemes/{id}/gl-accounts | strata.journal.post | FR-ST-15 | CONFIRMED EV-044 |
+| GET | /strata/schemes/{id}/gl-accounts | strata.ledger.read (scheme scope; budget editors pick accounts, FIX-01) | FR-ST-15 | CONFIRMED EV-044 |
+| POST | /strata/schemes/{id}/gl-accounts | strata.journal.post | FR-ST-15 | CONFIRMED EV-044 |
 | GET/POST | /strata/schemes/{id}/budgets | strata.budget.edit | FR-ST-04 | CONFIRMED EV-020 |
 | PUT | /strata/budgets/{id}/lines | strata.budget.edit | FR-ST-04 | |
 | POST | /strata/budgets/{id}/propose · /approve | strata.budget.edit / approve | FR-ST-04 | |

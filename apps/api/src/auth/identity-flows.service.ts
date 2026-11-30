@@ -154,7 +154,7 @@ export class IdentityFlowsService {
 
         let membership = await tx
           .selectFrom('platform.memberships')
-          .select('id')
+          .select(['id', 'status'])
           .where('tenant_id', '=', invite.tenant_id)
           .where('user_id', '=', user.id)
           .executeTakeFirst();
@@ -163,9 +163,12 @@ export class IdentityFlowsService {
           membership = await tx
             .insertInto('platform.memberships')
             .values({ id: membershipId, tenant_id: invite.tenant_id, user_id: user.id, status: 'active' })
-            .returning('id')
+            .returning(['id', 'status'])
             .executeTakeFirstOrThrow();
         } else {
+          // A deactivated membership is re-enabled by an administrator (POST /identity/members/{id}/reactivate), not by
+          // accepting another invite (SEC-19).
+          if (membership.status === 'deactivated') throw new AppError(409, 'MEMBERSHIP_DEACTIVATED', { detail: 'This account was deactivated in this organisation; ask an administrator to reactivate it' });
           await tx.updateTable('platform.memberships').set({ status: 'active' }).where('id', '=', membership.id).execute();
         }
 

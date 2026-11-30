@@ -614,7 +614,8 @@ export class WorkOrdersService implements OnModuleInit {
     const permission = WorkOrdersService.TARGET_PERMISSION[input.to];
     if (!permission) throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: `Use the dedicated endpoint to move a work order to ${input.to}` });
     if (!can(this.principal, permission, undefined, true).allowed) throw Errors.forbidden();
-    const wo = await this.load(id, { permission: permission === 'fm.workorder.execute' ? 'fm.workorder.execute' : 'fm.workorder.read' });
+    // Load within the reach of the permission this transition needs (manage / verify / execute), not the read reach.
+    const wo = await this.load(id, { permission });
     const ctx: Row = { ...this.ctx(wo) };
     if (permission === 'fm.workorder.execute') this.assertExecutor(wo);
     const a = wo.assignment as Row | null;
