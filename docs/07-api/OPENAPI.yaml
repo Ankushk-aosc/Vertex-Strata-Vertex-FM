@@ -1985,7 +1985,7 @@ paths:
   /strata/schemes/{id}/gl-accounts:
     get:
       tags: [Strata]
-      x-permission: strata.journal.post
+      x-permission: strata.ledger.read
       summary: The scheme’s chart of accounts
       parameters:
         - {$ref: '#/components/parameters/Id'}
@@ -6578,10 +6578,13 @@ paths:
                 properties:
                   id: {type: string, format: uuid}
                   status: {type: string}
-                  result: {type: object, properties: {taskId: {type: string, format: uuid}}, required: [taskId]}
+                  result: {type: object, description: 'create_task: taskId. create_service_request: serviceRequestId and number (created through the staff request path, within the caller’s fm.request.create reach, in a tenant that licenses FM).', properties: {taskId: {type: string, format: uuid}, serviceRequestId: {type: string, format: uuid}, number: {type: string}}}
                 required: [id, status, result]
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: 'Missing permission, or PRODUCT_NOT_LICENSED for create_service_request in a tenant without FM', content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /ai/proposals/{id}/discard:
     post:
       tags: [AI]
@@ -6799,7 +6802,7 @@ paths:
                         id: {type: string, format: uuid}
                         title: {type: string}
                         description: {type: [string, 'null']}
-                        assigneeUserId: {type: string, format: uuid}
+                        assigneeUserId: {type: [string, 'null'], format: uuid}
                         dueAt: {type: [string, 'null'], format: date-time}
                         priority: {type: string}
                         status: {type: string}
@@ -6843,7 +6846,7 @@ paths:
                   id: {type: string, format: uuid}
                   title: {type: string}
                   description: {type: [string, 'null']}
-                  assigneeUserId: {type: string, format: uuid}
+                  assigneeUserId: {type: [string, 'null'], format: uuid}
                   dueAt: {type: [string, 'null'], format: date-time}
                   priority: {type: string}
                   status: {type: string}
@@ -6851,7 +6854,7 @@ paths:
                   entityId: {type: [string, 'null'], format: uuid}
                   source: {type: string}
                   createdAt: {type: string, format: date-time}
-                  completedAt: {type: string, format: date-time}
+                  completedAt: {type: [string, 'null'], format: date-time}
                 required:
                   - id
                   - title

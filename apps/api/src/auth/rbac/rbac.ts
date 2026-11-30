@@ -22,6 +22,17 @@ export const AUTHENTICATED = 'authenticated' as const;
 export type RoutePermission = PermissionKey | typeof AUTHENTICATED;
 
 export const Permission = (permission: RoutePermission) => SetMetadata(PERMISSION, permission);
+const PERMISSION_READ_GATE = 'vertex:permission-read-gate';
+/**
+ * The route only needs `permission` at any access level, even on POST: the handler checks the write permission that
+ * the request actually needs (e.g. a work-order transition: execute, verify or manage per target state). Without this,
+ * the guard treats every POST as a write and refuses a role whose route-level grant is read-only (fm_client holds
+ * fm.workorder.read at "read" but fm.workorder.verify at "full").
+ */
+export const PermissionCheckedInHandler = (permission: PermissionKey) => (target: object, key?: string | symbol, descriptor?: PropertyDescriptor) => {
+  SetMetadata(PERMISSION, permission)(target, key as string, descriptor as PropertyDescriptor);
+  SetMetadata(PERMISSION_READ_GATE, true)(target, key as string, descriptor as PropertyDescriptor);
+};
 
 const READ_ONLY_ROLES: ReadonlySet<string> = new Set(['auditor']); // docs/01-product/PERSONAS.md: "auditor (read-only)"
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -144,7 +155,8 @@ export class PermissionGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<FastifyRequest>();
     if (!req.principal) throw Errors.unauthenticated();
     if (permission === AUTHENTICATED) return true;
-    const write = !SAFE_METHODS.has(req.method.toUpperCase());
+    const readGate = this.reflector.getAllAndOverride<boolean>(PERMISSION_READ_GATE, targets) === true;
+    const write = !readGate && !SAFE_METHODS.has(req.method.toUpperCase());
     if (!can(req.principal, permission, undefined, write).allowed) throw Errors.forbidden();
     return true;
   }
