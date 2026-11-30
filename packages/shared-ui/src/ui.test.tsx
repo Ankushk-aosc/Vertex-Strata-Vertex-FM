@@ -14,6 +14,8 @@ import {
   EmptyState,
   EntityHeader,
   ErrorState,
+  KPIRow,
+  KPITile,
   LedgerTable,
   MoneyInput,
   MoneyText,
@@ -59,7 +61,7 @@ describe('DataTable', () => {
   it('pages through 120 rows via cursor with no duplicates, and back', async () => {
     const api = fakeApi();
     const { container } = render(
-      <DataTable caption="Lots" columns={[{ key: 'name', header: 'Name', sortable: true }, { key: 'amountCents', header: 'Balance', align: 'right', cell: (r: Row) => <MoneyText cents={r.amountCents} /> }]} fetchPage={api.fetchPage} rowKey={(r) => r.id} />,
+      <DataTable caption="Lots" columns={[{ key: 'name', header: 'Name', sortable: true }, { key: 'amountCents', header: 'Balance', align: 'right', cell: (r: Row) => <MoneyText cents={r.amountCents} currency="AUD" /> }]} fetchPage={api.fetchPage} rowKey={(r) => r.id} />,
     );
     const seen: string[] = [];
     for (let page = 1; page <= 5; page++) {
@@ -161,7 +163,7 @@ describe('ServerForm — 422 mapping (FORMS.md, ERROR_MODEL.md)', () => {
 
 describe('money and SLA helpers', () => {
   it('formats and parses cents exactly; ledger negatives in parentheses', () => {
-    expect(formatMoney(123456)).toBe('$1,234.56');
+    expect(formatMoney(123456, 'AUD')).toBe('$1,234.56');
     expect(formatMoney(-9151, 'AUD', { parentheses: true })).toBe('($91.51)');
     expect(parseMoney('1,234.5')).toBe(123450);
     expect(parseMoney('0.1')).toBe(10);
@@ -171,7 +173,7 @@ describe('money and SLA helpers', () => {
 
   it('MoneyInput reports integer cents', () => {
     const onChange = vi.fn();
-    render(<MoneyInput aria-label="Amount" valueCents={null} onChangeCents={onChange} />);
+    render(<MoneyInput aria-label="Amount" currency="AUD" valueCents={null} onChangeCents={onChange} />);
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '19.99' } });
     expect(onChange).toHaveBeenLastCalledWith(1999);
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '-5' } });
@@ -203,21 +205,24 @@ describe('accessibility (axe)', () => {
     const api = fakeApi();
     const { container } = render(
       <main>
-        <EntityHeader title="Harbour View" status="active" facts={[{ label: 'Lots', value: 12 }, { label: 'Balance', value: <MoneyText cents={-1250} ledger /> }]} actions={<button type="button">Edit</button>} />
+        <EntityHeader title="Harbour View" status="active" facts={[{ label: 'Lots', value: 12 }, { label: 'Balance', value: <MoneyText cents={-1250} currency="AUD" ledger /> }]} actions={<button type="button">Edit</button>} />
         <StatusBadge status="non_compliant" />
         <SLAClock startedAt={new Date(Date.now() - 3_600_000)} dueAt={new Date(Date.now() + 3_600_000)} />
         <DataTable caption="Lots" columns={[{ key: 'name', header: 'Name', sortable: true }]} fetchPage={api.fetchPage} rowKey={(r: Row) => r.id} filters={[{ key: 'status', label: 'Status', value: 'open' }]} rowActions={() => [{ label: 'Open', onSelect: () => undefined }]} />
-        <LedgerTable
+        <LedgerTable currency="AUD"
           lines={[
             { date: '2026-08-01', type: 'levy', fund: 'admin', description: 'Levy', debitCents: 75_000, creditCents: 0, runningBalanceCents: 75_000 },
             { date: '2026-09-01', type: 'penalty', description: 'Penalty', debitCents: 849, creditCents: 0, runningBalanceCents: 75_849 },
           ]}
         />
-        <ApprovalCard title="Roof repair invoice" amountCents={780_000} budgetCents={1_000_000} spentCents={300_000} onDecide={() => undefined} />
+        <ApprovalCard title="Roof repair invoice" currency="AUD" amountCents={780_000} budgetCents={1_000_000} spentCents={300_000} onDecide={() => undefined} />
         <DocumentUploader api={{ init: async () => ({ documentId: 'd', uploadUrl: 'u' }), put: async () => undefined, complete: async () => undefined }} />
         <PhotoCapture onCapture={() => undefined} />
-        <MoneyInput aria-label="Amount" valueCents={1000} onChangeCents={() => undefined} />
+        <MoneyInput aria-label="Amount" currency="AUD" valueCents={1000} onChangeCents={() => undefined} />
         <Skeleton />
+        <KPIRow label="Key figures">
+          <KPITile label="Arrears" value="$12,400.00" note="Over 30 days" tone="warning" icon={<span>!</span>} />
+        </KPIRow>
         <EmptyState title="No schemes yet" action={<button type="button">Create scheme</button>} />
         <ErrorState problem={{ title: 'Bank import failed', status: 503, traceId: '0123456789abcdef' }} onRetry={() => undefined} />
         <ConfirmDialog open title="Lock reconciliation" description="This cannot be undone." confirmWord="LOCK" onConfirm={() => undefined} onCancel={() => undefined} />
@@ -228,5 +233,15 @@ describe('accessibility (axe)', () => {
     const results = await axe.run(container, { rules: { 'color-contrast': { enabled: false } } });
     const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  });
+});
+
+describe('KPITile (UI_CONSOLIDATION)', () => {
+  it('shows the label, the value it is given and the note that explains the tone', () => {
+    render(<KPITile label="Open work orders" value={42} note="3 at risk" tone="warning" />);
+    expect(screen.getByText('Open work orders')).toBeTruthy();
+    expect(screen.getByText('42')).toBeTruthy();
+    expect(screen.getByText('3 at risk')).toBeTruthy();
+    expect(screen.getByText('42').closest('[data-tone]')?.getAttribute('data-tone')).toBe('warning');
   });
 });

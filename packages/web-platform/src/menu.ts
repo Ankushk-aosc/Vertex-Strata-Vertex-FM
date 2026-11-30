@@ -7,10 +7,13 @@
  */
 import type { Me } from '@vertex/contracts';
 import type { Product } from './config';
+import type { NavIconName } from './icons';
 
 export interface MenuItem {
   label: string;
   to: string;
+  /** Sidebar icon (decorative; the label is the accessible name). */
+  icon?: NavIconName;
   /** Any one of these grants the item. */
   anyOf: string[];
 }
@@ -29,8 +32,8 @@ export const SHARED_SECTIONS: MenuSection[] = [
     label: 'Common',
     products: ['strata', 'fm'],
     items: [
-      { label: 'Suppliers & compliance', to: '/app/common/suppliers', anyOf: ['supplier.manage', 'supplier.compliance.verify'] },
-      { label: 'Approvals', to: '/app/common/approvals', anyOf: ['strata.invoice.approve', 'fm.approval.decide'] },
+      { label: 'Suppliers & compliance', to: '/app/common/suppliers', icon: 'shield', anyOf: ['supplier.manage'] },
+      { label: 'Approvals', to: '/app/common/approvals', icon: 'approve', anyOf: ['strata.invoice.approve', 'strata.budget.approve', 'fm.approval.decide'] },
     ],
   },
   {
@@ -38,10 +41,10 @@ export const SHARED_SECTIONS: MenuSection[] = [
     label: 'Settings',
     products: [],
     items: [
-      { label: 'Users & roles', to: '/app/settings/users', anyOf: ['platform.user.manage'] },
-      { label: 'Tenant settings', to: '/app/settings/tenant', anyOf: ['platform.settings.manage'] },
-      { label: 'Imports', to: '/app/settings/imports', anyOf: ['platform.import.run'] },
-      { label: 'Audit log', to: '/app/settings/audit', anyOf: ['platform.audit.read'] },
+      { label: 'Users & roles', to: '/app/settings/users', icon: 'users', anyOf: ['platform.user.manage'] },
+      { label: 'Tenant settings', to: '/app/settings/tenant', icon: 'settings', anyOf: ['platform.settings.manage'] },
+      { label: 'Imports', to: '/app/settings/imports', icon: 'upload', anyOf: ['platform.import.run'] },
+      { label: 'Audit log', to: '/app/settings/audit', icon: 'history', anyOf: ['platform.audit.read'] },
     ],
   },
 ];

@@ -11,3 +11,6 @@ coverage/
 .DS_Store
 playwright-report/
 test-results/
+
+# Local scratch files (helper scripts, logs); never committed
+/tmp/

@@ -17,8 +17,26 @@ export interface ProductAppProps {
   fetch?: typeof fetch;
 }
 
-export function ProductApp({ definition, config, auth, history, fetch: fetchImpl }: ProductAppProps) {
+/**
+ * Every sign-out path goes through auth.logout, so the product's onSignOut runs whichever button was used. Runs it
+ * before the redirect; a failure in it never blocks signing out. The rest of `auth` is unchanged (delegated).
+ */
+export function withSignOut(auth: Auth, onSignOut: (() => void) | undefined): Auth {
+  if (!onSignOut) return auth;
+  const wrapped: Auth = Object.create(auth);
+  wrapped.logout = async () => {
+    try {
+      onSignOut();
+    } finally {
+      await auth.logout();
+    }
+  };
+  return wrapped;
+}
+
+export function ProductApp({ definition, config, auth: baseAuth, history, fetch: fetchImpl }: ProductAppProps) {
   const [{ router, queryClient }] = useState(() => {
+    const auth = withSignOut(baseAuth, definition.onSignOut);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     // eslint-disable-next-line prefer-const -- assigned after the API is built, used by its 401 handler
     let r: ReturnType<typeof buildProductRouter>;
@@ -31,6 +49,12 @@ export function ProductApp({ definition, config, auth, history, fetch: fetchImpl
       onUnauthenticated: () => {
         if (r.state.location.pathname === '/login' || r.state.location.pathname === '/auth/callback') return;
         void r.navigate({ to: '/login', search: { returnTo: r.state.location.href } });
+      },
+      // Staff without two-step verification, or a sensitive action needing a fresh one (P0-05): explain and offer
+      // to set it up or sign in again. Only the first of several parallel 403s navigates.
+      onMfaRequired: (code) => {
+        if (r.state.location.pathname === '/mfa') return;
+        void r.navigate({ to: '/mfa', search: { returnTo: r.state.location.href, reason: code === 'STEP_UP_MFA_REQUIRED' ? 'step-up' : 'required' } });
       },
     });
     r = buildProductRouter(definition, config.appUrls, { auth, api, queryClient }, history);

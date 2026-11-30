@@ -11,6 +11,8 @@ export default defineConfig({
   resolve: { alias: { '@vertex/domain-kit': resolve(__dirname, '../../packages/domain-kit/src/index.ts') } },
   test: {
     include: ['test/db/**/*.test.ts'],
+    // Suite-wide env (rate limit for the shared in-process client address); see the file.
+    setupFiles: ['test/support/db-env.ts'],
     environment: 'node',
     fileParallelism: false,
     testTimeout: 20_000,

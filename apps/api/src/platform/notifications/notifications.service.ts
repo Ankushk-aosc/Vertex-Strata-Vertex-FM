@@ -29,8 +29,14 @@ export interface NotifyInput {
   templateKey: string;
   userId?: string;
   contactId?: string;
+  /** A plain email address for a recipient who is neither a user nor a contact (e.g. a supplier's address on file). */
+  email?: string;
   data: Record<string, unknown>;
   category?: Category;
+  /** Only these channels (e.g. a campaign's chosen channels); default: all. Email stays the fallback only if allowed. */
+  channels?: Channel[];
+  /** Text already rendered by the caller (e.g. a campaign's merge fields); used instead of the template, line breaks kept. */
+  rendered?: { subject: string; body: string };
 }
 
 export const MAX_ATTEMPTS = 3;
@@ -49,6 +55,8 @@ export const DEFAULT_TEMPLATES: Record<string, { subject: string; body: string }
   'arrears.l1': { subject: 'Reminder: levies overdue – {{scheme}} lot {{lotNumber}}', body: 'Lot {{lotNumber}} at {{scheme}} has {{balance}} overdue ({{days}} days). Please pay now or contact us to arrange a payment plan.' },
   'arrears.l2': { subject: 'Final notice: levies overdue – {{scheme}} lot {{lotNumber}}', body: 'Lot {{lotNumber}} at {{scheme}} still has {{balance}} overdue ({{days}} days). Please pay or contact us within 14 days; your strata manager will call you.' },
   'arrears.l3': { subject: 'Overdue levies may be referred for recovery – {{scheme}} lot {{lotNumber}}', body: 'Lot {{lotNumber}} at {{scheme}} has {{balance}} overdue ({{days}} days). The debt is now eligible for referral to a collections agency.' },
+  // Supplier bank details (SECURITY_ARCHITECTURE.md "notify supplier"); wording PROPOSED. Last 4 digits only.
+  'supplier.bank_details_changed': { subject: 'Your bank details with us were changed', body: 'The bank account we pay {{supplierName}} into is now the account ending {{last4}}{{previousSuffix}}. {{holdSentence}}If you did not ask for this change, contact us straight away.' },
   'statutory.notice': { subject: '{{title}}', body: '{{body}}' },
   generic: { subject: '{{title}}', body: '{{body}}' },
 };
@@ -110,7 +118,7 @@ export class NotificationsService {
     return {
       userId: (user?.id as string) ?? (contact?.user_id as string) ?? null,
       contactId: (contact?.id as string) ?? null,
-      email: (contact?.email as string) ?? (user?.email as string) ?? null,
+      email: input.email ?? (contact?.email as string) ?? (user?.email as string) ?? null,
       phone: (contact?.phone as string) ?? (user?.phone as string) ?? null,
       channelOrder: ((prefs?.channel_order as string[]) ?? ['email', 'in_app']) as Channel[],
       optOuts: (prefs?.opt_outs as string[]) ?? [],
@@ -129,26 +137,30 @@ export class NotificationsService {
   /** Delivers one notification; returns the rows written (channel → status). Must run inside a tenant transaction. */
   async notify(input: NotifyInput): Promise<Array<{ id: string; channel: Channel; status: string; attempts: number }>> {
     const to = await this.recipient(input);
-    if (!to.userId && !to.contactId) throw Errors.validation([{ path: '/recipient', code: 'NOT_FOUND', message: 'recipient not found' }]);
+    if (!to.userId && !to.contactId && !input.email) throw Errors.validation([{ path: '/recipient', code: 'NOT_FOUND', message: 'recipient not found' }]);
     const category = input.category ?? 'operational';
     const statutory = category === 'statutory';
     const out: Array<{ id: string; channel: Channel; status: string; attempts: number }> = [];
+    const allowed = (c: Channel) => !input.channels || input.channels.includes(c);
+    const text = async (channel: Channel) => {
+      if (input.rendered) return input.rendered;
+      const t = await this.template(input.templateKey, channel);
+      return { subject: render(t.subject ?? '', input.data), body: render(t.body, input.data) };
+    };
 
-    if (to.userId) {
-      const t = await this.template(input.templateKey, 'in_app');
-      const payload = { subject: render(t.subject ?? '', input.data), body: render(t.body, input.data), data: input.data, category };
+    if (to.userId && allowed('in_app')) {
+      const { subject, body } = await text('in_app');
+      const payload = { subject, body, data: input.data, category };
       out.push({ id: await this.insert({ userId: to.userId, contactId: to.contactId, channel: 'in_app', key: input.templateKey, payload, status: 'delivered', attempts: 1 }), channel: 'in_app', status: 'delivered', attempts: 1 });
     }
 
     if (!statutory && to.optOuts.includes(category)) return out;
     const order = to.channelOrder.filter((c): c is 'email' | 'sms' => c === 'email' || c === 'sms');
     if (!order.includes('email')) order.push('email'); // email is always the last-resort fallback
-    for (const channel of order) {
+    for (const channel of order.filter(allowed)) {
       const address = channel === 'email' ? to.email : to.phone;
       if (!address) continue;
-      const t = await this.template(input.templateKey, channel);
-      const subject = render(t.subject ?? '', input.data);
-      const body = render(t.body, input.data);
+      const { subject, body } = await text(channel);
       let attempts = 0;
       let providerId: string | undefined;
       let error: string | undefined;

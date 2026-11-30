@@ -1,0 +1,274 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Vertex on ONE EC2 server (DEP-02 demo environment, both products): a small VPC with one public subnet (no NAT
+  gateway), an m7i-flex.large (Free-plan eligible) with an encrypted gp3 disk, 4 GB swap and Docker, an Elastic IP, no SSH (access through
+  Systems Manager), S3 buckets for documents, upload quarantine and nightly database backups. The monthly budget
+  alert is created separately (aws budgets; not available to CloudFormation in every region). The app itself is started by infra/single-server/setup.sh. Image repositories: vertex-ecr.yaml.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    why: The cheapest AWS shape that runs the whole stack; the ECS plan (vertex-services.yaml) costs about 6x more.
+    must:
+      - No inbound port except 80 and 443; administration only through SSM Session Manager.
+      - Instance metadata v2 only, hop limit 2 (the containers reach the instance role for S3 and ECR).
+
+Parameters:
+  EnvName:
+    Type: String
+    Default: demo
+    AllowedPattern: '^[a-z][a-z0-9-]{1,19}$'
+  DomainName:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z0-9.-]+\.[a-z]{2,}$'
+    Description: Empty = <elastic-ip-with-dashes>.sslip.io (free, no DNS to set up). Or your own domain (point *.<domain> at the Elastic IP).
+  WebIngressCidr:
+    Type: String
+    AllowedPattern: '^\d+\.\d+\.\d+\.\d+/\d+$'
+    Description: Who may open the websites (80, 443). 0.0.0.0/0 is a deliberate choice for a public demo.
+  InstanceType:
+    Type: String
+    Default: m7i-flex.large
+    AllowedValues: [m7i-flex.large, c7i-flex.large, t3.medium, t3.large]
+  DiskSizeGb:
+    Type: Number
+    Default: 30
+    MinValue: 20
+  ImageId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Conditions:
+  UseSslip: !Equals [!Ref DomainName, '']
+  Burstable: !Or [!Equals [!Ref InstanceType, t3.medium], !Equals [!Ref InstanceType, t3.large]]
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.50.0.0/16
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags: [{ Key: Name, Value: !Sub 'vertex-${EnvName}' }]
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: { VpcId: !Ref Vpc, InternetGatewayId: !Ref InternetGateway }
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.50.0.0/24
+      AvailabilityZone: !Select [0, !GetAZs '']
+      Tags: [{ Key: Name, Value: !Sub 'vertex-${EnvName}-public' }]
+  RouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties: { VpcId: !Ref Vpc }
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties: { RouteTableId: !Ref RouteTable, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref InternetGateway }
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PublicSubnet, RouteTableId: !Ref RouteTable }
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub 'com.amazonaws.${AWS::Region}.s3'
+      VpcEndpointType: Gateway
+      RouteTableIds: [!Ref RouteTable]
+
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        must: [Only 80 and 443. No SSH; use SSM Session Manager.]
+    Properties:
+      GroupDescription: Vertex single server - web only
+      VpcId: !Ref Vpc
+  HttpsIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties: { GroupId: !Ref WebSecurityGroup, IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: !Ref WebIngressCidr, Description: 'HTTPS' }
+  HttpIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Let's Encrypt HTTP-01 validation and the redirect to HTTPS.
+    Properties: { GroupId: !Ref WebSecurityGroup, IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: !Ref WebIngressCidr, Description: 'HTTP (certificates, redirect)' }
+
+  ElasticIp:
+    Type: AWS::EC2::EIP
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Stable address; the sslip.io host names are derived from it.
+    DependsOn: GatewayAttachment
+    Properties: { Domain: vpc }
+
+  # ---- Buckets ---------------------------------------------------------------------------------------------------
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration: { Rules: [{ Id: old-versions, Status: Enabled, NoncurrentVersionExpiration: { NoncurrentDays: 30 } }] }
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [GET, HEAD]
+            AllowedOrigins:
+              - !If [UseSslip, !Sub ['https://strata.${Ip}.sslip.io', { Ip: !Join ['-', !Split ['.', !Ref ElasticIp]] }], !Sub 'https://strata.${DomainName}']
+              - !If [UseSslip, !Sub ['https://fm.${Ip}.sslip.io', { Ip: !Join ['-', !Split ['.', !Ref ElasticIp]] }], !Sub 'https://fm.${DomainName}']
+            AllowedHeaders: ['*']
+            MaxAge: 3000
+  DocumentsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DocumentsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Sid: DenyInsecureTransport, Effect: Deny, Principal: '*', Action: 's3:*', Resource: [!GetAtt DocumentsBucket.Arn, !Sub '${DocumentsBucket.Arn}/*'], Condition: { Bool: { 'aws:SecureTransport': 'false' } } }
+  QuarantineBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Browsers PUT uploads here (presigned); the API scans them and copies clean files to the documents bucket.
+    Properties:
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules: [{ Id: expire-unscanned, Status: Enabled, ExpirationInDays: 7, NoncurrentVersionExpiration: { NoncurrentDays: 1 }, AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 } }]
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [PUT]
+            AllowedOrigins:
+              - !If [UseSslip, !Sub ['https://strata.${Ip}.sslip.io', { Ip: !Join ['-', !Split ['.', !Ref ElasticIp]] }], !Sub 'https://strata.${DomainName}']
+              - !If [UseSslip, !Sub ['https://fm.${Ip}.sslip.io', { Ip: !Join ['-', !Split ['.', !Ref ElasticIp]] }], !Sub 'https://fm.${DomainName}']
+            AllowedHeaders: ['*']
+            MaxAge: 3000
+  QuarantineBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref QuarantineBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Sid: DenyInsecureTransport, Effect: Deny, Principal: '*', Action: 's3:*', Resource: [!GetAtt QuarantineBucket.Arn, !Sub '${QuarantineBucket.Arn}/*'], Condition: { Bool: { 'aws:SecureTransport': 'false' } } }
+  BackupBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Nightly pg_dump of the database and the server's .env (secrets), plus the deploy bundle.
+        must: [Never public. Backups expire after 30 days.]
+    Properties:
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules: [{ Id: expire-backups, Status: Enabled, Prefix: backups/, ExpirationInDays: 30, NoncurrentVersionExpiration: { NoncurrentDays: 7 } }]
+  BackupBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BackupBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Sid: DenyInsecureTransport, Effect: Deny, Principal: '*', Action: 's3:*', Resource: [!GetAtt BackupBucket.Arn, !Sub '${BackupBucket.Arn}/*'], Condition: { Bool: { 'aws:SecureTransport': 'false' } } }
+
+  # ---- Server ----------------------------------------------------------------------------------------------------
+  ServerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: sts:AssumeRole }
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore']
+      Policies:
+        - PolicyName: vertex-server
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - { Effect: Allow, Action: ecr:GetAuthorizationToken, Resource: '*' }
+              - Effect: Allow
+                Action: [ecr:BatchCheckLayerAvailability, ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource: !Sub 'arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/vertex-${EnvName}/*'
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: [!Sub '${DocumentsBucket.Arn}/*', !Sub '${QuarantineBucket.Arn}/*']
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: [!GetAtt DocumentsBucket.Arn, !GetAtt QuarantineBucket.Arn, !GetAtt BackupBucket.Arn]
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub '${BackupBucket.Arn}/*'
+  ServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: { Roles: [!Ref ServerRole] }
+
+  Server:
+    Type: AWS::EC2::Instance
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Runs the whole stack with Docker Compose. The disk survives a terminated instance (DeleteOnTermination false).
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: !Ref InstanceType
+      SubnetId: !Ref PublicSubnet
+      SecurityGroupIds: [!Ref WebSecurityGroup]
+      IamInstanceProfile: !Ref ServerProfile
+      CreditSpecification: !If [Burstable, { CPUCredits: standard }, !Ref 'AWS::NoValue']
+      MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 2, HttpEndpoint: enabled }
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: !Ref DiskSizeGb, VolumeType: gp3, Encrypted: true, DeleteOnTermination: false }
+      Tags: [{ Key: Name, Value: !Sub 'vertex-${EnvName}' }]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          # 4 GB swap: the stack needs a little more than the 4 GB of a t3.medium at peak (ClamAV reloads).
+          if [ ! -f /swapfile ]; then fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab; fi
+          sysctl -w vm.swappiness=10 && echo 'vm.swappiness=10' > /etc/sysctl.d/90-vertex.conf
+          dnf install -y docker cronie
+          mkdir -p /usr/local/lib/docker/cli-plugins
+          curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-x86_64
+          chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+          systemctl enable --now docker crond
+          mkdir -p /opt/vertex && chmod 700 /opt/vertex
+          echo 'BACKUP_BUCKET=${BackupBucket}' > /etc/vertex-backup.conf
+          # Nightly backup at 02:30 UTC (infra/single-server/backup.sh, delivered with the deploy bundle).
+          echo '30 2 * * * root [ -x /opt/vertex/backup.sh ] && /opt/vertex/backup.sh >> /var/log/vertex-backup.log 2>&1' > /etc/cron.d/vertex-backup
+  ServerAddress:
+    Type: AWS::EC2::EIPAssociation
+    Properties: { AllocationId: !GetAtt ElasticIp.AllocationId, InstanceId: !Ref Server }
+
+Outputs:
+  PublicIp:
+    Value: !Ref ElasticIp
+  Domain:
+    Value: !If [UseSslip, !Sub ['${Ip}.sslip.io', { Ip: !Join ['-', !Split ['.', !Ref ElasticIp]] }], !Ref DomainName]
+  InstanceId:
+    Value: !Ref Server
+  DocumentsBucket:
+    Value: !Ref DocumentsBucket
+  QuarantineBucket:
+    Value: !Ref QuarantineBucket
+  BackupBucket:
+    Value: !Ref BackupBucket

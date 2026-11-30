@@ -51,7 +51,7 @@ describe('work orders screen (VX-043 API)', () => {
       if (url.startsWith('/fm/work-orders?')) return ok({ data: [wo], nextCursor: null });
       if (url === `/fm/work-orders/${wo.id}`) return ok(wo);
       if (url === `/fm/work-orders/${wo.id}/events`) return ok({ data: [{ type: 'created', to: 'new', occurredAt: '2026-11-25T01:00:00.000Z' }] });
-      if (url === '/fm/work-orders/property-options') return ok({ data: [{ id: 'p1', name: 'Harbour View' }] });
+      if (url.split('?')[0] === '/fm/work-orders/property-options') return ok({ data: [{ id: 'p1', name: 'Harbour View' }] });
       if (req.method === 'POST') {
         void req.clone().json().then((body) => posted.push({ url, body }));
         return url.endsWith('/transitions') ? ok({ ...wo, status: 'verified' }) : new Response(JSON.stringify({ ...wo, id: '22222222-2222-4222-8222-222222222222', status: 'new' }), { status: 201, headers: { 'content-type': 'application/json' } });
@@ -108,7 +108,7 @@ describe('FM Ops Centre & Analytics (VX-046)', () => {
     jsonFetch((req) => {
       const url = req.url.replace(API, '');
       if (url === '/me') return ok(meFixture(['fm'], ['fm.workorder.read', 'fm.analytics.read']));
-      if (url === '/fm/work-orders/property-options') return ok({ data: [{ id: 'p1', name: 'Harbour View' }] });
+      if (url.split('?')[0] === '/fm/work-orders/property-options') return ok({ data: [{ id: 'p1', name: 'Harbour View' }] });
       if (url.startsWith('/fm/ops-centre')) {
         return ok({
           asAt: '2026-11-25',

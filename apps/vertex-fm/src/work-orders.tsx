@@ -39,9 +39,9 @@ const problemOf = (e: unknown) => (e && typeof e === 'object' ? (e as { detail?:
 function NewWorkOrder({ onCreated }: { onCreated: (wo: WorkOrder) => void }) {
   const api = useApi();
   const properties = useQuery({
-    queryKey: ['fm', 'property-options'],
+    queryKey: ['fm', 'property-options', 'create'],
     queryFn: async () => {
-      const { data, error } = await api.GET('/fm/work-orders/property-options');
+      const { data, error } = await api.GET('/fm/work-orders/property-options', { params: { query: { purpose: 'create' } } });
       if (error || !data) throw problemOf(error);
       return data.data ?? [];
     },
@@ -63,7 +63,7 @@ function NewWorkOrder({ onCreated }: { onCreated: (wo: WorkOrder) => void }) {
     <form onSubmit={submit} aria-label="New work order" className="mb-4 grid max-w-xl gap-2 rounded border border-slate-200 bg-white p-4">
       <label className="text-sm">
         Property
-        <select name="propertyId" required className="mt-1 block w-full rounded border px-2 py-1">
+        <select name="propertyId" required className="vx-input mt-1 block w-full">
           {list.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
@@ -73,7 +73,7 @@ function NewWorkOrder({ onCreated }: { onCreated: (wo: WorkOrder) => void }) {
       </label>
       <label className="text-sm">
         Priority
-        <select name="priority" defaultValue="P3" className="mt-1 block w-full rounded border px-2 py-1">
+        <select name="priority" defaultValue="P3" className="vx-input mt-1 block w-full">
           {['P1', 'P2', 'P3', 'P4'].map((p) => (
             <option key={p}>{p}</option>
           ))}
@@ -81,14 +81,14 @@ function NewWorkOrder({ onCreated }: { onCreated: (wo: WorkOrder) => void }) {
       </label>
       <label className="text-sm">
         Category
-        <input name="category" required className="mt-1 block w-full rounded border px-2 py-1" />
+        <input name="category" required className="vx-input mt-1 block w-full" />
       </label>
       <label className="text-sm">
         Description
-        <textarea name="description" required className="mt-1 block w-full rounded border px-2 py-1" />
+        <textarea name="description" required className="vx-input mt-1 block w-full" />
       </label>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <button type="submit" className="justify-self-start rounded bg-blue-700 px-3 py-1 text-white">
+      <button type="submit" className="justify-self-start vx-btn vx-btn-primary">
         Create work order
       </button>
     </form>
@@ -124,7 +124,7 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
     ...(CANCELLABLE.has(w.status) && perms.has('fm.workorder.manage') ? [{ to: 'cancelled', label: 'Cancel' }] : []),
   ];
   return (
-    <section aria-label={`Work order ${w.number}`} className="rounded border border-slate-200 bg-white p-4">
+    <section aria-label={`Work order ${w.number}`} className="vx-card p-5">
       <h2 className="text-lg font-semibold">
         {w.number} · {w.status}
       </h2>
@@ -143,7 +143,7 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
       </dl>
       <div className="mt-3 flex gap-2">
         {actions.map((a) => (
-          <button key={a.to} type="button" className="rounded border px-2 py-1 text-sm" disabled={act.isPending} onClick={() => act.mutate(a.to)}>
+          <button key={a.to} type="button" className="vx-btn vx-btn-secondary" disabled={act.isPending} onClick={() => act.mutate(a.to)}>
             {a.label}
           </button>
         ))}
@@ -187,7 +187,7 @@ export function WorkOrdersPage() {
       <div className="flex items-center gap-3">
         <PageTitle>Work orders</PageTitle>
         {canCreate && (
-          <button type="button" className="rounded bg-blue-700 px-3 py-1 text-sm text-white" onClick={() => setCreating((c) => !c)}>
+          <button type="button" className="vx-btn vx-btn-primary" onClick={() => setCreating((c) => !c)}>
             {creating ? 'Close' : 'New work order'}
           </button>
         )}

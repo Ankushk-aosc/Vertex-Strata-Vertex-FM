@@ -8,5 +8,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.tsx'],
+    setupFiles: ['./src/test-setup.ts'],
+    // Rendering several jsdom screens in parallel can exceed 5 s on a loaded machine (see src/test-setup.ts).
+    testTimeout: 15_000,
   },
 });

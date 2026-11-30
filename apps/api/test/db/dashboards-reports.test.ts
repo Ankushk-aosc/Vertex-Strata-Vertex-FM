@@ -84,7 +84,7 @@ describe('VX-070 Aged Debtors & Strata Dashboard KPIs', () => {
     const csvRes = await h.call('GET', `/strata/reports/aged-debtors?schemeId=${schemeId}&format=csv`, { role: 'strata_manager' });
     expect(csvRes.statusCode).toBe(200);
     expect(csvRes.headers['content-type']).toContain('text/csv');
-    expect(csvRes.body).toContain('Levy,1,Unit 1');
+    expect(csvRes.body).toContain('Levy,"","",1,Unit 1'); // group, building, floor, lot, unit
 
     const pdfRes = await h.call('GET', `/strata/reports/aged-debtors?schemeId=${schemeId}&format=pdf`, { role: 'strata_manager' });
     expect(pdfRes.statusCode).toBe(200);

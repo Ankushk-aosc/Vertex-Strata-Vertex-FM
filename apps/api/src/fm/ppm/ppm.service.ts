@@ -5,7 +5,8 @@ import { sql } from 'kysely';
 import { CLOCK, type Clock } from '../../core/clock';
 import { DB, TenantTransaction } from '../../core/database';
 import { AppError, Errors } from '../../core/errors';
-import { type Db, type Tx } from '../../core/request-context';
+import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
+import { type Db, type Tx, currentContext } from '../../core/request-context';
 import { ChangeRecorder } from '../../events/outbox.service';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -19,9 +20,11 @@ export interface CreatePlanInput {
   targetId: string;
   propertyId: string;
   rrule: string;
+  startDate?: string;
   leadDays?: number;
   durationMinutes?: number;
   checklist?: string[];
+  defaultAssignee?: { userId?: string; vendorId?: string } | null;
   priority?: 'P1' | 'P2' | 'P3' | 'P4';
   trade?: string;
   isStatutory?: boolean;
@@ -35,9 +38,11 @@ export const planDto = (r: Row) => ({
   targetId: r.target_id,
   propertyId: r.property_id,
   rrule: r.rrule,
+  startDate: r.start_date instanceof Date ? r.start_date.toISOString().slice(0, 10) : String(r.start_date),
   leadDays: Number(r.lead_days),
   durationMinutes: Number(r.duration_minutes),
   checklist: r.checklist ?? [],
+  defaultAssignee: r.default_assignee ?? null,
   priority: r.priority,
   trade: r.trade ?? null,
   isStatutory: Boolean(r.is_statutory),
@@ -61,22 +66,55 @@ export class PpmService {
     return this.tenantTx.currentTenantId();
   }
 
+  /**
+   * Plans on properties the caller reaches for fm.maintenanceplan.manage (tenant / region / property / client scope).
+   * Out-of-reach plans are absent, so by-id loads 404 (docs/14-traceability/BACKEND_AUDIT.md S3).
+   */
+  private plansInReach() {
+    const scope = scopeOf(currentContext()?.principal, 'fm.maintenanceplan.manage');
+    return this.tx
+      .selectFrom('fm.maintenance_plans as mp')
+      .innerJoin('fm.properties as pp', 'pp.id', 'mp.property_id')
+      .where((eb) => scopeWhere(eb, scope, { property: 'mp.property_id', region: 'pp.region_id', client: 'pp.client_id' }));
+  }
+
   async listPlans(propertyId?: string) {
-    let q = this.tx.selectFrom('fm.maintenance_plans').selectAll();
-    if (propertyId) q = q.where('property_id', '=', propertyId);
-    const rows = await q.orderBy('name').execute();
+    let q = this.plansInReach().selectAll('mp');
+    if (propertyId) q = q.where('mp.property_id', '=', propertyId);
+    const rows = await q.orderBy('mp.name').execute();
     return { items: rows.map(planDto) };
+  }
+
+  async getPlan(id: string) {
+    const row = await this.plansInReach().selectAll('mp').where('mp.id', '=', id).executeTakeFirst();
+    if (!row) throw Errors.notFound('Maintenance plan not found');
+    return planDto(row);
   }
 
   async createPlan(input: CreatePlanInput) {
     const today = localDate(this.clock.now(), 'UTC');
+    const startDate = input.startDate ?? today;
     try {
-      parseRRule(input.rrule, today);
+      parseRRule(input.rrule, startDate);
     } catch (e) {
       throw new AppError(422, 'VALIDATION_ERROR', { detail: e instanceof Error ? e.message : 'invalid RRULE' });
     }
-    const prop = await this.tx.selectFrom('fm.properties').select('id').where('id', '=', input.propertyId).where('deleted_at', 'is', null).executeTakeFirst();
+    // BRD SF-07: the property must be in the caller's fm.maintenanceplan.manage reach (404, no enumeration), and an
+    // asset or location target must be on that property.
+    const scope = scopeOf(currentContext()?.principal, 'fm.maintenanceplan.manage');
+    const prop = await this.tx
+      .selectFrom('fm.properties')
+      .select('id')
+      .where('id', '=', input.propertyId)
+      .where('deleted_at', 'is', null)
+      .where((eb) => scopeWhere(eb, scope, { property: 'id', region: 'region_id', client: 'client_id' }))
+      .executeTakeFirst();
     if (!prop) throw Errors.notFound('Property not found');
+    if (input.targetType === 'asset' || input.targetType === 'location') {
+      const table = input.targetType === 'asset' ? 'fm.assets' : 'fm.locations';
+      const target = await this.tx.selectFrom(table).select('id').where('id', '=', input.targetId).where('property_id', '=', input.propertyId).executeTakeFirst();
+      if (!target) throw Errors.validation([{ path: '/targetId', code: 'NOT_FOUND', message: `${input.targetType} not found on this property` }]);
+    }
 
     const id = randomUUID();
     const row = await this.tx
@@ -89,9 +127,11 @@ export class PpmService {
         target_id: input.targetId,
         property_id: input.propertyId,
         rrule: input.rrule,
+        start_date: startDate,
         lead_days: input.leadDays ?? 7,
         duration_minutes: input.durationMinutes ?? 60,
         checklist: JSON.stringify(input.checklist ?? []),
+        default_assignee: input.defaultAssignee ? JSON.stringify(input.defaultAssignee) : null,
         priority: input.priority ?? 'P3',
         trade: input.trade ?? null,
         is_statutory: input.isStatutory ?? false,
@@ -114,14 +154,15 @@ export class PpmService {
    * for any occurrence whose `generateOn <= today` (BR-FM-04 / BR-FM-05).
    */
   async generateForPlan(planId: string) {
-    const plan = await this.tx.selectFrom('fm.maintenance_plans').selectAll().where('id', '=', planId).executeTakeFirst();
+    const plan = await this.plansInReach().selectAll('mp').where('mp.id', '=', planId).executeTakeFirst(); // BRD SF-07
     if (!plan) throw Errors.notFound('Maintenance plan not found');
 
     const tenant = await this.tx.selectFrom('platform.tenants').select('timezone').where('id', '=', this.tenantId).executeTakeFirst();
     const tz = tenant?.timezone ?? 'Australia/Brisbane';
     const today = localDate(this.clock.now(), tz);
+    const anchor = plan.start_date instanceof Date ? plan.start_date.toISOString().slice(0, 10) : String(plan.start_date ?? today);
 
-    const occs = plannedOccurrences(plan.rrule, today, today, Number(plan.lead_days));
+    const occs = plannedOccurrences(plan.rrule, anchor, today, Number(plan.lead_days));
     let schedulesCreated = 0;
     let workOrdersCreated = 0;
     let skipped = 0;
@@ -162,6 +203,13 @@ export class PpmService {
           }
         }
 
+        // defaultAssignee names a platform user; the assignment needs that user's fm.technicians row (the technician
+        // reach and job list join on technicians.id). A user who is not an active technician leaves the WO unassigned.
+        const defaultUserId = (plan.default_assignee as { userId?: string } | null)?.userId ?? null;
+        const technician = defaultUserId
+          ? await this.tx.selectFrom('fm.technicians').select('id').where('user_id', '=', defaultUserId).where('active', '=', true).executeTakeFirst()
+          : undefined;
+        const assigneeUserId = technician ? defaultUserId : null;
         const woId = randomUUID();
         const woNumber = `PPM-${today.replace(/-/g, '')}-${woId.slice(0, 6).toUpperCase()}`;
         await this.tx
@@ -179,10 +227,28 @@ export class PpmService {
             trade: plan.trade,
             description: `[PPM] ${plan.name} (due ${occ.dueDate})`,
             maintenance_schedule_id: schedId,
-            status: 'new',
+            status: assigneeUserId ? 'assigned' : 'new',
             checklist: JSON.stringify(plan.checklist ?? []),
           })
           .execute();
+        if (technician && assigneeUserId) {
+          await this.tx
+            .insertInto('fm.assignments')
+            .values({
+              id: randomUUID(),
+              tenant_id: this.tenantId,
+              work_order_id: woId,
+              assignee_type: 'technician',
+              technician_id: technician.id,
+              status: 'offered',
+            })
+            .execute();
+          await this.changes.record(
+            this.tx,
+            { action: 'fm.workorder.assign', entityType: 'work_order', entityId: woId, after: { assigneeUserId } },
+            { type: 'fm.workorder.assigned', subject: { type: 'work_order', id: woId }, data: { workOrderId: woId, assigneeUserId } },
+          );
+        }
         await this.tx.updateTable('fm.maintenance_schedules').set({ status: 'generated', work_order_id: woId }).where('id', '=', schedId!).execute();
         workOrdersCreated++;
       }
@@ -202,30 +268,57 @@ export class PpmService {
     const endRes = await sql<{ d: string }>`SELECT (${today}::date + interval '364 days')::date::text AS d`.execute(this.tx);
     const endDate = endRes.rows[0]?.d ?? today;
 
+    const scope = scopeOf(currentContext()?.principal, 'fm.maintenanceplan.manage');
     let q = this.tx
       .selectFrom('fm.maintenance_schedules as s')
       .innerJoin('fm.maintenance_plans as p', 'p.id', 's.plan_id')
-      .select(['s.id', 's.plan_id', 's.due_date', 's.status', 's.work_order_id', 'p.name as plan_name', 'p.property_id', 'p.priority', 'p.trade', 'p.is_statutory'])
+      .innerJoin('fm.properties as pr', 'pr.id', 'p.property_id')
+      .where((eb) => scopeWhere(eb, scope, { property: 'p.property_id', region: 'pr.region_id', client: 'pr.client_id' }))
+      .select(['s.id', 's.plan_id', 's.due_date', 's.status', 's.work_order_id', 'p.name as plan_name', 'p.property_id', 'p.duration_minutes', 'p.priority', 'p.trade', 'p.is_statutory'])
       .where('s.due_date', '>=', today)
       .where('s.due_date', '<=', endDate);
     if (propertyId) q = q.where('p.property_id', '=', propertyId);
 
     const rows = await q.orderBy('s.due_date').execute();
+    const addDaysUtc = (iso: string, days: number) => {
+      const d = new Date(`${iso}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + days);
+      return d.toISOString().slice(0, 10);
+    };
+    const items = rows.map((r) => ({
+      scheduleId: r.id,
+      planId: r.plan_id,
+      planName: r.plan_name,
+      propertyId: r.property_id,
+      dueDate: r.due_date instanceof Date ? r.due_date.toISOString().slice(0, 10) : String(r.due_date),
+      status: r.status,
+      workOrderId: r.work_order_id ?? null,
+      durationMinutes: Number(r.duration_minutes),
+      priority: r.priority,
+      trade: r.trade ?? null,
+      isStatutory: Boolean(r.is_statutory),
+    }));
+    const startMs = Date.parse(`${today}T00:00:00Z`);
+    const weeks = Array.from({ length: 52 }, (_, weekIndex) => ({
+      weekIndex,
+      weekStart: addDaysUtc(today, weekIndex * 7),
+      weekEnd: addDaysUtc(today, weekIndex * 7 + 6),
+      totalMinutes: 0,
+      totalHours: 0,
+      items: [] as typeof items,
+    }));
+    for (const it of items) {
+      const idx = Math.floor((Date.parse(`${it.dueDate}T00:00:00Z`) - startMs) / (7 * 86_400_000));
+      const bucket = weeks[Math.max(0, Math.min(51, idx))]!;
+      bucket.items.push(it);
+      bucket.totalMinutes += it.durationMinutes;
+    }
+    for (const w of weeks) w.totalHours = Number((w.totalMinutes / 60).toFixed(2));
     return {
       from: today,
       to: endDate,
-      items: rows.map((r) => ({
-        scheduleId: r.id,
-        planId: r.plan_id,
-        planName: r.plan_name,
-        propertyId: r.property_id,
-        dueDate: r.due_date instanceof Date ? r.due_date.toISOString().slice(0, 10) : String(r.due_date),
-        status: r.status,
-        workOrderId: r.work_order_id ?? null,
-        priority: r.priority,
-        trade: r.trade ?? null,
-        isStatutory: Boolean(r.is_statutory),
-      })),
+      weeks,
+      items,
     };
   }
 }

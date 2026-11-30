@@ -15,6 +15,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import type { PermissionKey } from '../../auth/rbac/catalog.generated';
 import { can } from '../../auth/rbac/rbac';
+import { TENANT_WIDE_NONE } from '../../auth/rbac/scope';
 import { CLOCK, type Clock } from '../../core/clock';
 import { TenantTransaction } from '../../core/database';
 import { AppError, Errors } from '../../core/errors';
@@ -24,7 +25,7 @@ import { ChangeRecorder } from '../../events/outbox.service';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>;
 
-export type SubjectType = 'supplier_invoice' | 'quote' | 'variation' | 'budget';
+export type SubjectType = 'supplier_invoice' | 'quote' | 'variation' | 'budget' | 'supplier_bank_change';
 export type Decision = 'approve' | 'reject';
 export interface ApproverScope {
   roles: string[];
@@ -39,7 +40,23 @@ export const SUBJECT_PERMISSION: Record<SubjectType, PermissionKey> = {
   quote: 'strata.invoice.approve',
   budget: 'strata.budget.approve',
   variation: 'fm.approval.decide',
+  supplier_bank_change: 'supplier.manage',
 };
+
+/**
+ * Subjects whose approval needs a second person and a fresh MFA (SECURITY_ARCHITECTURE.md "Supplier bank details":
+ * step-up MFA, dual control): the requester cannot approve it (403 SECOND_APPROVER_REQUIRED) and the approver needs MFA
+ * within 15 minutes (403 STEP_UP_MFA_REQUIRED). Rejecting is not restricted.
+ */
+export const DUAL_CONTROL_SUBJECTS: ReadonlySet<SubjectType> = new Set<SubjectType>(['supplier_bank_change']);
+
+/**
+ * Segregation of duties (QA-D11, APISEC-44): whoever created or submitted the subject cannot approve it, even when
+ * they also hold an approver role (403 SECOND_APPROVER_REQUIRED). The creator is taken from the audit trail (the
+ * subject's *.create event), so no schema change is needed. Rejecting is not restricted.
+ * DEFAULT USED, NOT SIGNED OFF: applied to supplier invoices; extend the set if other subjects need it.
+ */
+export const SEPARATION_OF_DUTIES_SUBJECTS: ReadonlySet<SubjectType> = new Set<SubjectType>(['supplier_invoice']);
 
 export type DecisionHandler = (request: Row, decision: Decision) => Promise<void>;
 
@@ -60,15 +77,34 @@ export const approvalDto = (r: Row, currency = 'AUD') => ({
   context: r.context,
 });
 
-/** Does the assignment cover the approver scope? Tenant-wide assignments cover every scope. */
-function covers(a: RoleGrant, s: ApproverScope) {
+/**
+ * A committee member approves for its own scheme's committee only (RBAC.md strata.invoice.approve "scheme, routed";
+ * BRD SF-14 follow-up). With a tenant-wide assignment (the default for portal users) that is the schemes where the user
+ * holds a current committee membership through their contact, not every scheme in the tenant.
+ */
+export const COMMITTEE_ROLE = 'committee_member';
+
+/** Schemes where the user currently sits on the committee (current membership through a contact linked to the user). */
+const committeeSchemesSql = (userId: string | ReturnType<typeof sql.ref>) => sql`(
+  SELECT cm.scheme_id FROM strata.committee_memberships cm JOIN platform.contacts c ON c.id = cm.contact_id
+  WHERE c.user_id = ${userId} AND c.deleted_at IS NULL AND cm.valid_from <= current_date AND (cm.valid_to IS NULL OR cm.valid_to >= current_date))`;
+
+/**
+ * Does the assignment cover the approver scope? Tenant-wide assignments cover every scope, except a tenant-wide
+ * committee member: it covers a scheme's request only when it is on that scheme's committee (`committeeSchemes`).
+ */
+function covers(a: RoleGrant, s: ApproverScope, committeeSchemes: ReadonlySet<string>) {
   if (!s.roles.includes(a.role)) return false;
-  if (a.scopeType === 'tenant') return true;
+  if (a.scopeType === 'tenant') {
+    if (a.role === TENANT_WIDE_NONE) return false; // a tenant-wide fm_client is no client's approver (INFERRED)
+    if (a.role !== COMMITTEE_ROLE) return true;
+    return s.scopeType === 'scheme' && Boolean(s.scopeId) && committeeSchemes.has(s.scopeId!);
+  }
   return s.scopeType !== 'tenant' && a.scopeType === s.scopeType && a.scopeId === s.scopeId;
 }
 
-export function qualifying(principal: Principal | undefined, s: ApproverScope) {
-  return (principal?.roles ?? []).filter((a) => covers(a, s));
+export function qualifying(principal: Principal | undefined, s: ApproverScope, committeeSchemes: ReadonlySet<string> = new Set()) {
+  return (principal?.roles ?? []).filter((a) => covers(a, s, committeeSchemes));
 }
 
 @Injectable()
@@ -93,6 +129,30 @@ export class ApprovalsService {
     return currentContext()?.principal;
   }
 
+  /** The caller's committee schemes, loaded only when it holds a tenant-wide committee_member assignment. */
+  private async committeeSchemes(): Promise<Set<string>> {
+    const p = this.principal;
+    if (!p?.actorId || !(p.roles ?? []).some((g) => g.role === COMMITTEE_ROLE && g.scopeType === 'tenant')) return new Set();
+    const rows = await sql<{ scheme_id: string }>`SELECT scheme_id FROM ${committeeSchemesSql(p.actorId)} AS x`.execute(this.tx);
+    return new Set(rows.rows.map((r) => r.scheme_id));
+  }
+
+  /** True when the caller submitted the request or created its subject (audit trail *.create event). */
+  private async isOwnWork(r: Row): Promise<boolean> {
+    const actor = this.principal?.actorId;
+    if (!actor) return false;
+    if (r.requested_by === actor) return true;
+    const created = await this.tx
+      .selectFrom('platform.audit_events')
+      .select('id')
+      .where('entity_type', '=', String(r.subject_type))
+      .where('entity_id', '=', String(r.subject_id))
+      .where('action', 'like', '%.create')
+      .where('actor_id', '=', actor)
+      .executeTakeFirst();
+    return Boolean(created);
+  }
+
   private async currency() {
     const t = await this.tx.selectFrom('platform.tenants').select('currency').where('id', '=', this.tenantTx.currentTenantId()).executeTakeFirst();
     return ((t?.currency as string) ?? 'AUD').trim();
@@ -108,6 +168,13 @@ export class ApprovalsService {
       .where('r.role', 'in', s.roles)
       .where('m.status', '=', 'active')
       .where((eb) => eb.or([eb('r.scope_type', '=', 'tenant'), ...(s.scopeType !== 'tenant' ? [eb.and([eb('r.scope_type', '=', s.scopeType), eb('r.scope_id', '=', s.scopeId!)])] : [])]))
+      // A tenant-wide committee member is notified only about its own committee's scheme (SF-14 follow-up).
+      .where(
+        s.scopeType === 'scheme' && s.scopeId
+          ? sql<boolean>`NOT (r.role = ${COMMITTEE_ROLE} AND r.scope_type = 'tenant') OR ${s.scopeId}::uuid IN ${committeeSchemesSql(sql.ref('m.user_id'))}`
+          : sql<boolean>`NOT (r.role = ${COMMITTEE_ROLE} AND r.scope_type = 'tenant')`,
+      )
+      .where(sql<boolean>`NOT (r.role = ${TENANT_WIDE_NONE} AND r.scope_type = 'tenant')`)
       .execute();
     return rows.map((r) => r.user_id as string);
   }
@@ -153,7 +220,9 @@ export class ApprovalsService {
       if (p?.actorId) ors.push(sql<boolean>`a.requested_by = ${p.actorId}::uuid`);
       for (const g of p?.roles ?? []) {
         const roleMatch = sql<boolean>`a.approver_scope->'roles' ? ${g.role}`;
-        if (g.scopeType === 'tenant') ors.push(roleMatch);
+        if (g.scopeType === 'tenant' && g.role === COMMITTEE_ROLE && p?.actorId)
+          ors.push(sql<boolean>`(${roleMatch} AND a.approver_scope->>'scopeType' = 'scheme' AND (a.approver_scope->>'scopeId')::uuid IN ${committeeSchemesSql(p.actorId)})`);
+        else if (g.scopeType === 'tenant' && g.role !== TENANT_WIDE_NONE) ors.push(roleMatch);
         else ors.push(sql<boolean>`(${roleMatch} AND a.approver_scope->>'scopeType' = ${g.scopeType} AND a.approver_scope->>'scopeId' = ${g.scopeId ?? ''})`);
       }
       return eb.or(ors);
@@ -165,7 +234,8 @@ export class ApprovalsService {
     if (opts.status) q = q.where('a.status', '=', opts.status);
     const rows = await q.orderBy('a.created_at', 'desc').limit(200).execute();
     const currency = await this.currency();
-    const out = rows.filter((r) => !opts.mine || qualifying(this.principal, r.approver_scope as ApproverScope).length > 0);
+    const committee = await this.committeeSchemes();
+    const out = rows.filter((r) => !opts.mine || qualifying(this.principal, r.approver_scope as ApproverScope, committee).length > 0);
     return out.map((r) => approvalDto(r, currency));
   }
 
@@ -183,9 +253,20 @@ export class ApprovalsService {
       throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: 'The approval request has expired' });
     }
     if (r.status !== 'pending') throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: `The approval request is already ${r.status}` });
+    if (decision === 'approve' && DUAL_CONTROL_SUBJECTS.has(r.subject_type as SubjectType)) {
+      if (r.requested_by && r.requested_by === this.principal?.actorId) {
+        throw new AppError(403, 'SECOND_APPROVER_REQUIRED', { detail: 'another user must approve a change you requested' });
+      }
+      if (!this.principal?.mfaVerified) {
+        throw new AppError(403, 'STEP_UP_MFA_REQUIRED', { detail: 'Confirm it is you with your authenticator app (two-step verification) to approve this' });
+      }
+    }
+    if (decision === 'approve' && SEPARATION_OF_DUTIES_SUBJECTS.has(r.subject_type as SubjectType) && (await this.isOwnWork(r))) {
+      throw new AppError(403, 'SECOND_APPROVER_REQUIRED', { detail: 'You created or submitted this; another approver must decide it' });
+    }
     const scope = r.approver_scope as ApproverScope;
     const permission = SUBJECT_PERMISSION[r.subject_type as SubjectType];
-    const grants = qualifying(this.principal, scope);
+    const grants = qualifying(this.principal, scope, await this.committeeSchemes());
     if (!grants.length || !can(this.principal, permission, undefined, true).allowed) throw Errors.forbidden('You are not an approver for this request');
     if (decision === 'approve') {
       const limits = grants.map((g) => g.approvalLimitCents);

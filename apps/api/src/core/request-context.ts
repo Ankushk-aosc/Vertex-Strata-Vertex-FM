@@ -25,6 +25,15 @@ export interface Principal {
   clientScopes?: string[];
   /** Service principals: the properties the client is limited to (platform.api_clients.scope_property_ids); null = all. */
   clientPropertyIds?: string[] | null;
+  /** True when the current token carries MFA evidence of any age (amr/acr): the staff baseline (P0-05). */
+  mfa?: boolean;
+  /**
+   * True when the current token satisfies step-up: MFA evidence with auth_time within 15 minutes, or for an SSO token
+   * a sign-in at the identity provider within 15 minutes (P0-05, INFERRED for SSO).
+   */
+  mfaVerified?: boolean;
+  /** True when the current token came from a federated SSO identity provider. */
+  isSso?: boolean;
 }
 
 export interface RoleGrant {

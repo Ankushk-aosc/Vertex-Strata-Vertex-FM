@@ -8,12 +8,18 @@ export const ERROR_BASE_URI = 'https://errors.vertex.local/';
 /** Codes from ERROR_MODEL.md plus the pagination/filtering/idempotency codes defined in their own docs. */
 export const ERROR_TITLES = {
   MALFORMED_REQUEST: 'Malformed request',
+  METHOD_NOT_ALLOWED: 'Method not allowed',
+  UNSUPPORTED_MEDIA_TYPE: 'Unsupported media type',
   INVALID_CURSOR: 'Invalid cursor',
   UNKNOWN_FILTER: 'Unknown filter',
   UNAUTHENTICATED: 'Authentication required',
   FORBIDDEN: 'Forbidden',
   /** FT-SH-01: the tenant does not license the product whose route was called. */
   PRODUCT_NOT_LICENSED: 'Product not licensed',
+  /** P0-05: a staff account called without MFA evidence in its token. */
+  MFA_REQUIRED: 'Two-step verification required',
+  /** P0-05: a sensitive action needs MFA within the last 15 minutes. */
+  STEP_UP_MFA_REQUIRED: 'Recent two-step verification required',
   NOT_FOUND: 'Not found',
   VERSION_CONFLICT: 'Version conflict',
   IDEMPOTENCY_KEY_REUSED: 'Idempotency key reused',

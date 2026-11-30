@@ -1,0 +1,419 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Vertex data tier for one environment: RDS PostgreSQL 16 (pgvector, forced TLS, encrypted, private), ElastiCache
+  Redis (TLS, auth token, noeviction for BullMQ), S3 buckets for documents and upload quarantine, and every
+  application secret in Secrets Manager. Generated secrets are created here; secrets that come from outside
+  (SMTP relay, Keycloak client secrets, real provider webhook secrets) live in one operator secret that must be
+  filled in before the services start. The application schema is created by migrations, not by this stack.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    why: Stateful resources are kept apart from the services stack so app deploys never touch data.
+    must:
+      - Every stateful resource is Retain on delete and on replacement.
+      - The API connects as app_user (no superuser, no BYPASSRLS); apps/api/scripts/bootstrap-database.mjs creates it.
+
+Parameters:
+  EnvName:
+    Type: String
+    AllowedPattern: '^[a-z][a-z0-9-]{1,19}$'
+  NetworkStack:
+    Type: String
+    Description: Name of the deployed vertex-network stack.
+  DomainName:
+    Type: String
+    AllowedPattern: '^[a-z0-9.-]+\.[a-z]{2,}$'
+    Description: Base domain; the products are served at strata.<domain> and fm.<domain> (upload CORS origins).
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.medium
+  DbAllocatedStorage:
+    Type: Number
+    Default: 50
+    MinValue: 20
+  DbMultiAz:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+    Description: '"true" for production (standby in the second zone).'
+  DbEngineVersion:
+    Type: String
+    Default: '16'
+    Description: PostgreSQL major (RDS picks the default minor). pgvector must be 0.8.x on the chosen minor.
+  DbBackupRetentionDays:
+    Type: Number
+    Default: 7
+    MinValue: 1
+    MaxValue: 35
+  CacheNodeType:
+    Type: String
+    Default: cache.t4g.small
+  CacheReplicas:
+    Type: Number
+    AllowedValues: [1, 2]
+    Default: 1
+    Description: 2 = primary plus replica with automatic failover (production).
+
+Conditions:
+  CacheFailover: !Equals [!Ref CacheReplicas, 2]
+
+Resources:
+  # ---- Secrets ---------------------------------------------------------------------------------------------------
+  # Generated passwords exclude punctuation so they can be placed in connection URLs without escaping.
+  MigratorPassword:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Postgres password of the migrator role (migration task only)
+      GenerateSecretString: { PasswordLength: 40, ExcludePunctuation: true }
+  AppUserPassword:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Postgres password of app_user (API and worker; RLS applies)
+      GenerateSecretString: { PasswordLength: 40, ExcludePunctuation: true }
+  KeycloakDbPassword:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Postgres password of the keycloak role (its own keycloak database)
+      GenerateSecretString: { PasswordLength: 40, ExcludePunctuation: true }
+  KeycloakAdminPassword:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Keycloak bootstrap admin password (first start only; replace with a named admin)
+      GenerateSecretString: { PasswordLength: 32, ExcludePunctuation: true }
+  RedisAuthToken:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: ElastiCache auth token
+      GenerateSecretString: { PasswordLength: 64, ExcludePunctuation: true }
+  CursorSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: CURSOR_SECRET (HMAC for pagination cursors)
+      GenerateSecretString: { PasswordLength: 48, ExcludePunctuation: true }
+  LocalMasterKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Envelope-encryption key for sensitive columns. The code has no KMS path yet (KMS_KEY_ID is not read).
+        must: [Never rotate without re-encrypting existing data; losing it loses the encrypted fields.]
+    Properties:
+      Description: LOCAL_MASTER_KEY (application envelope encryption)
+      GenerateSecretString: { PasswordLength: 48, ExcludePunctuation: true }
+  PaylinkSigningKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: PAYLINK_SIGNING_KEY (owner pay-link tokens)
+      GenerateSecretString: { PasswordLength: 48, ExcludePunctuation: true }
+  PaymentsWebhookSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Generated value works with the demo mocks; with a real provider, put the provider-issued value here and redeploy the services.
+    Properties:
+      Description: PAYMENTS_WEBHOOK_SECRET (provider webhook shared secret)
+      GenerateSecretString: { PasswordLength: 48, ExcludePunctuation: true }
+  CollectionsWebhookSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Generated value works with the demo mocks; with a real provider, put the provider-issued value here and redeploy the services.
+    Properties:
+      Description: COLLECTIONS_WEBHOOK_SECRET (provider webhook shared secret)
+      GenerateSecretString: { PasswordLength: 48, ExcludePunctuation: true }
+  ResidentAppWebhookSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Generated value works with the demo mocks; with a real provider, put the provider-issued value here and redeploy the services.
+    Properties:
+      Description: RESIDENT_APP_WEBHOOK_SECRET (provider webhook shared secret)
+      GenerateSecretString: { PasswordLength: 48, ExcludePunctuation: true }
+  OperatorSecrets:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Values only an operator can supply. The placeholders make the API refuse to start until they are set.
+        must: [Never commit the real values; set them with put-secret-value (docs/13-devops/AWS_DEPLOYMENT.md).]
+    Properties:
+      Description: >-
+        Operator-supplied: SMTP_URL (SES smtps URL), KEYCLOAK_ADMIN_CLIENT_SECRET, MOCK_RESIDENT_CLIENT_SECRET,
+        ANTHROPIC_API_KEY (empty = AI off)
+      SecretString: '{"SMTP_URL":"SET-ME","KEYCLOAK_ADMIN_CLIENT_SECRET":"SET-ME","MOCK_RESIDENT_CLIENT_SECRET":"SET-ME","ANTHROPIC_API_KEY":""}'
+
+  # ---- PostgreSQL ------------------------------------------------------------------------------------------------
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Vertex isolated data subnets
+      SubnetIds: !Split [',', !ImportValue { 'Fn::Sub': '${NetworkStack}-DataSubnets' }]
+  DbParameters:
+    Type: AWS::RDS::DBParameterGroup
+    Properties:
+      Description: Vertex PostgreSQL 16
+      Family: postgres16
+      Parameters:
+        rds.force_ssl: '1'
+        log_min_duration_statement: '1000'
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: One instance holds the application database (vertex) and Keycloak's own database (keycloak).
+        must:
+          - Private only, TLS forced, storage encrypted, deletion protection on.
+          - The master user is for bootstrap only; the API never connects with it.
+    Properties:
+      Engine: postgres
+      EngineVersion: !Ref DbEngineVersion
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: !Ref DbAllocatedStorage
+      MaxAllocatedStorage: 500
+      StorageType: gp3
+      StorageEncrypted: true
+      MultiAZ: !Ref DbMultiAz
+      DBName: vertex
+      MasterUsername: vertex_admin
+      ManageMasterUserPassword: true
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      DBParameterGroupName: !Ref DbParameters
+      VPCSecurityGroups: [!ImportValue { 'Fn::Sub': '${NetworkStack}-DatabaseSecurityGroup' }]
+      PubliclyAccessible: false
+      BackupRetentionPeriod: !Ref DbBackupRetentionDays
+      CopyTagsToSnapshot: true
+      DeletionProtection: true
+      AutoMinorVersionUpgrade: true
+      EnableCloudwatchLogsExports: [postgresql]
+      EnablePerformanceInsights: true
+      CACertificateIdentifier: rds-ca-rsa2048-g1
+
+  # ---- Redis -----------------------------------------------------------------------------------------------------
+  CacheSubnetGroup:
+    Type: AWS::ElastiCache::SubnetGroup
+    Properties:
+      Description: Vertex isolated data subnets
+      SubnetIds: !Split [',', !ImportValue { 'Fn::Sub': '${NetworkStack}-DataSubnets' }]
+  CacheParameters:
+    Type: AWS::ElastiCache::ParameterGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        must: [maxmemory-policy noeviction. BullMQ jobs and the outbox relay must never be evicted.]
+    Properties:
+      CacheParameterGroupFamily: redis7
+      Description: Vertex Redis (BullMQ)
+      Properties:
+        maxmemory-policy: noeviction
+  Cache:
+    Type: AWS::ElastiCache::ReplicationGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Queues, outbox relay and shared rate-limit counters. The API reaches it with rediss://:<token>@host.
+    Properties:
+      ReplicationGroupDescription: !Sub 'Vertex ${EnvName} queues and rate limits'
+      Engine: redis
+      EngineVersion: '7.1'
+      CacheNodeType: !Ref CacheNodeType
+      NumCacheClusters: !Ref CacheReplicas
+      AutomaticFailoverEnabled: !If [CacheFailover, true, false]
+      MultiAZEnabled: !If [CacheFailover, true, false]
+      CacheParameterGroupName: !Ref CacheParameters
+      CacheSubnetGroupName: !Ref CacheSubnetGroup
+      SecurityGroupIds: [!ImportValue { 'Fn::Sub': '${NetworkStack}-CacheSecurityGroup' }]
+      TransitEncryptionEnabled: true
+      AtRestEncryptionEnabled: true
+      AuthToken: !Sub '{{resolve:secretsmanager:${RedisAuthToken}}}'
+      SnapshotRetentionLimit: 1
+      AutoMinorVersionUpgrade: true
+
+  # ---- S3 --------------------------------------------------------------------------------------------------------
+  AccessLogsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Server access logs of the document and quarantine buckets.
+    Properties:
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules: [{ Id: expire-logs, Status: Enabled, ExpirationInDays: 365, NoncurrentVersionExpiration: { NoncurrentDays: 30 } }]
+  AccessLogsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AccessLogsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt AccessLogsBucket.Arn, !Sub '${AccessLogsBucket.Arn}/*']
+            Condition: { Bool: { 'aws:SecureTransport': 'false' } }
+          - Sid: AllowServerAccessLogs
+            Effect: Allow
+            Principal: { Service: logging.s3.amazonaws.com }
+            Action: 's3:PutObject'
+            Resource: !Sub '${AccessLogsBucket.Arn}/*'
+            Condition: { StringEquals: { 'aws:SourceAccount': !Ref 'AWS::AccountId' } }
+
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: S3_BUCKET_DOCS. Clean documents after the ClamAV scan; downloads use short-lived presigned GET URLs.
+        must: [Never public. Versioned so a deleted or overwritten document can be recovered.]
+    Properties:
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      VersioningConfiguration: { Status: Enabled }
+      LoggingConfiguration: { DestinationBucketName: !Ref AccessLogsBucket, LogFilePrefix: documents/ }
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [GET, HEAD]
+            AllowedOrigins: [!Sub 'https://strata.${DomainName}', !Sub 'https://fm.${DomainName}']
+            AllowedHeaders: ['*']
+            MaxAge: 3000
+  DocumentsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DocumentsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt DocumentsBucket.Arn, !Sub '${DocumentsBucket.Arn}/*']
+            Condition: { Bool: { 'aws:SecureTransport': 'false' } }
+
+  QuarantineBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: >-
+          S3_BUCKET_QUARANTINE. Browsers PUT uploads here with a presigned URL (hence CORS for the two product
+          origins); the API scans them and copies clean files to the documents bucket.
+        must: [Never public. Objects expire after 7 days (abandoned or rejected uploads).]
+    Properties:
+      OwnershipControls: { Rules: [{ ObjectOwnership: BucketOwnerEnforced }] }
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 } }] }
+      VersioningConfiguration: { Status: Enabled }
+      LoggingConfiguration: { DestinationBucketName: !Ref AccessLogsBucket, LogFilePrefix: quarantine/ }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: expire-unscanned, Status: Enabled, ExpirationInDays: 7, NoncurrentVersionExpiration: { NoncurrentDays: 1 }, AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 } }
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [PUT]
+            AllowedOrigins: [!Sub 'https://strata.${DomainName}', !Sub 'https://fm.${DomainName}']
+            AllowedHeaders: ['*']
+            MaxAge: 3000
+  QuarantineBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref QuarantineBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt QuarantineBucket.Arn, !Sub '${QuarantineBucket.Arn}/*']
+            Condition: { Bool: { 'aws:SecureTransport': 'false' } }
+
+Outputs:
+  DbHost:
+    Value: !GetAtt Database.Endpoint.Address
+    Export: { Name: !Sub '${AWS::StackName}-DbHost' }
+  DbMasterSecretArn:
+    Value: !GetAtt Database.MasterUserSecret.SecretArn
+    Export: { Name: !Sub '${AWS::StackName}-DbMasterSecretArn' }
+  DbInstanceId:
+    Value: !Ref Database
+    Export: { Name: !Sub '${AWS::StackName}-DbInstanceId' }
+  CacheHost:
+    Value: !GetAtt Cache.PrimaryEndPoint.Address
+    Export: { Name: !Sub '${AWS::StackName}-CacheHost' }
+  DocumentsBucket:
+    Value: !Ref DocumentsBucket
+    Export: { Name: !Sub '${AWS::StackName}-DocumentsBucket' }
+  QuarantineBucket:
+    Value: !Ref QuarantineBucket
+    Export: { Name: !Sub '${AWS::StackName}-QuarantineBucket' }
+  MigratorPasswordArn:
+    Value: !Ref MigratorPassword
+    Export: { Name: !Sub '${AWS::StackName}-MigratorPasswordArn' }
+  AppUserPasswordArn:
+    Value: !Ref AppUserPassword
+    Export: { Name: !Sub '${AWS::StackName}-AppUserPasswordArn' }
+  KeycloakDbPasswordArn:
+    Value: !Ref KeycloakDbPassword
+    Export: { Name: !Sub '${AWS::StackName}-KeycloakDbPasswordArn' }
+  KeycloakAdminPasswordArn:
+    Value: !Ref KeycloakAdminPassword
+    Export: { Name: !Sub '${AWS::StackName}-KeycloakAdminPasswordArn' }
+  RedisAuthTokenArn:
+    Value: !Ref RedisAuthToken
+    Export: { Name: !Sub '${AWS::StackName}-RedisAuthTokenArn' }
+  CursorSecretArn:
+    Value: !Ref CursorSecret
+    Export: { Name: !Sub '${AWS::StackName}-CursorSecretArn' }
+  LocalMasterKeyArn:
+    Value: !Ref LocalMasterKey
+    Export: { Name: !Sub '${AWS::StackName}-LocalMasterKeyArn' }
+  PaylinkSigningKeyArn:
+    Value: !Ref PaylinkSigningKey
+    Export: { Name: !Sub '${AWS::StackName}-PaylinkSigningKeyArn' }
+  PaymentsWebhookSecretArn:
+    Value: !Ref PaymentsWebhookSecret
+    Export: { Name: !Sub '${AWS::StackName}-PaymentsWebhookSecretArn' }
+  CollectionsWebhookSecretArn:
+    Value: !Ref CollectionsWebhookSecret
+    Export: { Name: !Sub '${AWS::StackName}-CollectionsWebhookSecretArn' }
+  ResidentAppWebhookSecretArn:
+    Value: !Ref ResidentAppWebhookSecret
+    Export: { Name: !Sub '${AWS::StackName}-ResidentAppWebhookSecretArn' }
+  OperatorSecretsArn:
+    Value: !Ref OperatorSecrets
+    Export: { Name: !Sub '${AWS::StackName}-OperatorSecretsArn' }

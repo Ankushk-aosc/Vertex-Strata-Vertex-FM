@@ -2,7 +2,7 @@
  * Shared platform behaviour used by both product apps (VX-060): sign-in and deep links, licence and permission
  * aware menu, product-licence gate, link to the other product, runtime config, API client.
  */
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from './api';
@@ -60,6 +60,94 @@ describe('product shell', () => {
     expect(screen.getByRole('link', { name: 'Go to Vertex FM' }).getAttribute('href')).toBe('https://fm.vertex.test/app');
   });
 
+  it('UI_CONSOLIDATION: skip link, breadcrumb for the current page, and a mobile menu that opens and closes with Escape', async () => {
+    renderProduct(TEST_PRODUCT, '/app/strata/arrears', fakeAuth({ accessToken: 'tok', expired: false }), meApi(meFixture(['strata'], PERMS)));
+    await screen.findByRole('complementary', { name: 'Main navigation' });
+    expect(screen.getByRole('link', { name: 'Skip to main content' }).getAttribute('href')).toBe('#main-content');
+    expect(document.getElementById('main-content')).toBeTruthy();
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(crumbs).getByText('Arrears').getAttribute('aria-current')).toBe('page');
+    expect(within(crumbs).getByText('Strata')).toBeTruthy();
+
+    const open = screen.getByRole('button', { name: 'Open menu' });
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    expect(open.getAttribute('aria-controls')).toBe('main-navigation');
+    fireEvent.click(open);
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(open.getAttribute('aria-expanded')).toBe('false'));
+  });
+
+  it('shows the unread count as a badge and in the accessible status, and sign-out stays a button', async () => {
+    const fetchImpl = jsonFetch((req) => {
+      const url = req.url.replace('https://api.vertex.test/api/v1', '');
+      if (url === '/me') return ok(meFixture(['strata'], PERMS));
+      if (url === '/notifications/unread-count') return ok({ unread: 3 });
+      return ok({});
+    });
+    renderProduct(TEST_PRODUCT, '/app', fakeAuth({ accessToken: 'tok', expired: false }), fetchImpl);
+    const status = await screen.findByRole('status', { name: 'Notifications: 3 unread' });
+    expect(status.textContent).toBe('3');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  it('BACKEND_AUDIT B13: the emailed invite link accepts the invite without a session, then offers sign-in', async () => {
+    const sent: unknown[] = [];
+    const fetchImpl = jsonFetch(((async (req: Request) => {
+      if (req.url.endsWith('/identity/invites/accept') && req.method === 'POST') {
+        sent.push(await req.json());
+        return ok({ accepted: true, userId: 'u1', membershipId: 'm1', tenantId: 't1' });
+      }
+      return new Response(null, { status: 404 });
+    }) as unknown) as (req: Request) => Response);
+    renderProduct(TEST_PRODUCT, '/invite/accept?token=tok_abcdefghijklmnop', fakeAuth(null), fetchImpl);
+    expect(await screen.findByText('Invitation accepted. Sign in to get started.')).toBeTruthy();
+    expect(sent).toEqual([{ token: 'tok_abcdefghijklmnop' }]);
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login?returnTo=%2Fapp');
+  });
+
+  it.each([
+    [409, 'This invitation has already been used. Sign in to continue.'],
+    [410, 'This invitation has expired. Ask your administrator to send a new one.'],
+    [404, 'We couldn’t find this invitation. Check the link, or ask your administrator to send a new one.'],
+  ])('BACKEND_AUDIT B13: an invite answered %i shows a clear message', async (status, message) => {
+    const fetchImpl = jsonFetch(() => new Response(JSON.stringify({ title: 'x', status }), { status, headers: { 'content-type': 'application/problem+json' } }));
+    renderProduct(TEST_PRODUCT, '/invite/accept?token=tok_abcdefghijklmnop', fakeAuth(null), fetchImpl);
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+  });
+
+  it('P0-05: a staff user without two-step verification is sent to set it up, and comes back to the same page', async () => {
+    const fetchImpl = jsonFetch((req) => {
+      const url = req.url.replace('https://api.vertex.test/api/v1', '');
+      if (url === '/me') return ok(meFixture(['strata'], PERMS));
+      return new Response(JSON.stringify({ title: 'Two-step verification required', status: 403, code: 'MFA_REQUIRED' }), { status: 403, headers: { 'content-type': 'application/problem+json' } });
+    });
+    const auth = fakeAuth({ accessToken: 'tok', expired: false });
+    const { history } = renderProduct(TEST_PRODUCT, '/app/strata/arrears?status=open', auth, fetchImpl);
+    expect(await screen.findByRole('heading', { name: 'Two-step verification is required' })).toBeTruthy();
+    expect(history.location.pathname).toBe('/mfa');
+    fireEvent.click(screen.getByRole('button', { name: 'Set up authenticator app' }));
+    expect(auth.verify).toHaveBeenCalledWith('/app/strata/arrears?status=open', 'enrol');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in again with authenticator' }));
+    expect(auth.verify).toHaveBeenLastCalledWith('/app/strata/arrears?status=open', 'verify');
+  });
+
+  it('P0-05: a sensitive action without recent verification asks the user to sign in again (no enrolment offer)', async () => {
+    const auth = fakeAuth({ accessToken: 'tok', expired: false });
+    renderProduct(TEST_PRODUCT, '/mfa?reason=step-up&returnTo=%2Fapp%2Fstrata%2Fpayment-batches', auth, jsonFetch(() => ok({})));
+    expect(await screen.findByRole('heading', { name: 'Confirm it’s you' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Set up authenticator app' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in again with authenticator' }));
+    expect(auth.verify).toHaveBeenCalledWith('/app/strata/payment-batches', 'verify');
+  });
+
+  it('P0-05: the two-step page never sends the user to an outside address', async () => {
+    const auth = fakeAuth({ accessToken: 'tok', expired: false });
+    renderProduct(TEST_PRODUCT, '/mfa?returnTo=https%3A%2F%2Fevil.example', auth, jsonFetch(() => ok({})));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in again with authenticator' }));
+    expect(auth.verify).toHaveBeenCalledWith('/app', 'verify');
+  });
+
   it('calls the API at the configured API_BASE_URL (a different origin from the app)', async () => {
     const fetchImpl = meApi(meFixture(['strata'], PERMS));
     renderProduct(TEST_PRODUCT, '/app', fakeAuth({ accessToken: 'tok', expired: false }), fetchImpl);
@@ -87,6 +175,20 @@ describe('product shell', () => {
     render(<ProductApp definition={TEST_PRODUCT} config={TEST_CONFIG} auth={auth} fetch={meApi(meFixture(['strata'], PERMS))} history={history} />);
     await waitFor(() => expect(history.location.pathname).toBe('/app/strata/arrears'));
     expect(history.location.search).toBe('?status=open');
+  });
+
+  it('QA: a failed sign-in return explains itself and offers a fresh sign-in (no dead end)', async () => {
+    const auth = fakeAuth(null);
+    auth.completeLogin = vi.fn(async () => {
+      throw new Error('No matching state found in storage');
+    });
+    const history = createMemoryHistory({ initialEntries: ['/auth/callback?code=forged&state=forged'] });
+    render(<ProductApp definition={TEST_PRODUCT} config={TEST_CONFIG} auth={auth} fetch={meApi(meFixture(['strata'], PERMS))} history={history} />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('couldn’t finish signing you in');
+    expect(alert.textContent).not.toContain('No matching state');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
+    expect(auth.login).toHaveBeenCalledWith('/app');
   });
 
   it("product areas: public routes need no session, protected ones do", async () => {

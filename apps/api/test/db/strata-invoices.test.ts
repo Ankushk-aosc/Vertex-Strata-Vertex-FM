@@ -6,6 +6,8 @@
  *  - FT-ST-19: the same supplier + invoice number (case-insensitive) is 409 DUPLICATE_INVOICE (BR-ST-13).
  *  - A payment batch with a non-approved invoice or a non-compliant supplier is 422 (BR-ST-16).
  *  - INT-T-04: when one bank payment of a batch fails, its invoice returns to approved; the rest are paid.
+ *  - BACKEND_AUDIT M7 (SM-11): a batch is a draft until a second accountant approves it (the tenant can allow the
+ *    drafter); approval sends it once; a draft can be cancelled; batches are listed and viewed within scope.
  *  - Scheme scope and tenant isolation.
  * The bank is a local fake speaking the mock bank's payables contract (POST /bank/payments).
  */
@@ -26,6 +28,17 @@ const mgr = (method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => h.c
 const acct = (method: 'GET' | 'POST', url: string, body?: unknown, headers?: Record<string, string>) => h.call(method, url, { role: 'strata_accountant', body, headers });
 const q = (text: string, params: unknown[] = []) => asTenant(h.db, t0, text, params);
 const key = () => ({ 'idempotency-key': `batch-${randomUUID()}` });
+/** A second strata accountant (a different user from `acct`), who may approve what `acct` drafted. */
+let approver: { userId: string; token: string };
+const approve = (batchId: string, token = approver.token, headers: Record<string, string> = key()) => h.call('POST', `/strata/payment-batches/${batchId}/approve`, { token, headers });
+/** Draft as `acct`, approve as the second accountant: the old one-step send, now in two steps. */
+async function draftAndApprove(invoiceIds: string[]) {
+  const draft = await acct('POST', '/strata/payment-batches', { invoiceIds }, key());
+  expect(draft.statusCode, draft.body).toBe(201);
+  const sent = await approve(draft.json().id);
+  expect(sent.statusCode, sent.body).toBe(200);
+  return sent;
+}
 
 async function scheme(name: string) {
   const s = (await mgr('POST', '/strata/schemes', { name, registrationNo: `SP-${Math.floor(10000 + Math.random() * 89999)}`, jurisdiction: 'AU-QLD', address: {}, levyFrequency: 'quarterly', firstDueDate: '2026-01-01' })).json();
@@ -77,6 +90,7 @@ beforeAll(async () => {
   process.env.BANK_PROVIDER_URL = `http://127.0.0.1:${(bank.address() as AddressInfo).port}/bank`;
   h = await startHarness({ tenants: 2 });
   t0 = h.tenants[0]!;
+  approver = await h.identity([{ role: 'strata_accountant' }]);
 });
 afterAll(async () => {
   delete process.env.BANK_PROVIDER_URL;
@@ -146,7 +160,12 @@ describe('FT-ST-17/18: approval routing by amount', () => {
 
     const staff = await submit(await codedInvoice(s, sup, 'R3-801', 80_000));
     expect(staff.json()).toMatchObject({ status: 'pending_approval', route: 'staff' });
-    expect((await decide(staff.json().approvalId, { role: 'strata_accountant' })).statusCode).toBe(200);
+    // Segregation of duties (QA-D11, owner sign-off 2026-11-29): the accountant who entered the invoice cannot
+    // approve it; another staff member does.
+    const own = await decide(staff.json().approvalId, { role: 'strata_accountant' });
+    expect(own.statusCode).toBe(403);
+    expect(own.json().code).toBe('SECOND_APPROVER_REQUIRED');
+    expect((await decide(staff.json().approvalId, { token: approver.token })).statusCode).toBe(200);
   });
 
   it('refuses coding to a non-expense account', async () => {
@@ -213,8 +232,7 @@ describe('INT-T-04: per-item bank failure', () => {
     rejectAccounts.add('22220002');
     const sent = bankRequests.length;
 
-    const res = await acct('POST', '/strata/payment-batches', { invoiceIds: [a1, a2, f1] }, key());
-    expect(res.statusCode).toBe(201);
+    const res = await draftAndApprove([a1, a2, f1]);
     expect(res.json()).toMatchObject({ status: 'partially_failed', totalCents: 320_000, count: 3 });
     const byId = Object.fromEntries((res.json().items as Array<{ invoiceId: string; status: string }>).map((i) => [i.invoiceId, i.status]));
     expect(byId).toEqual({ [a1]: 'processed', [a2]: 'processed', [f1]: 'failed' });
@@ -238,9 +256,129 @@ describe('INT-T-04: per-item bank failure', () => {
     // A paid invoice cannot be batched again; the failed one can, once the bank accepts.
     expect((await acct('POST', '/strata/payment-batches', { invoiceIds: [a1] }, key())).statusCode).toBe(422);
     rejectAccounts.delete('22220002');
-    const retry = await acct('POST', '/strata/payment-batches', { invoiceIds: [f1] }, key());
+    const retry = await draftAndApprove([f1]);
     expect(retry.json()).toMatchObject({ status: 'processed', count: 1 });
     expect((await invoiceRow(f1)).status).toBe('paid');
+  });
+});
+
+describe('BACKEND_AUDIT M7: payment batch draft, second approver, cancel', () => {
+  it('a draft sends nothing; its drafter cannot approve it; another accountant sends it once', async () => {
+    const s = await scheme('Batch Approval');
+    const sup = await supplier('Approval Supplier', { accountNo: '33330001' });
+    const i1 = await approved(s, sup, 'BA-1', 110_000);
+    const i2 = await approved(s, sup, 'BA-2', 90_000);
+    const sent = bankRequests.length;
+
+    const draft = await acct('POST', '/strata/payment-batches', { invoiceIds: [i1, i2] }, key());
+    expect(draft.statusCode, draft.body).toBe(201);
+    const id = draft.json().id;
+    expect(draft.json()).toMatchObject({ status: 'draft', totalCents: 200_000, count: 2, createdByMe: true, requiresSecondApprover: true, canApprove: false, submittedAt: null });
+    expect(draft.json().items.map((i: { status: string }) => i.status)).toEqual(['pending', 'pending']);
+    expect(bankRequests.length).toBe(sent); // nothing sent yet
+    expect((await invoiceRow(i1)).status).toBe('scheduled'); // SM-09 approved → scheduled
+    // a scheduled invoice cannot go into another batch
+    expect((await acct('POST', '/strata/payment-batches', { invoiceIds: [i1] }, key())).json().errors[0].code).toBe('INVOICE_NOT_APPROVED');
+
+    // the drafter cannot approve (four eyes)
+    const self = await acct('POST', `/strata/payment-batches/${id}/approve`, undefined, key());
+    expect(self.statusCode).toBe(403);
+    expect(self.json().code).toBe('SECOND_APPROVER_REQUIRED');
+    expect(bankRequests.length).toBe(sent);
+    // the second accountant sees it as approvable
+    expect((await h.call('GET', `/strata/payment-batches/${id}`, { token: approver.token })).json()).toMatchObject({ status: 'draft', createdByMe: false, canApprove: true });
+    expect((await approve(id, approver.token, {})).statusCode).toBe(400); // Idempotency-Key required
+
+    const k = key();
+    const ok = await approve(id, approver.token, k);
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json()).toMatchObject({ status: 'processed', submittedBy: approver.userId, canApprove: false });
+    expect(ok.json().submittedAt).toBeTruthy();
+    expect(bankRequests.length).toBe(sent + 1); // one payment for the supplier
+    expect((await invoiceRow(i2)).status).toBe('paid');
+    // the same key replays; a new key finds it already sent; nothing more reaches the bank
+    expect((await approve(id, approver.token, k)).json().status).toBe('processed');
+    const again = await approve(id);
+    expect(again.statusCode).toBe(409);
+    expect(again.json().code).toBe('INVALID_STATE');
+    expect(bankRequests.length).toBe(sent + 1);
+    const audit = (await q("SELECT after FROM platform.audit_events WHERE entity_id = $1 AND action = 'strata.payment_batch.submit'", [id])).rows;
+    expect(audit).toHaveLength(1);
+    expect(audit[0].after).toMatchObject({ approvedBy: approver.userId, status: 'processed' });
+    expect((await acct('GET', `/strata/schemes/${s.schemeId}/trial-balance`)).json().balanced).toBe(true);
+  });
+
+  it('BR-ST-16 is checked again at approval: a supplier that lapsed since the draft blocks it', async () => {
+    const s = await scheme('Batch Lapse');
+    const sup = await supplier('Lapsing Supplier', { accountNo: '33330002' });
+    const inv = await approved(s, sup, 'BL-1', 120_000);
+    const id = (await acct('POST', '/strata/payment-batches', { invoiceIds: [inv] }, key())).json().id;
+    await q("UPDATE common.suppliers SET compliance_status = 'non_compliant' WHERE id = $1", [sup]);
+    const sent = bankRequests.length;
+    const r = await approve(id);
+    expect(r.statusCode).toBe(422);
+    expect(r.json().errors[0].code).toBe('SUPPLIER_NON_COMPLIANT');
+    expect(bankRequests.length).toBe(sent);
+    expect((await acct('GET', `/strata/payment-batches/${id}`)).json().status).toBe('draft');
+  });
+
+  it('cancels a draft (invoices back to approved, free for a new batch); a sent batch cannot be cancelled', async () => {
+    const s = await scheme('Batch Cancel');
+    const sup = await supplier('Cancel Supplier', { accountNo: '33330003' });
+    const inv = await approved(s, sup, 'BC-1', 130_000);
+    const id = (await acct('POST', '/strata/payment-batches', { invoiceIds: [inv] }, key())).json().id;
+    const c = await acct('POST', `/strata/payment-batches/${id}/cancel`);
+    expect(c.statusCode, c.body).toBe(200);
+    expect(c.json()).toMatchObject({ status: 'cancelled', items: [{ invoiceId: inv, status: 'cancelled' }] });
+    expect(c.json().cancelledAt).toBeTruthy();
+    expect((await invoiceRow(inv)).status).toBe('approved');
+    expect((await approve(id)).statusCode).toBe(409);
+    expect((await acct('POST', `/strata/payment-batches/${id}/cancel`)).statusCode).toBe(409);
+    const next = await draftAndApprove([inv]);
+    expect(next.json().status).toBe('processed');
+    expect((await acct('POST', `/strata/payment-batches/${next.json().id}/cancel`)).statusCode).toBe(409);
+  });
+
+  it('lists and views batches within scope; another tenant, scheme or role gets 404 or 403', async () => {
+    const s = await scheme('Batch List');
+    const other = await scheme('Batch List Other');
+    const sup = await supplier('List Supplier', { accountNo: '33330004' });
+    const mine = (await acct('POST', '/strata/payment-batches', { invoiceIds: [await approved(s, sup, 'BLS-1', 100_000)] }, key())).json().id;
+    const theirs = (await acct('POST', '/strata/payment-batches', { invoiceIds: [await approved(other, sup, 'BLS-2', 100_000)] }, key())).json().id;
+    const drafts = (await acct('GET', '/strata/payment-batches?status=draft')).json().data.map((b: { id: string }) => b.id);
+    expect(drafts).toEqual(expect.arrayContaining([mine, theirs]));
+    expect((await acct('GET', '/strata/payment-batches?status=nope')).statusCode).toBe(422);
+    // a scheme-scoped accountant reaches only batches whose every invoice is in their scheme
+    const scoped = await h.identity([{ role: 'strata_accountant', scopeType: 'scheme', scopeId: s.schemeId }]);
+    expect((await h.call('GET', `/strata/payment-batches/${mine}`, { token: scoped.token })).statusCode).toBe(200);
+    expect((await h.call('GET', `/strata/payment-batches/${theirs}`, { token: scoped.token })).statusCode).toBe(404);
+    expect((await h.call('POST', `/strata/payment-batches/${theirs}/approve`, { token: scoped.token, headers: key() })).statusCode).toBe(404);
+    expect((await h.call('POST', `/strata/payment-batches/${theirs}/cancel`, { token: scoped.token })).statusCode).toBe(404);
+    const listed = (await h.call('GET', '/strata/payment-batches', { token: scoped.token })).json().data.map((b: { id: string }) => b.id);
+    expect(listed).toContain(mine);
+    expect(listed).not.toContain(theirs);
+    // roles without strata.payment_batch.submit (the manager approves invoices, not payments)
+    for (const role of ['strata_manager', 'committee_member', 'owner', 'auditor']) expect((await h.call('GET', '/strata/payment-batches', { role })).statusCode, role).toBe(403);
+    // tenant isolation: A → B and B → A
+    expect((await h.call('GET', `/strata/payment-batches/${mine}`, { role: 'strata_accountant', tenant: 1 })).statusCode).toBe(404);
+    expect((await h.call('POST', `/strata/payment-batches/${mine}/approve`, { role: 'strata_accountant', tenant: 1, headers: key() })).statusCode).toBe(404);
+    expect((await h.call('GET', '/strata/payment-batches', { role: 'strata_accountant', tenant: 1 })).body).not.toContain(mine);
+    expect((await asTenant(h.db, h.tenants[1]!, 'SELECT count(*)::int AS n FROM strata.payment_batches WHERE id = $1', [mine])).rows[0].n).toBe(0);
+  });
+
+  it('a tenant that switches the second approver off lets the drafter approve', async () => {
+    await q(`UPDATE platform.tenants SET settings = settings || '{"payments":{"requireSecondApprover":false}}'::jsonb WHERE id = $1`, [t0]);
+    try {
+      const s = await scheme('Batch Solo');
+      const sup = await supplier('Solo Supplier', { accountNo: '33330005' });
+      const id = (await acct('POST', '/strata/payment-batches', { invoiceIds: [await approved(s, sup, 'BS-1', 100_000)] }, key())).json();
+      expect(id).toMatchObject({ requiresSecondApprover: false, canApprove: true });
+      const r = await acct('POST', `/strata/payment-batches/${id.id}/approve`, undefined, key());
+      expect(r.statusCode, r.body).toBe(200);
+      expect(r.json().status).toBe('processed');
+    } finally {
+      await q(`UPDATE platform.tenants SET settings = settings - 'payments' WHERE id = $1`, [t0]);
+    }
   });
 });
 

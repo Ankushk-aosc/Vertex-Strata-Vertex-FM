@@ -21,9 +21,9 @@ concurrency:
 
 jobs:
   gates:
-    name: lint · generated files
+    name: lint · typecheck · generated · test
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -33,8 +33,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm typecheck
       # Generated files (OpenAPI types, RBAC catalogue) must match their source documents.
       - run: pnpm generated:check
+      - run: pnpm test
 
   secrets:
     name: gitleaks

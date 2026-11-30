@@ -23,6 +23,42 @@ export interface AccessTokenClaims extends JWTPayload {
   email_verified?: boolean;
   /** Keycloak sets `typ: "Bearer"` on access tokens and `"ID"` on ID tokens. */
   typ?: string;
+  /** Authentication Methods References (e.g. ['pwd', 'otp'] or ['sso']). */
+  amr?: string[];
+  /** Authentication Context Class Reference (e.g. 'aal2', 'urn:keycloak:acr:mfa'). */
+  acr?: string;
+  /** Unix timestamp (seconds) when the user last authenticated / completed MFA. */
+  auth_time?: number;
+  /** Keycloak identity provider alias when brokered from an external IdP (e.g. 'corp-idp'). */
+  identity_provider?: string;
+  idp?: string;
+}
+
+const MFA_AMR = new Set(['otp', 'mfa', 'hwk', 'swk', 'webauthn', 'totp']);
+const STEP_UP_MAX_AGE_SECONDS = 900; // 15 minutes
+
+/** True when the token came from a federated SSO identity provider rather than a local password. */
+export function isSsoToken(claims: AccessTokenClaims): boolean {
+  if (typeof claims.identity_provider === 'string' && claims.identity_provider.length > 0) return true;
+  if (typeof claims.idp === 'string' && claims.idp.length > 0) return true;
+  return Array.isArray(claims.amr) && claims.amr.includes('sso');
+}
+
+/** True when the token carries MFA evidence (amr otp/mfa/webauthn/..., or an MFA acr), of any age. */
+export function hasMfa(claims: AccessTokenClaims): boolean {
+  const hasAmr = Array.isArray(claims.amr) && claims.amr.some((m) => MFA_AMR.has(m));
+  const hasAcr = typeof claims.acr === 'string' && /mfa|aal2|otp/i.test(claims.acr);
+  return hasAmr || hasAcr;
+}
+
+/** True when the user authenticated within the step-up window (15 min). A token without auth_time is never fresh. */
+export function isFreshAuth(claims: AccessTokenClaims, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
+  return typeof claims.auth_time === 'number' && nowSeconds - claims.auth_time <= STEP_UP_MAX_AGE_SECONDS;
+}
+
+/** True when the token carries MFA evidence within the step-up freshness window (15 min, auth_time required). */
+export function hasStepUpMfa(claims: AccessTokenClaims, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
+  return hasMfa(claims) && isFreshAuth(claims, nowSeconds);
 }
 
 /**

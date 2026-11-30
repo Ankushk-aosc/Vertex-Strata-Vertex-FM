@@ -1,8 +1,7 @@
 /** Vertex Strata app: only Strata (and shared) navigation and routes, shared sign-in and tenant, link to FM. */
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
-import { fakeAuth, jsonFetch, meApi, meFixture, ok, renderProduct } from '@vertex/web-platform/testing';
-const API = 'https://api.vertex.test/api/v1';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fakeAuth, jsonFetch, meApi, meFixture, ok, renderProduct, apiPath } from '@vertex/web-platform/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { strataProduct } from './product';
 
 afterEach(cleanup);
@@ -28,8 +27,11 @@ describe('Vertex Strata app', () => {
 
   it('owns the owner portal (protected) and pay links (public)', async () => {
     const auth = fakeAuth(null);
-    renderProduct(strataProduct, '/pay/tok123', auth, meApi(meFixture(['strata'], [])));
-    expect(await screen.findByRole('heading', { name: 'Pay levy' })).toBeTruthy();
+    // No session: the pay page still loads (the token authorises) and asks the API, which refuses an unknown token.
+    renderProduct(strataProduct, '/pay/tok123', auth, jsonFetch((req) => (apiPath(req) === '/pay/tok123' ? new Response(JSON.stringify({ title: 'Not found', status: 404 }), { status: 404, headers: { 'content-type': 'application/problem+json' } }) : ok({}))));
+    expect(await screen.findByRole('heading', { name: 'Pay your levy' })).toBeTruthy();
+    expect(await screen.findByText('This payment link is invalid or has expired')).toBeTruthy();
+    expect(auth.login).not.toHaveBeenCalled();
     cleanup();
     renderProduct(strataProduct, '/portal', auth, meApi(meFixture(['strata'], [])));
     await waitFor(() => expect(auth.login).toHaveBeenCalledWith('/portal'));
@@ -42,9 +44,11 @@ describe('Vertex Strata app', () => {
 });
 
 describe('Strata dashboard & Aged Debtors (VX-070)', () => {
-  const api = () =>
+  const api = (override?: (req: Request) => Response | undefined) =>
     jsonFetch((req) => {
-      const url = req.url.replace(API, '');
+      const special = override?.(req);
+      if (special) return special;
+      const url = apiPath(req);
       if (url === '/me') return ok(meFixture(['strata'], ['strata.scheme.read', 'strata.report.run']));
       if (url === '/strata/schemes') return ok({ data: [{ id: 's1', name: 'Oceanview', registrationNo: 'SP-7788' }] });
       if (url.startsWith('/strata/dashboard')) {
@@ -86,5 +90,47 @@ describe('Strata dashboard & Aged Debtors (VX-070)', () => {
     expect(await screen.findByRole('heading', { name: 'Aged Debtors' })).toBeTruthy();
     expect(await screen.findByText('Alex Owner')).toBeTruthy();
     expect(screen.getByText(/This report is gross of GST/)).toBeTruthy();
+  });
+
+  it('UX-02: shows each arrears age bucket with its amount, from the API', async () => {
+    renderProduct(strataProduct, '/app/strata/dashboard', session(), api());
+    const bars = await screen.findByRole('list', { name: 'Arrears by age' });
+    const items = within(bars).getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toEqual(['1–30 days$750.00', '31–60 days$0.00', '61–90 days$0.00', '91+ days$0.00']);
+    expect(screen.getByText('1 of 2 lots')).toBeTruthy();
+  });
+
+  it('UX-02: the CSV download asks the API for format=csv and saves what it returns', async () => {
+    const created: Blob[] = [];
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = ((b: Blob) => (created.push(b), 'blob:test')) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = () => undefined;
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const fetchImpl = api((req) =>
+      req.url.includes('/strata/reports/aged-debtors') && req.url.includes('format=csv') ? new Response('Lot,Total\n1,750.00\n', { headers: { 'content-type': 'text/csv' } }) : undefined,
+    );
+    try {
+      renderProduct(strataProduct, '/app/strata/reports', session(), fetchImpl);
+      await screen.findByText('Alex Owner');
+      fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
+      await waitFor(() => expect(created).toHaveLength(1));
+      // The saved Blob may be jsdom's (no text()) or the runtime's own, depending on the Node version.
+      const saved = created[0]!;
+      const text =
+        typeof saved.text === 'function'
+          ? await saved.text()
+          : await new Promise<string>((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result));
+              reader.readAsText(saved);
+            });
+      expect(text).toBe('Lot,Total\n1,750.00\n');
+      expect(click).toHaveBeenCalled();
+    } finally {
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+      click.mockRestore();
+    }
   });
 });

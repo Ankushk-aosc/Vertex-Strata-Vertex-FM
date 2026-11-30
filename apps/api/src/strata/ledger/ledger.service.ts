@@ -13,7 +13,8 @@ import { Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { TenantTransaction } from '../../core/database';
 import { AppError, Errors } from '../../core/errors';
-import { type Tx, currentContext } from '../../core/request-context';
+import { type Principal, type Tx, currentContext } from '../../core/request-context';
+import { GRANTS, type PermissionKey } from '../../auth/rbac/catalog.generated';
 import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
 import { ChangeRecorder } from '../../events/outbox.service';
 
@@ -109,24 +110,22 @@ export class LedgerService {
         .insertInto('strata.journal_entries')
         .values({ id, tenant_id: tenantId, scheme_id: input.schemeId, entry_date: input.entryDate, period, source_type: input.sourceType, source_id: input.sourceId ?? null, memo: input.memo ?? null, reversal_of: input.reversalOf ?? null, posted_by: actor ?? 'system' })
         .execute();
-      await tx
-        .insertInto('strata.ledger_lines')
-        .values(
-          input.lines.map((l) => ({
-            tenant_id: tenantId,
-            journal_entry_id: id,
-            scheme_id: input.schemeId,
-            account_id: accounts.get(l.accountCode)!,
-            fund_id: l.fund ? funds.get(l.fund) ?? null : null,
-            lot_id: l.lotId ?? null,
-            debtor_contact_id: l.debtorContactId ?? null,
-            supplier_id: l.supplierId ?? null,
-            charge_id: l.chargeId ?? null,
-            debit_cents: l.debitCents ?? 0,
-            credit_cents: l.creditCents ?? 0,
-          })),
-        )
-        .execute();
+      const lineRows = input.lines.map((l) => ({
+        tenant_id: tenantId,
+        journal_entry_id: id,
+        scheme_id: input.schemeId,
+        account_id: accounts.get(l.accountCode)!,
+        fund_id: l.fund ? funds.get(l.fund) ?? null : null,
+        lot_id: l.lotId ?? null,
+        debtor_contact_id: l.debtorContactId ?? null,
+        supplier_id: l.supplierId ?? null,
+        charge_id: l.chargeId ?? null,
+        debit_cents: l.debitCents ?? 0,
+        credit_cents: l.creditCents ?? 0,
+      }));
+      for (let i = 0; i < lineRows.length; i += 500) {
+        await tx.insertInto('strata.ledger_lines').values(lineRows.slice(i, i + 500)).execute();
+      }
     } catch (e) {
       const err = e as PgError;
       if (err.message?.includes('PERIOD_CLOSED')) throw new AppError(409, 'PERIOD_CLOSED', { detail: 'The period is closed' });
@@ -290,6 +289,27 @@ export class LedgerService {
     return { schemeId, month: period, status: 'closed' as const };
   }
 
+  // ---------------------------------------------------------------- route scope
+
+  /**
+   * BRD SF-05: the scheme must be in the caller's assignment scope for `permission` (scheme-level money is staff
+   * work, so lot and "own" scope do not count); 404 otherwise, before any state is read or changed. Called by the
+   * ledger routes only: post() and reverse() are also used by levy runs, receipts and invoices, whose own services
+   * check scope, so they stay unfiltered.
+   */
+  async schemeInReach(schemeId: string, permission: PermissionKey) {
+    const scope = scopeOf(currentContext()?.principal, permission);
+    const scheme = await this.tx.selectFrom('strata.schemes').select('id').where('id', '=', schemeId).where('deleted_at', 'is', null).where((eb) => scopeWhere(eb, { ...scope, lotIds: [], ownLotsOf: undefined }, { scheme: 'id' })).executeTakeFirst();
+    if (!scheme) throw Errors.notFound();
+  }
+
+  /** The scheme of a journal entry in the caller's reach for `permission` (404 otherwise). */
+  async entryInReach(entryId: string, permission: PermissionKey) {
+    const entry = await this.tx.selectFrom('strata.journal_entries').select('scheme_id').where('id', '=', entryId).executeTakeFirst();
+    if (!entry) throw Errors.notFound();
+    await this.schemeInReach(entry.scheme_id as string, permission);
+  }
+
   // ---------------------------------------------------------------- queries
 
   /** Trial balance as at a date (RPT-ST-04): per account DR/CR totals; total DR = total CR. */
@@ -329,7 +349,9 @@ export class LedgerService {
   async lotLedger(lotId: string, from?: string, to?: string) {
     const tx = this.tx;
     // RBAC-N01: an owner reaches only their own lots' ledgers (strata.ledger.read "O(lot)"); others are 404.
-    const scope = scopeOf(currentContext()?.principal, 'strata.ledger.read');
+    // QA-D13 / BR-ST-20: the committee's grant is "scheme summary" (fund balances, reports), not individual lot
+    // ledgers, so it does not count here; a committee member who owns a lot still reaches that lot as its owner.
+    const scope = scopeOf(withoutSummaryGrants(currentContext()?.principal), 'strata.ledger.read');
     const lot = await tx.selectFrom('strata.lots').select(['id', 'scheme_id']).where('id', '=', lotId).where('deleted_at', 'is', null).where((eb) => scopeWhere(eb, scope, { scheme: 'scheme_id', lot: 'id' })).executeTakeFirst();
     if (!lot) throw Errors.notFound();
     const base = tx
@@ -386,4 +408,14 @@ export function ledgerType(source: SourceType): 'levy' | 'sundry' | 'penalty' | 
     default:
       return 'fee';
   }
+}
+
+/**
+ * The principal without the role assignments whose strata.ledger.read grant is the committee's "scheme summary"
+ * (RBAC.md; BR-ST-20). Used where a lot's individual ledger is read.
+ */
+function withoutSummaryGrants(p: Principal | undefined): Principal | undefined {
+  if (!p) return p;
+  const grants = GRANTS as Record<string, Partial<Record<string, { access: string; note?: string | null }>>>;
+  return { ...p, roles: (p.roles ?? []).filter((a) => grants[a.role]?.['strata.ledger.read']?.note !== 'scheme summary') };
 }

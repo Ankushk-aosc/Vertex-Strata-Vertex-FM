@@ -9,6 +9,7 @@ import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/bootstrap';
 import { LogCapture } from '../support/log-capture';
+import { assertResponseContract, attachResponseContract } from '../support/response-contract';
 import { type TestIdentity, type TestIssuer, addMembership, asTenant, createActiveTenant, createIdentity, startTestIssuer } from '../support/test-issuer';
 import { connectAsApp } from './helpers';
 
@@ -52,12 +53,14 @@ beforeAll(async () => {
   process.env.OIDC_JWKS_URL = issuer.jwksUrl;
   process.env.AUTH_ROLE_CACHE_SECONDS = String(ROLE_CACHE_SECONDS);
   app = await createApp({ logDestination: new LogCapture() });
+  attachResponseContract(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 });
 
 afterAll(async () => {
   await app?.close();
+  assertResponseContract();
   for (const t of tenants) {
     await asTenant(db, t, 'DELETE FROM platform.role_assignments').catch(() => undefined);
     await asTenant(db, t, 'DELETE FROM platform.memberships').catch(() => undefined);

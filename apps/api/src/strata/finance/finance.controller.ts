@@ -14,14 +14,19 @@ import { APP_CONFIG } from '../../core/config.module';
 import { DB, TenantTransaction } from '../../core/database';
 import { Errors } from '../../core/errors';
 import type { Db } from '../../core/request-context';
+import { Idempotent } from '../../core/idempotency';
 import { ZodPipe } from '../../core/validation';
 import { NotificationsModule } from '../../platform/notifications/notifications.controller';
 import { LedgerService } from '../ledger/ledger.service';
+import { PortalController } from '../portal/portal.controller';
+import { CHECKOUT, PortalService } from '../portal/portal.service';
+import { MAX_TRANSACTION_CENTS } from '../../core/money-limits';
 import { BankService } from './bank.service';
 import { FinanceService, verifyPayToken } from './finance.service';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const money = z.object({ amountCents: z.number().int().positive(), currency: z.string().regex(/^[A-Z]{3}$/).optional() }).strict();
+// Receipts and sundry charges: at most MAX_TRANSACTION_CENTS each (QA-D10).
+const money = z.object({ amountCents: z.number().int().positive().max(MAX_TRANSACTION_CENTS), currency: z.string().regex(/^[A-Z]{3}$/).optional() }).strict();
 const lineSchema = z.object({ fund: z.enum(['admin', 'capital_works']), accountCode: z.string().regex(/^\d{4}$/), amountCents: z.number().int().min(0), note: z.string().max(200).optional() }).strict();
 const budgetSchema = z.object({ fiscalYear: z.number().int().min(2000).max(2100), lines: z.array(lineSchema).max(200).optional() }).strict();
 const linesSchema = z.object({ lines: z.array(lineSchema).max(200) }).strict();
@@ -132,6 +137,7 @@ export class FinanceController {
 
   @Post('charges')
   @Permission('strata.levy.issue')
+  @Idempotent({ ttlHours: 168 })
   sundry(@Body(new ZodPipe(sundrySchema)) body: z.infer<typeof sundrySchema>) {
     return this.tenantTx.run(() => this.finance.createSundry({ ...body, amountCents: body.amount.amountCents }));
   }
@@ -139,6 +145,7 @@ export class FinanceController {
   // ---- payments
   @Post('payments')
   @Permission('strata.payment.create')
+  @Idempotent({ ttlHours: 168 })
   receipt(@Body(new ZodPipe(receiptSchema)) body: z.infer<typeof receiptSchema>) {
     return this.tenantTx.run(async () => (await this.finance.manualReceipt({ ...body, amountCents: body.amount.amountCents })).payment);
   }
@@ -256,8 +263,9 @@ export class LevyRunJob {
 
 @Module({
   imports: [NotificationsModule],
-  controllers: [FinanceController, PayLinkController],
-  providers: [LedgerService, FinanceService, BankService, PaymentsProvider, LevyRunJob],
+  // The owner portal (BACKEND_AUDIT M6) shares the pay-link charge rules and the payments provider.
+  controllers: [FinanceController, PayLinkController, PortalController],
+  providers: [LedgerService, FinanceService, BankService, PaymentsProvider, LevyRunJob, PortalService, { provide: CHECKOUT, useExisting: PaymentsProvider }],
   exports: [FinanceService, BankService, LevyRunJob],
 })
 export class FinanceModule {}

@@ -25,7 +25,13 @@ printf '%s' "$OIDC_REALM" | grep -Eq '^[A-Za-z0-9_-]+$' || fail "OIDC_REALM is i
 origin_of() { printf '%s' "$1" | sed -E 's|^(https?://[^/?]+).*$|\1|'; }
 API_ORIGIN="$(origin_of "$API_BASE_URL")"
 AUTH_ORIGIN="$(origin_of "$AUTH_BASE_URL")"
-sed -e "s#@API_ORIGIN@#${API_ORIGIN}#g" -e "s#@AUTH_ORIGIN@#${AUTH_ORIGIN}#g" /etc/nginx/vertex/default.conf.template > /etc/nginx/conf.d/default.conf
+# Optional: the object-storage origin browsers upload documents to with the API's presigned PUT URL (in AWS
+# https://s3.<region>.amazonaws.com). Without it the CSP blocks uploads whenever storage is not the API's origin.
+STORAGE_ORIGIN="${STORAGE_ORIGIN:-}"
+if [ -n "$STORAGE_ORIGIN" ]; then
+  printf '%s' "$STORAGE_ORIGIN" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?$' || fail "STORAGE_ORIGIN must be an origin such as https://s3.ap-southeast-2.amazonaws.com"
+fi
+sed -e "s#@API_ORIGIN@#${API_ORIGIN}#g" -e "s#@AUTH_ORIGIN@#${AUTH_ORIGIN}#g" -e "s# @STORAGE_ORIGIN@#${STORAGE_ORIGIN:+ $STORAGE_ORIGIN}#g" /etc/nginx/vertex/default.conf.template > /etc/nginx/conf.d/default.conf
 
 cat > /usr/share/nginx/html/config.js <<CONFIG
 window.__VERTEX_CONFIG__ = {"apiBaseUrl":"${API_BASE_URL}","authBaseUrl":"${AUTH_BASE_URL}","oidcRealm":"${OIDC_REALM}","oidcClientId":"${OIDC_CLIENT_ID}","strataAppUrl":"${STRATA_APP_URL}","fmAppUrl":"${FM_APP_URL}"};

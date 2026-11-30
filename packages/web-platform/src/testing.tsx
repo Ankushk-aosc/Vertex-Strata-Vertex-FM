@@ -16,22 +16,23 @@ export const TEST_CONFIG: Pick<RuntimeConfig, 'apiBaseUrl' | 'appUrls'> = {
 export function meFixture(products: string[], permissions: string[], roles = [{ role: 'strata_manager', scopeType: 'tenant', scopeId: null }]): Me {
   return {
     user: { id: 'u1', name: 'Sam Manager', email: 'sam@example.test' },
-    tenant: { id: 't1', name: 'Harbour Strata', products },
+    tenant: { id: 't1', name: 'Harbour Strata', products, currency: 'AUD' },
     membershipId: 'm1',
     roles,
     permissions,
     tenants: [
-      { id: 't1', name: 'Harbour Strata', slug: 'harbour', products },
-      { id: 't2', name: 'Other Co', slug: 'other', products: ['fm'] },
+      { id: 't1', name: 'Harbour Strata', slug: 'harbour', products, currency: 'AUD' },
+      { id: 't2', name: 'Other Co', slug: 'other', products: ['fm'], currency: 'NZD' },
     ],
   } as Me;
 }
 
-export function fakeAuth(session: Session | null, returnTo = '/app'): Auth & { login: ReturnType<typeof vi.fn> } {
+export function fakeAuth(session: Session | null, returnTo = '/app'): Auth & { login: ReturnType<typeof vi.fn>; verify: ReturnType<typeof vi.fn> } {
   return {
     session: vi.fn(async () => session),
     login: vi.fn(async () => {}),
     completeLogin: vi.fn(async () => returnTo),
+    verify: vi.fn(async () => {}),
     refresh: vi.fn(async () => {}),
     logout: vi.fn(async () => {}),
   };
@@ -39,6 +40,18 @@ export function fakeAuth(session: Session | null, returnTo = '/app'): Auth & { l
 
 export const jsonFetch = (handler: (req: Request) => Response) =>
   vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => handler(input instanceof Request ? input : new Request(new URL(String(input), 'http://localhost'), init)));
+
+/**
+ * A request's path and query relative to the API base, without the paging parameters (`limit`, `cursor`) that list
+ * helpers add, so mocks can match a list by its path and its real filters.
+ */
+export function apiPath(req: Request, base = TEST_CONFIG.apiBaseUrl): string {
+  const u = new URL(req.url);
+  u.searchParams.delete('limit');
+  u.searchParams.delete('cursor');
+  const qs = u.searchParams.toString();
+  return `${u.href.slice(0, u.href.length - u.search.length - u.hash.length).replace(base, '')}${qs ? `?${qs}` : ''}`;
+}
 
 export const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 

@@ -8,6 +8,7 @@ import { AppModule } from '../../src/app.module';
 import { createApp } from '../../src/bootstrap';
 import { connectAsApp } from '../db/helpers';
 import { LogCapture } from './log-capture';
+import { assertResponseContract, attachResponseContract } from './response-contract';
 import { type TestIssuer, addMembership, asTenant, createActiveTenant, createIdentity, startTestIssuer } from './test-issuer';
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -35,8 +36,13 @@ export async function startHarness(options: { tenants?: number; module?: any } =
   const tenants: string[] = [];
   for (let i = 0; i < (options.tenants ?? 2); i++) tenants.push(await createActiveTenant(db, `Harness tenant ${i + 1}`));
   process.env.OIDC_JWKS_URL = issuer.jwksUrl;
+  // The API limits requests per client IP. Every simulated user here is the same in-process IP, so the default
+  // (200 per 10 s) would count the whole file's traffic as one client and return 429 on a fast machine (CI). The
+  // limiter's behaviour is tested on its own (security-hardening.test.ts API-RL-01); an explicit value still wins.
+  process.env.RATE_LIMIT_MAX ??= '100000';
   const logs = new LogCapture();
   const app = await createApp({ module: options.module ?? AppModule, logDestination: logs });
+  attachResponseContract(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
 
@@ -87,6 +93,7 @@ export async function startHarness(options: { tenants?: number; module?: any } =
       await app.close();
       await issuer.close();
       await db.end();
+      assertResponseContract();
     },
   };
 }

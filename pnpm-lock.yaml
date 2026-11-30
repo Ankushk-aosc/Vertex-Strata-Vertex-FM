@@ -44,12 +44,18 @@ importers:
       fastify:
         specifier: 5.12.8
         version: 5.12.8
+      ioredis:
+        specifier: 5.11.1
+        version: 5.11.1
       jose:
         specifier: 5.9.6
         version: 5.9.6
       kysely:
         specifier: ^0.27.6
         version: 0.27.6
+      node-pg-migrate:
+        specifier: ^7.9.1
+        version: 7.9.1(@types/pg@8.23.1)(pg@8.23.1)
       pg:
         specifier: ^8.13.1
         version: 8.23.1
@@ -84,12 +90,15 @@ importers:
       '@vertex/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: 3.0.1
+        version: 3.0.1(ajv@8.20.0)
       fast-check:
         specifier: 3.23.2
         version: 3.23.2
-      node-pg-migrate:
-        specifier: ^7.9.1
-        version: 7.9.1(@types/pg@8.23.1)(pg@8.23.1)
       typescript:
         specifier: ~5.9.0
         version: 5.9.3
@@ -99,6 +108,9 @@ importers:
       vitest:
         specifier: ^3.0.0
         version: 3.2.7(@types/node@22.20.5)(jiti@1.21.7)(jsdom@25.0.1)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
   apps/mocks:
     dependencies:
@@ -121,12 +133,18 @@ importers:
 
   apps/vertex-fm:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: 5.1.1
+        version: 5.1.1
       '@vertex/shared-ui':
         specifier: workspace:*
         version: link:../../packages/shared-ui
       '@vertex/web-platform':
         specifier: workspace:*
         version: link:../../packages/web-platform
+      lucide-react:
+        specifier: 0.475.0
+        version: 0.475.0(react@18.3.1)
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -149,6 +167,9 @@ importers:
       autoprefixer:
         specifier: 10.4.20
         version: 10.4.20(postcss@8.4.49)
+      axe-core:
+        specifier: 4.10.2
+        version: 4.10.2
       jsdom:
         specifier: ^25.0.1
         version: 25.0.1
@@ -170,12 +191,18 @@ importers:
 
   apps/vertex-strata:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: 5.1.1
+        version: 5.1.1
       '@vertex/shared-ui':
         specifier: workspace:*
         version: link:../../packages/shared-ui
       '@vertex/web-platform':
         specifier: workspace:*
         version: link:../../packages/web-platform
+      lucide-react:
+        specifier: 0.475.0
+        version: 0.475.0(react@18.3.1)
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -198,6 +225,9 @@ importers:
       autoprefixer:
         specifier: 10.4.20
         version: 10.4.20(postcss@8.4.49)
+      axe-core:
+        specifier: 4.10.2
+        version: 4.10.2
       jsdom:
         specifier: ^25.0.1
         version: 25.0.1
@@ -267,6 +297,9 @@ importers:
       '@hookform/resolvers':
         specifier: 3.9.1
         version: 3.9.1(react-hook-form@7.54.2(react@18.3.1))
+      lucide-react:
+        specifier: 0.475.0
+        version: 0.475.0(react@18.3.1)
       react-hook-form:
         specifier: 7.54.2
         version: 7.54.2(react@18.3.1)
@@ -322,6 +355,9 @@ importers:
       '@vertex/shared-ui':
         specifier: workspace:*
         version: link:../shared-ui
+      lucide-react:
+        specifier: 0.475.0
+        version: 0.475.0(react@18.3.1)
       oidc-client-ts:
         specifier: 3.1.0
         version: 3.1.0
@@ -1086,6 +1122,9 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource-variable/inter@5.1.1':
+    resolution: {integrity: sha512-OpXFTmiH6tHkYijMvQTycFKBLK4X+SRV6tet1m4YOUH7SzIIlMqDja+ocDtiCA72UthBH/vF+3ZtlMr2rN/wIw==}
 
   '@hookform/resolvers@3.9.1':
     resolution: {integrity: sha512-ud2HqmGBM0P0IABqoskKWI6PEf6ZDDBZkFqe2Vnl+mTHCEHzr3ISjjZyCwTjC/qpL25JC9aIDkloQejvMeq0ug==}
@@ -3314,6 +3353,11 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
+  lucide-react@0.475.0:
+    resolution: {integrity: sha512-NJzvVu1HwFVeZ+Gwq2q00KygM1aBhy/ZrhY9FsAgJtpB+E4R7uxRk9M2iKvHa6/vNxZydIB59htha4c2vvwvVg==}
+    peerDependencies:
+      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
   luxon@3.7.2:
     resolution: {integrity: sha512-vtEhXh/gNjI9Yg1u4jX/0YVPMvxzHuGgCm6tC5kZyb08yjGWGnqAjGJvcXbqQR2P3MyMEFnRbpcdFS6PBcLqew==}
     engines: {node: '>=12'}
@@ -5459,6 +5503,8 @@ snapshots:
       react-dom: 18.3.1(react@18.3.1)
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource-variable/inter@5.1.1': {}
 
   '@hookform/resolvers@3.9.1(react-hook-form@7.54.2(react@18.3.1))':
     dependencies:
@@ -7744,6 +7790,10 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
+
+  lucide-react@0.475.0(react@18.3.1):
+    dependencies:
+      react: 18.3.1
 
   luxon@3.7.2: {}
 

@@ -9,7 +9,8 @@ export interface Money {
   currency: string;
 }
 
-export function formatMoney(cents: number, currency = 'AUD', opts: { parentheses?: boolean; locale?: string } = {}): string {
+/** currency is required (ISO 4217): money is never shown in an assumed currency (BACKEND_AUDIT C6). */
+export function formatMoney(cents: number, currency: string, opts: { parentheses?: boolean; locale?: string } = {}): string {
   const f = new Intl.NumberFormat(opts.locale ?? 'en-AU', { style: 'currency', currency, minimumFractionDigits: 2 });
   const text = f.format(Math.abs(cents) / 100);
   if (cents < 0) return opts.parentheses ? `(${text})` : `-${text}`;
@@ -25,7 +26,7 @@ export function parseMoney(text: string): number | null {
   return t.startsWith('-') ? -cents : cents;
 }
 
-export function MoneyText({ cents, currency = 'AUD', ledger = false, className }: { cents: number; currency?: string; ledger?: boolean; className?: string }) {
+export function MoneyText({ cents, currency, ledger = false, className }: { cents: number; currency: string; ledger?: boolean; className?: string }) {
   return (
     <span className={`tabular-nums ${cents < 0 && ledger ? 'text-red-700' : ''} ${className ?? ''}`} data-cents={cents}>
       {formatMoney(cents, currency, { parentheses: ledger })}
@@ -36,11 +37,11 @@ export function MoneyText({ cents, currency = 'AUD', ledger = false, className }
 export interface MoneyInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> {
   valueCents: number | null;
   onChangeCents: (cents: number | null) => void;
-  currency?: string;
+  currency: string;
   allowNegative?: boolean;
 }
 
-export function MoneyInput({ valueCents, onChangeCents, currency = 'AUD', allowNegative = false, ...rest }: MoneyInputProps) {
+export function MoneyInput({ valueCents, onChangeCents, currency, allowNegative = false, ...rest }: MoneyInputProps) {
   const [text, setText] = useState(valueCents == null ? '' : (valueCents / 100).toFixed(2));
   useEffect(() => {
     if (valueCents !== parseMoney(text)) setText(valueCents == null ? '' : (valueCents / 100).toFixed(2));

@@ -1,13 +1,27 @@
 /**
  * Contacts (docs/07-api/API_CATALOG.md: GET/POST/PATCH /contacts, /contacts/{id}; strata.contact.manage).
  * Shared platform entity used by the Strata register (owners, occupiers) and later FM CRM (FR-FM-17).
+ *
+ * Reach (BRD SF-01; RBAC.md strata.contact.manage: tenant_admin / strata_manager / strata_accountant ✔, owner and
+ * occupier O(profile)). The route check only says the caller holds the permission somewhere, so every route here
+ * also filters rows by contactReach():
+ *  - "own" (owner, occupier): the caller's own contact (platform.contacts.user_id), read and update only;
+ *  - scheme- or lot-scoped staff: contacts linked to a lot or scheme they reach (ownership, occupancy or committee
+ *    seat, current or past, so the roll's history stays visible), plus contacts not linked to any scheme yet, so a
+ *    new owner can be created and then added to a lot (INFERRED: RBAC.md does not say; unlinked contacts carry no
+ *    scheme data);
+ *  - tenant-scoped staff: every contact of the tenant.
+ * Out of reach ⇒ 404 (no enumeration); creating needs staff reach (403 for "own" only).
  */
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, Headers, Inject, Injectable, Module, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { sql } from 'kysely';
+import { type Expression, type SqlBool, sql } from 'kysely';
 import { z } from 'zod';
+import { GRANTS } from '../../auth/rbac/catalog.generated';
 import { Permission } from '../../auth/rbac/rbac';
+import { Errors } from '../../core/errors';
+import { type Principal, currentContext } from '../../core/request-context';
 import type { AppConfig } from '../../config';
 import { APP_CONFIG } from '../../core/config.module';
 import { TenantTransaction } from '../../core/database';
@@ -67,6 +81,52 @@ const contactSpec: ListSpec = {
   search: true,
 };
 
+/** What the caller reaches through strata.contact.manage (see the file header). */
+export interface ContactReach {
+  all: boolean;
+  /** "own" access: the contact linked to this user. */
+  ownUserId?: string;
+  schemeIds: string[];
+  lotIds: string[];
+}
+
+export function contactReach(principal: Principal | undefined): ContactReach {
+  const r: ContactReach = { all: false, schemeIds: [], lotIds: [] };
+  if (!principal) return { ...r, all: true }; // worker / internal calls are not filtered
+  if (principal.actorType !== 'user') return r; // no API client scope grants contacts
+  for (const a of principal.roles ?? []) {
+    const g = (GRANTS as Record<string, Partial<Record<string, { access: string }>>>)[a.role]?.['strata.contact.manage'];
+    if (!g) continue;
+    if (g.access === 'own') r.ownUserId = principal.actorId;
+    else if (a.scopeType === 'tenant') r.all = true;
+    else if (a.scopeType === 'scheme' && a.scopeId) r.schemeIds.push(a.scopeId);
+    else if (a.scopeType === 'lot' && a.scopeId) r.lotIds.push(a.scopeId);
+  }
+  return r;
+}
+
+/** True when the caller reaches contacts beyond their own profile (may create contacts). */
+const staffReach = (r: ContactReach) => r.all || r.schemeIds.length > 0 || r.lotIds.length > 0;
+
+/** Predicate over platform.contacts for the caller's reach. */
+export function contactReachWhere(r: ContactReach): Expression<SqlBool> {
+  if (r.all) return sql<SqlBool>`true`;
+  const id = sql.ref('platform.contacts.id');
+  const ors: Expression<SqlBool>[] = [];
+  if (r.ownUserId) ors.push(sql<SqlBool>`platform.contacts.user_id = ${r.ownUserId}`);
+  if (staffReach(r)) {
+    const lotIn = sql`(l.scheme_id = ANY(${r.schemeIds}::uuid[]) OR l.id = ANY(${r.lotIds}::uuid[]))`;
+    ors.push(sql<SqlBool>`EXISTS (SELECT 1 FROM strata.ownerships o JOIN strata.lots l ON l.id = o.lot_id WHERE o.contact_id = ${id} AND ${lotIn})`);
+    ors.push(sql<SqlBool>`EXISTS (SELECT 1 FROM strata.occupancies o JOIN strata.lots l ON l.id = o.lot_id WHERE o.contact_id = ${id} AND ${lotIn})`);
+    if (r.schemeIds.length) ors.push(sql<SqlBool>`EXISTS (SELECT 1 FROM strata.committee_memberships m WHERE m.contact_id = ${id} AND m.scheme_id = ANY(${r.schemeIds}::uuid[]))`);
+    ors.push(sql<SqlBool>`(NOT EXISTS (SELECT 1 FROM strata.ownerships o WHERE o.contact_id = ${id})
+      AND NOT EXISTS (SELECT 1 FROM strata.occupancies o WHERE o.contact_id = ${id})
+      AND NOT EXISTS (SELECT 1 FROM strata.committee_memberships m WHERE m.contact_id = ${id}))`);
+  }
+  if (!ors.length) return sql<SqlBool>`false`;
+  return sql<SqlBool>`(${sql.join(ors, sql` OR `)})`;
+}
+
 @Injectable()
 export class ContactRepository extends ScopedRepository<Row & { id: string }> {
   constructor(tenantTx: TenantTransaction) {
@@ -88,8 +148,18 @@ export class ContactsController {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  /** Loads one live contact the caller reaches, else 404. */
+  private async reachable(id: string): Promise<Row> {
+    const row = await this.tenantTx.run((tx) =>
+      tx.selectFrom('platform.contacts').selectAll().where('id', '=', id).where('deleted_at', 'is', null).where(contactReachWhere(contactReach(currentContext()?.principal))).executeTakeFirst(),
+    );
+    if (!row) throw Errors.notFound();
+    return row;
+  }
+
   @Post()
   create(@Body(new ZodPipe(contactCreateSchema)) body: z.infer<typeof contactCreateSchema>) {
+    if (!staffReach(contactReach(currentContext()?.principal))) throw Errors.forbidden('Only staff can create contacts');
     return this.tenantTx.run(async (tx) => {
       const row = await tx
         .insertInto('platform.contacts')
@@ -117,7 +187,8 @@ export class ContactsController {
   list(@Query() query: Record<string, unknown>) {
     const list = parseListQuery(query, contactSpec);
     return this.tenantTx.run(async (tx) => {
-      let qb = applyFilters(tx.selectFrom('platform.contacts').selectAll().where('deleted_at', 'is', null), list, contactSpec);
+      const reach = contactReachWhere(contactReach(currentContext()?.principal));
+      let qb = applyFilters(tx.selectFrom('platform.contacts').selectAll().where('deleted_at', 'is', null).where(reach), list, contactSpec);
       if (list.q) {
         const like = `%${list.q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
         qb = qb.where(sql`(coalesce(first_name,'')||' '||coalesce(last_name,'')||' '||coalesce(company_name,'')||' '||coalesce(email::text,''))`, 'ilike', like);
@@ -129,7 +200,7 @@ export class ContactsController {
 
   @Get(':id')
   async get(@Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) reply: FastifyReply) {
-    const row = await this.tenantTx.run(() => this.contacts.getById(id));
+    const row = await this.reachable(id);
     setEtag(reply, row.version);
     return contactDto(row);
   }
@@ -143,7 +214,7 @@ export class ContactsController {
   ) {
     const version = parseIfMatch(ifMatch);
     const row = await this.tenantTx.run(async (tx) => {
-      const before = await this.contacts.getById(id);
+      const before = await this.reachable(id);
       const set: Row = { updated_at: new Date() };
       if (body.firstName !== undefined) set.first_name = body.firstName;
       if (body.lastName !== undefined) set.last_name = body.lastName;

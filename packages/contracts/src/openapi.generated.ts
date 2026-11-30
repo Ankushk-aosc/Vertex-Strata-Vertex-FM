@@ -76,6 +76,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller’s in-app notifications */
+        get: {
+            parameters: {
+                query?: {
+                    unread?: boolean;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                channel: string;
+                                templateKey: string;
+                                title: string;
+                                body: string;
+                                data: {
+                                    number: string;
+                                    priority?: string;
+                                    description?: string;
+                                    /** Format: uuid */
+                                    workOrderId?: string;
+                                };
+                                status: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                read: boolean;
+                            }[];
+                            unread: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark all of the caller’s notifications read */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            updated: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one of the caller’s notifications read */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            channel: string;
+                            templateKey: string;
+                            title: string;
+                            body: string;
+                            data: {
+                                number: string;
+                            };
+                            status: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            read: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Server-Sent Events: `unread` with {"unread": n} on connect and on change; heartbeat every 15 s */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Event stream */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tenant-switch": {
         parameters: {
             query?: never;
@@ -134,7 +326,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/documents": {
+    "/me/logout": {
         parameters: {
             query?: never;
             header?: never;
@@ -142,6 +334,965 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        /** Revoke active user session and record logout in sessions_audit (GAP-02) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            loggedOut?: boolean;
+                            keycloakRevoked?: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all tenants (platform_admin only, GAP-01) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "provisioning" | "active" | "suspended" | "offboarding" | "deleted";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                slug: string;
+                                products: string[];
+                                timezone: string;
+                                currency: string;
+                                locale: string;
+                                jurisdiction: string;
+                                settings: {
+                                    sso?: {
+                                        domains: string[];
+                                        idpAlias: string;
+                                        localPasswordDisabled: boolean;
+                                    };
+                                    offboarding?: {
+                                        reason: string;
+                                        /** Format: date-time */
+                                        purgeAfter: string;
+                                        /** Format: date-time */
+                                        requestedAt: string;
+                                    };
+                                };
+                                status: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Provision a new tenant (platform_admin only, GAP-01) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        slug: string;
+                        products: ("strata" | "fm")[];
+                        timezone?: string;
+                        currency?: string;
+                        locale?: string;
+                        jurisdiction?: string;
+                        /** @enum {string} */
+                        status?: "provisioning" | "active";
+                        settings?: Record<string, never>;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            products: string[];
+                            timezone: string;
+                            currency: string;
+                            locale: string;
+                            jurisdiction: string;
+                            settings: Record<string, never>;
+                            status: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/tenants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get tenant details (platform_admin only, GAP-01) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            products: string[];
+                            timezone: string;
+                            currency: string;
+                            locale: string;
+                            jurisdiction: string;
+                            settings: Record<string, never>;
+                            status: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update tenant configuration; SSO changes require step-up MFA (GAP-01) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        products?: ("strata" | "fm")[];
+                        timezone?: string;
+                        currency?: string;
+                        locale?: string;
+                        jurisdiction?: string;
+                        settings?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            products: string[];
+                            timezone: string;
+                            currency: string;
+                            locale: string;
+                            jurisdiction: string;
+                            settings: {
+                                sso?: {
+                                    domains: string[];
+                                    idpAlias: string;
+                                    localPasswordDisabled: boolean;
+                                };
+                                offboarding?: {
+                                    reason: string;
+                                    /** Format: date-time */
+                                    purgeAfter: string;
+                                    /** Format: date-time */
+                                    requestedAt: string;
+                                };
+                            };
+                            status: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        trace?: never;
+    };
+    "/platform/tenants/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transition tenant lifecycle status (GAP-01) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        to: "provisioning" | "active" | "suspended" | "offboarding" | "deleted";
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            slug: string;
+                            products: string[];
+                            timezone: string;
+                            currency: string;
+                            locale: string;
+                            jurisdiction: string;
+                            settings: {
+                                offboarding?: {
+                                    reason: string;
+                                    /** Format: date-time */
+                                    purgeAfter: string;
+                                    /** Format: date-time */
+                                    requestedAt: string;
+                                };
+                            };
+                            status: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                        };
+                    };
+                };
+                /** @description Invalid transition */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/platform/tenants/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export tenant summary for offboarding (GAP-01) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            exportedAt: string;
+                            tenant: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                slug: string;
+                                products: string[];
+                                timezone: string;
+                                currency: string;
+                                locale: string;
+                                jurisdiction: string;
+                                settings: {
+                                    sso: {
+                                        domains: string[];
+                                        idpAlias: string;
+                                        localPasswordDisabled: boolean;
+                                    };
+                                    offboarding: {
+                                        reason: string;
+                                        /** Format: date-time */
+                                        purgeAfter: string;
+                                        /** Format: date-time */
+                                        requestedAt: string;
+                                    };
+                                };
+                                status: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                updatedAt: string;
+                            };
+                            counts: {
+                                memberships: number;
+                                schemes: number;
+                                properties: number;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List user invites for the active tenant (GAP-02) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                email: string;
+                                name: string;
+                                roles: {
+                                    role: string;
+                                }[];
+                                /** Format: date-time */
+                                expiresAt: string;
+                                /** Format: date-time */
+                                acceptedAt: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a magic-link user invite (GAP-02) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        name: string;
+                        roles: {
+                            /** @enum {string} */
+                            role: "tenant_admin" | "strata_manager" | "strata_accountant" | "committee_member" | "owner" | "occupier" | "fm_manager" | "fm_coordinator" | "technician" | "contractor" | "fm_client" | "auditor";
+                            /**
+                             * @default tenant
+                             * @enum {string}
+                             */
+                            scopeType?: "tenant" | "scheme" | "lot" | "region" | "property" | "supplier" | "client";
+                            /** Format: uuid */
+                            scopeId?: string | null;
+                            approvalLimitCents?: number | null;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            email: string;
+                            name: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            token: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a one-time magic-link user invite (GAP-02) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        token: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            accepted: boolean;
+                            /** Format: uuid */
+                            userId: string;
+                            /** Format: uuid */
+                            membershipId: string;
+                            /** Format: uuid */
+                            tenantId: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/api-clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List API clients for the active tenant (GAP-02) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["ApiClient"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Register an OAuth2 API client for the active tenant (GAP-02). It starts pending and grants nothing until the integration verifies it (BACKEND_AUDIT S7) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @description The Keycloak client id the integration authenticates as */
+                        kcClientId: string;
+                        scopes: "fm.requests:write"[];
+                        scopePropertyIds?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created, pending verification. The code is shown once; give it to the integration. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiClient"] & {
+                            verificationCode?: string;
+                            /** Format: date-time */
+                            verificationExpiresAt?: string;
+                        };
+                    };
+                };
+                /** @description This tenant already has a live API client for this Keycloak client id */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/api-clients/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The integration activates its pending registration (BACKEND_AUDIT S7)
+         * @description Called with the integration's own client-credentials token, whose `azp` must be the registered Keycloak client id, plus the one-time code from registration. Codes expire after 7 days and work once. A Keycloak client id can be active in one tenant only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        apiClientId: string;
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Active */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id?: string;
+                            kcClientId?: string;
+                            /** @enum {string} */
+                            status?: "active";
+                        };
+                    };
+                };
+                /** @description VERIFICATION_FAILED (wrong id */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No valid client-credentials token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The Keycloak client id is already active for another organisation */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/api-clients/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke an API client (GAP-02) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            kcClientId: string;
+                            status: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/home-realm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Home-realm SSO discovery by email domain (GAP-02) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            mode: string;
+                            idpAlias?: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/sessions-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List session audit events for the active tenant (GAP-02) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                userId: string;
+                                action: string;
+                                ip: string | null;
+                                userAgent: string | null;
+                                metadata: {
+                                    keycloakRevoked?: boolean;
+                                    email?: string;
+                                };
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Documents attached to an entity */
+        get: {
+            parameters: {
+                query: {
+                    entityType: string;
+                    entityId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                kind: string;
+                                mime: string;
+                                sizeBytes: number;
+                                visibility: string;
+                                scanStatus: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
         put?: never;
         /** Initiate document upload (returns presigned PUT URL) */
         post: {
@@ -245,6 +1396,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark an upload complete and queue the virus scan */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            kind: string;
+                            mime: string;
+                            sizeBytes: number;
+                            visibility: string;
+                            scanStatus: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Document metadata and, once clean, a short-lived download URL */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            kind: string;
+                            mime: string;
+                            sizeBytes: number;
+                            visibility: string;
+                            scanStatus: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit-events": {
         parameters: {
             query?: never;
@@ -312,13 +1565,13 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            data?: {
-                                entityType?: string;
+                            items: {
+                                entityType: string;
                                 /** Format: uuid */
-                                entityId?: string;
-                                title?: string;
-                                subtitle?: string;
-                                href?: string;
+                                entityId: string;
+                                title: string;
+                                subtitle: null | string;
+                                score: number;
                             }[];
                         };
                     };
@@ -327,6 +1580,45 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/search/reindex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rebuild the tenant’s search index */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            indexed: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -450,6 +1742,7 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["PageMeta"] & {
                             data?: components["schemas"]["Scheme"][];
+                            hasMore?: boolean;
                         };
                     };
                 };
@@ -494,6 +1787,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strata/schemes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Scheme"];
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a scheme */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        address?: {
+                            line1?: string;
+                            line2?: string;
+                            suburb?: string;
+                            state?: string;
+                            postcode?: string;
+                            country?: string;
+                        };
+                        fyStartMonth?: number;
+                        /** @enum {string} */
+                        levyFrequency?: "monthly" | "quarterly" | "half_yearly" | "annual";
+                        /** Format: date */
+                        firstDueDate?: string;
+                        gstRegistered?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            registrationNo: string;
+                            jurisdiction: string;
+                            address: Record<string, never>;
+                            fyStartMonth: number;
+                            levyFrequency: string;
+                            /** Format: date */
+                            firstDueDate: string;
+                            gstRegistered: boolean;
+                            status: string;
+                            lotCount: number;
+                            totalEntitlement: number;
+                            portalUrl: string;
+                            version: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
     "/strata/schemes/{id}/lots": {
         parameters: {
             query?: never;
@@ -524,6 +1917,7 @@ export interface paths {
                         "application/json": {
                             data?: components["schemas"]["Lot"][];
                             nextCursor?: string | null;
+                            hasMore?: boolean;
                         };
                     };
                 };
@@ -569,7 +1963,45 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: {
+                                /** Format: uuid */
+                                id?: string;
+                                /** Format: uuid */
+                                lotId?: string;
+                                /** Format: uuid */
+                                contactId?: string;
+                                /** @description Owner display name: company name, or first and last name */
+                                contactName?: string | null;
+                                /** Format: date */
+                                validFrom?: string;
+                                validTo?: string | null;
+                                sharePct?: number;
+                                ownershipType?: string;
+                                isPrimary?: boolean;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -601,10 +2033,486 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            lotId: string;
+                            /** Format: uuid */
+                            contactId: string;
+                            sharePct: number;
+                            ownershipType: string;
+                            isPrimary: boolean;
+                            /** Format: date */
+                            validFrom: string;
+                            /** Format: date */
+                            validTo: string | null;
+                            ended: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lotId: string;
+                                /** Format: uuid */
+                                contactId: string;
+                                sharePct: number;
+                                ownershipType: string;
+                                isPrimary: boolean;
+                                /** Format: date */
+                                validFrom: string;
+                                /** Format: date */
+                                validTo: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description SHARE_TOTAL_EXCEEDED: with endCurrentOwnership false, the shares of the owners on or after validFrom plus sharePct would exceed 100 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/ownerships/{id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        validTo: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Ended */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            lotId: string;
+                            /** Format: uuid */
+                            contactId: string;
+                            sharePct: number;
+                            ownershipType: string;
+                            isPrimary: boolean;
+                            /** Format: date */
+                            validFrom: string;
+                            /** Format: date */
+                            validTo: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: {
+                                /** Format: uuid */
+                                id?: string;
+                                /** @enum {string} */
+                                kind?: "person" | "company";
+                                firstName?: string | null;
+                                lastName?: string | null;
+                                companyName?: string | null;
+                                email?: string | null;
+                                phone?: string | null;
+                                postalAddress?: Record<string, never> | null;
+                                roles?: unknown[];
+                                version?: number;
+                            }[];
+                            nextCursor?: string | null;
+                            hasMore?: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "person" | "company";
+                        firstName?: string;
+                        lastName?: string;
+                        companyName?: string;
+                        email?: string;
+                        phone?: string;
+                        postalAddress?: {
+                            line1?: string;
+                            line2?: string;
+                            suburb?: string;
+                            state?: string;
+                            postcode?: string;
+                            country?: string;
+                        };
+                        roles?: ("owner" | "occupier" | "committee" | "agent" | "tenant" | "other")[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            kind: string;
+                            firstName: string;
+                            lastName: string;
+                            companyName: string | null;
+                            email: string | null;
+                            phone: string | null;
+                            postalAddress: Record<string, never> | null;
+                            roles: string[];
+                            version: number;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contacts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contact with its links */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            kind: string;
+                            firstName: string;
+                            lastName: string;
+                            companyName: string | null;
+                            email: string | null;
+                            phone: string | null;
+                            postalAddress: Record<string, never> | null;
+                            roles: unknown[];
+                            version: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a contact */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        firstName?: string;
+                        lastName?: string;
+                        companyName?: string;
+                        /** Format: email */
+                        email?: string | null;
+                        phone?: string | null;
+                        postalAddress?: {
+                            line1?: string;
+                            line2?: string;
+                            suburb?: string;
+                            state?: string;
+                            postcode?: string;
+                            country?: string;
+                        } | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            kind: string;
+                            firstName: string;
+                            lastName: string;
+                            companyName: string | null;
+                            email: string | null;
+                            phone: string;
+                            postalAddress: Record<string, never> | null;
+                            roles: unknown[];
+                            version: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/strata/schemes/{id}/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Budget"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        fiscalYear: number;
+                        lines?: {
+                            /** @enum {string} */
+                            fund: "admin" | "capital_works";
+                            accountCode: string;
+                            amountCents: number;
+                            note?: string;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Budget"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/budgets/{id}/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Proposed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Budget"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/levy-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One schedule per approved budget, with its instalments (finance.service.ts schedules) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: {
+                                /** Format: uuid */
+                                id?: string;
+                                /** Format: uuid */
+                                budgetId?: string;
+                                type?: string;
+                                status?: string;
+                                instalments?: {
+                                    instalment?: number;
+                                    /** Format: date */
+                                    dueDate?: string;
+                                    /** @enum {string} */
+                                    fund?: "admin" | "capital_works";
+                                    total?: components["schemas"]["Money"];
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -644,7 +2552,45 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Budget"];
+                        "application/json": {
+                            budget: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                schemeId: string;
+                                fiscalYear: number;
+                                version: number;
+                                status: string;
+                                /** Format: uuid */
+                                approvedBy: string;
+                                /** Format: date-time */
+                                approvedAt: string;
+                                lines: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    fund: string;
+                                    accountCode: string;
+                                    amount: {
+                                        amountCents: number;
+                                        currency: string;
+                                    };
+                                    note: null | string;
+                                }[];
+                                totals: {
+                                    admin: {
+                                        amountCents: number;
+                                        currency: string;
+                                    };
+                                    capital_works: {
+                                        amountCents: number;
+                                        currency: string;
+                                    };
+                                };
+                            };
+                            /** Format: uuid */
+                            scheduleId: string;
+                            items: number;
+                        };
                     };
                 };
                 409: components["responses"]["InvalidState"];
@@ -681,26 +2627,195 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            instalments?: number;
-                            rows?: {
-                                /** Format: uuid */
-                                lotId?: string;
-                                lotNumber?: string;
-                                fundType?: string;
-                                instalment?: number;
-                                /** Format: date */
-                                dueDate?: string;
-                                amount?: components["schemas"]["Money"];
+                            /** Format: uuid */
+                            budgetId: string;
+                            frequency: string;
+                            /** Format: date */
+                            firstDueDate: string;
+                            funds: {
+                                fund: string;
+                                total: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                items: {
+                                    /** Format: uuid */
+                                    lotId: string;
+                                    instalment: number;
+                                    /** Format: date */
+                                    dueDate: string;
+                                    amountCents: number;
+                                    lotNumber: number;
+                                    amount: {
+                                        amountCents: number;
+                                        currency: string;
+                                    };
+                                }[];
                             }[];
-                            totals?: {
-                                [key: string]: components["schemas"]["Money"];
-                            };
                         };
                     };
                 };
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/budgets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A budget with its lines */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            fiscalYear: number;
+                            version: number;
+                            status: string;
+                            /** Format: uuid */
+                            approvedBy: string;
+                            /** Format: date-time */
+                            approvedAt: string;
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                fund: string;
+                                accountCode: string;
+                                amount: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                note: string | null;
+                            }[];
+                            totals: {
+                                admin: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                capital_works: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/budgets/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a draft budget’s lines */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        lines: {
+                            /** @enum {string} */
+                            fund: "admin" | "capital_works";
+                            accountCode: string;
+                            amountCents: number;
+                            note?: string;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            fiscalYear: number;
+                            version: number;
+                            status: string;
+                            approvedBy: string | null;
+                            /** Format: date-time */
+                            approvedAt: string | null;
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                fund: string;
+                                accountCode: string;
+                                amount: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                note: string | null;
+                            }[];
+                            totals: {
+                                admin: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                capital_works: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -720,9 +2835,7 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header: {
-                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                };
+                header?: never;
                 path: {
                     id: components["parameters"]["Id"];
                 };
@@ -737,8 +2850,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Accepted (job) */
-                202: {
+                /** @description A run for that due date already exists (returned unchanged) */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -746,13 +2859,16 @@ export interface paths {
                         "application/json": components["schemas"]["LevyRun"];
                     };
                 };
-                /** @description Run already exists for period */
-                409: {
+                /** @description Created (charges raised for the due instalment) */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["LevyRun"];
+                    };
                 };
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -802,6 +2918,281 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/strata/lots/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One lot */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: uuid */
+                            buildingId: string | null;
+                            lotNumber: string;
+                            unitLabel: string | null;
+                            floorLabel: string | null;
+                            entitlement: number;
+                            lotType: string;
+                            crn: string;
+                            owners: {
+                                /** Format: uuid */
+                                contactId: string;
+                                name: string;
+                                sharePct: number;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a lot */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        unitLabel?: string;
+                        floorLabel?: string;
+                        entitlement?: number;
+                        /** @enum {string} */
+                        lotType?: "residential" | "commercial" | "parking" | "storage";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: uuid */
+                            buildingId: string | null;
+                            lotNumber: string;
+                            unitLabel: string;
+                            floorLabel: string | null;
+                            entitlement: number;
+                            lotType: string;
+                            crn: string;
+                            owners: {
+                                /** Format: uuid */
+                                contactId: string;
+                                name: string;
+                                sharePct: number;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/strata/lots/{id}/occupancies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Occupancies of a lot */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lotId: string;
+                                /** Format: uuid */
+                                contactId: string;
+                                /** Format: date */
+                                validFrom: string;
+                                /** Format: date */
+                                validTo: string | null;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Record an occupier (tenant) of a lot */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        contactId: string;
+                        /** Format: date */
+                        validFrom: string;
+                        /** Format: date */
+                        validTo?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            lotId: string;
+                            /** Format: uuid */
+                            contactId: string;
+                            /** Format: date */
+                            validFrom: string;
+                            /** Format: date */
+                            validTo: string | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/lots/{id}/payment-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Agree a payment plan for a lot in arrears */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        instalments: {
+                            /** Format: date */
+                            dueDate: string;
+                            amountCents: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            lotId: string;
+                            status: string;
+                            instalments: {
+                                /** Format: date */
+                                dueDate: string;
+                                amountCents: number;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/strata/payments": {
         parameters: {
             query?: never;
@@ -830,10 +3221,9 @@ export interface paths {
                         lotId: string;
                         amount: components["schemas"]["Money"];
                         /** @enum {string} */
-                        method: "bank_transfer" | "manual" | "bpay_like";
-                        reference?: string;
+                        method?: "bank_transfer" | "manual" | "bpay_like";
                         /** Format: date-time */
-                        receivedAt: string;
+                        receivedAt?: string;
                     };
                 };
             };
@@ -850,6 +3240,107 @@ export interface paths {
                 422: components["responses"]["ValidationError"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trial balance (RPT-ST-04) */
+        get: {
+            parameters: {
+                query?: {
+                    asAt?: string;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            schemeId?: string;
+                            /** Format: date */
+                            asAt?: ((string | null) | null) | null;
+                            accounts?: {
+                                code?: string;
+                                name?: string;
+                                type?: string;
+                                debitCents?: number;
+                                creditCents?: number;
+                            }[];
+                            totalDebitCents?: number;
+                            totalCreditCents?: number;
+                            balanced?: boolean;
+                        };
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/bank-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The scheme's trust bank accounts (id, bank, bsb, accountLast4) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                bank: string;
+                                bsb: string;
+                                accountLast4: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -877,21 +3368,159 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        /** Format: uuid */
-                        documentId: string;
                         /** @enum {string} */
-                        format: "csv_generic" | "camt053";
+                        format: "csv";
+                        content: string;
+                        /** Format: date */
+                        statementDate?: string;
                     };
                 };
             };
             responses: {
-                /** @description Import + auto-match job started */
-                202: {
+                /** @description Statement imported and auto-matched (CSV only; camt.053 not built) */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            statementId: string;
+                            /** Format: date */
+                            statementDate: string;
+                            lines: number;
+                            openingCents: number;
+                            closingCents: number;
+                            gap: number | null;
+                            matched: number;
+                            suggested: number;
+                            unmatched: number;
+                        };
+                    };
                 };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/bank-accounts/{id}/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Imported bank transactions with their match state */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "unmatched" | "suggested" | "matched" | "excluded";
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date */
+                                date: string;
+                                amountCents: number;
+                                description: string;
+                                reference: string;
+                                bankRef: string;
+                                status: string;
+                                matchedType: string | null;
+                                /** Format: uuid */
+                                matchedId: string | null;
+                                matchRule: string | null;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/bank-accounts/{id}/reconciliations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reconcile a bank account to a statement balance */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        period: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            bankAccountId: string;
+                            /** Format: date */
+                            period: string;
+                            status: string;
+                            statementBalanceCents: number;
+                            ledgerMovementCents: number;
+                            outstandingDepositsCents: number;
+                            /** Format: date-time */
+                            lockedAt: string | null;
+                            bankMovementCents: number;
+                            openLines: number;
+                            excludedCents: number;
+                            differenceCents: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -921,10 +3550,6 @@ export interface paths {
             requestBody?: {
                 content: {
                     "application/json": {
-                        /** @enum {string} */
-                        targetType: "payment" | "payment_batch_item" | "journal_entry" | "new_receipt";
-                        /** Format: uuid */
-                        targetId: string;
                         /** Format: uuid */
                         lotId?: string;
                     };
@@ -936,7 +3561,23 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            date: string;
+                            amountCents: number;
+                            description: string;
+                            reference: string;
+                            bankRef: string;
+                            status: string;
+                            matchedType: string;
+                            /** Format: uuid */
+                            matchedId: string;
+                            matchRule: string;
+                        };
+                    };
                 };
                 409: components["responses"]["InvalidState"];
             };
@@ -947,26 +3588,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/strata/arrears": {
+    "/strata/bank-transactions/{id}/exclude": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: {
+        get?: never;
+        put?: never;
+        /** Exclude a bank transaction from reconciliation */
+        post: {
             parameters: {
-                query?: {
-                    schemeId?: string;
-                    level?: number;
-                    cursor?: components["parameters"]["Cursor"];
-                    limit?: components["parameters"]["Limit"];
-                };
+                query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -975,8 +3622,72 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            data?: components["schemas"]["ArrearsCase"][];
-                            nextCursor?: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date */
+                            date: string;
+                            amountCents: number;
+                            description: string;
+                            reference: string;
+                            bankRef: string;
+                            status: string;
+                            matchedType: string | null;
+                            /** Format: uuid */
+                            matchedId: string | null;
+                            matchRule: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/arrears-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Arrears cases, largest balance first (arrears.service.ts listCases) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: {
+                                /** Format: uuid */
+                                id?: string;
+                                /** Format: uuid */
+                                lotId?: string;
+                                lotNumber?: string;
+                                unitLabel?: string | null;
+                                level?: number;
+                                status?: string;
+                                holdReason?: string | null;
+                                balanceCents?: number;
+                                /** Format: date-time */
+                                updatedAt?: string;
+                            }[];
                         };
                     };
                 };
@@ -990,7 +3701,707 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/strata/arrears/{id}/referrals": {
+    "/strata/schemes/{id}/arrears/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Evaluated */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            schemeId: string;
+                            escalated: number;
+                            resolved: number;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Supplier invoices */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                schemeId: string;
+                                /** Format: uuid */
+                                supplierId: string;
+                                invoiceNo: string;
+                                /** Format: date */
+                                invoiceDate: string;
+                                /** Format: date */
+                                dueDate: string | null;
+                                amountCents: number;
+                                gstCents: number;
+                                /** Format: uuid */
+                                fundId: string;
+                                /** Format: uuid */
+                                accountId: string;
+                                /** Format: uuid */
+                                workOrderId: string | null;
+                                /** Format: uuid */
+                                documentId: string | null;
+                                status: string;
+                                approvalRoute: string;
+                                /** Format: uuid */
+                                journalEntryId: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        supplierId: string;
+                        invoiceNo: string;
+                        /** Format: date */
+                        invoiceDate: string;
+                        /** Format: date */
+                        dueDate?: string;
+                        amountCents: number;
+                        gstCents?: number;
+                        /** Format: uuid */
+                        documentId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Supplier invoice created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: uuid */
+                            supplierId: string;
+                            invoiceNo: string;
+                            /** Format: date */
+                            invoiceDate: string;
+                            /** Format: date */
+                            dueDate: string | null;
+                            amountCents: number;
+                            gstCents: number;
+                            /** Format: uuid */
+                            fundId: string | null;
+                            /** Format: uuid */
+                            accountId: string | null;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: uuid */
+                            documentId: string | null;
+                            status: string;
+                            approvalRoute: Record<string, never> | null;
+                            /** Format: uuid */
+                            journalEntryId: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/funds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The scheme’s funds (administrative, capital works) with balances */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                type: string;
+                                name: string;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/roll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Strata roll: lots with owners and entitlements */
+        get: {
+            parameters: {
+                query?: {
+                    asAt?: string;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            schemeId: string;
+                            schemeName: string;
+                            /** Format: date */
+                            asAt: string;
+                            lots: {
+                                /** Format: uuid */
+                                lotId: string;
+                                lotNumber: string;
+                                unitLabel: string | null;
+                                entitlement: number;
+                                owners: {
+                                    /** Format: uuid */
+                                    contactId: string;
+                                    name: string;
+                                    sharePct: number;
+                                }[];
+                                occupiers: {
+                                    /** Format: uuid */
+                                    contactId: string;
+                                    name: string;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/buildings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Buildings of a scheme */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: unknown[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Add a building to a scheme */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        address?: {
+                            line1?: string;
+                            line2?: string;
+                            suburb?: string;
+                            state?: string;
+                            postcode?: string;
+                            country?: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            name: string;
+                            address: Record<string, never> | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/periods/{month}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close an accounting period (YYYY-MM) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                    month: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: date */
+                            month: string;
+                            status: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/gl-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The scheme’s chart of accounts */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                code: string;
+                                name: string;
+                                type: string;
+                                fund: null | string;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Add a GL account */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        /** @enum {string} */
+                        type: "asset" | "liability" | "equity" | "income" | "expense";
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            type: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/arrears-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The scheme’s arrears policy (levels, days, fees) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            schemeId: string;
+                            levels: {
+                                level: number;
+                                daysOverdue: number;
+                                minBalanceCents: number;
+                                feeCents: number;
+                                templateKey: string;
+                                action: string;
+                            }[];
+                            isDefault: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        /** Replace the scheme’s arrears policy */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        levels: {
+                            level: 1 | 2 | 3;
+                            daysOverdue: number;
+                            minBalanceCents?: number;
+                            feeCents: number;
+                            templateKey: string;
+                            /** @enum {string} */
+                            action?: "notice" | "notice_and_task" | "eligible_for_referral";
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            schemeId: string;
+                            levels: {
+                                level: number;
+                                daysOverdue: number;
+                                minBalanceCents: number;
+                                feeCents: number;
+                                templateKey: string;
+                            }[];
+                            isDefault: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/arrears-cases/{id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Held */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            status: string;
+                            holdReason: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/arrears-cases/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Released */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            status: string;
+                            holdReason: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/arrears-cases/{id}/refer": {
         parameters: {
             query?: never;
             header?: never;
@@ -1010,70 +4421,25 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        /** @example mock-collections */
-                        provider: string;
-                        note?: string;
-                    };
-                };
-            };
+            requestBody?: never;
             responses: {
-                /** @description Referral created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Case not at referral-eligible level */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/strata/supplier-invoices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: {
-                content: {
-                    "application/json": components["schemas"]["SupplierInvoiceCreate"];
-                };
-            };
-            responses: {
-                /** @description Created */
+                /** @description Referred */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SupplierInvoice"];
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            caseId: string;
+                            externalId: string;
+                            status: string;
+                        };
                     };
                 };
-                /** @description DUPLICATE_INVOICE */
+                /** @description Case not at referral-eligible level */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1095,8 +4461,43 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Batches whose every invoice is in the caller’s reach, newest first (at most 200) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "draft" | "submitted" | "processed" | "partially_failed" | "failed" | "cancelled";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PaymentBatch"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment_batch.submit */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
         put?: never;
+        /** Draft a batch of approved invoices of compliant suppliers with bank details (BR-ST-16; 422 per offending invoice). Nothing is sent: the invoices are scheduled until the batch is approved or cancelled. */
         post: {
             parameters: {
                 query?: never;
@@ -1106,7 +4507,7 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
                         invoiceIds: string[];
@@ -1119,15 +4520,2141 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["PaymentBatch"];
+                    };
                 };
-                /** @description Includes non-approved invoice or non-compliant supplier */
-                422: {
+                /** @description Idempotency-Key missing */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment_batch.submit */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/payment-batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A batch with its items and their bank results */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentBatch"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment_batch.submit */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/payment-batches/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a draft and send it to the bank: one payment per supplier per scheme; accepted ⇒ items processed, invoices paid, DR 2000 / CR 1000; rejected ⇒ items failed, invoices back to approved (INT-T-04). BR-ST-16 is checked again. 403 SECOND_APPROVER_REQUIRED when the drafter approves and the tenant requires a second approver; 409 INVALID_STATE unless draft. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentBatch"];
+                    };
+                };
+                /** @description Idempotency-Key missing */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment_batch.submit, or SECOND_APPROVER_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/payment-batches/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a draft: its items are cancelled and its invoices return to approved. 409 INVALID_STATE unless draft. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentBatch"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment_batch.submit */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/quote-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quote requests of a scheme, newest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: (components["schemas"]["QuoteRequest"] & {
+                                quotesReceived: number;
+                                suppliersInvited: number;
+                            })[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Raise a quote request and invite suppliers (active and not non-compliant, BR-SUP-01) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        title: string;
+                        scope: string;
+                        estimateCents?: number;
+                        /** Format: date */
+                        dueDate?: string;
+                        supplierIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created; one invited quote per supplier */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteRequestDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/quote-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A quote request with its quotes side by side (amount ex GST, GST, total, validity, compliance) and the BR-ST-17 rule */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteRequestDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/quote-requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an open quote request; its open quotes are withdrawn */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteRequestDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/quote-requests/{id}/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a received quote (for an invited supplier, or a further eligible one) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        supplierId: string;
+                        /** @description ex GST */
+                        amountCents: number;
+                        gstCents?: number;
+                        /** Format: date */
+                        validUntil?: string;
+                        /** Format: uuid */
+                        documentId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Quote"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/quotes/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a quote: awarded at once (works order created, other quotes declined), or sent to the committee above the scheme committee threshold. 422 QUOTES_REQUIRED (BR-ST-17), 409 QUOTE_EXPIRED / APPROVAL_ALREADY_PENDING. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            quote: components["schemas"]["Quote"];
+                            /** @enum {string} */
+                            status: "awarded" | "pending_approval";
+                            /** Format: uuid */
+                            approvalId: string | null;
+                            workOrder: components["schemas"]["StrataWorkOrder"] | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/work-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Works orders the caller reaches (staff: their schemes; a contractor: its supplier's), newest first, at most 200 */
+        get: {
+            parameters: {
+                query?: {
+                    schemeId?: string;
+                    status?: "draft" | "issued" | "accepted" | "completed" | "invoiced" | "closed" | "cancelled";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["StrataWorkOrder"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/work-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One works order */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataWorkOrder"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/work-orders/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a works order. Staff: issue, accept, complete, invoice, close, cancel (before completion). A contractor: accept an issued order, complete an accepted one (403 otherwise). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        to: "draft" | "issued" | "accepted" | "completed" | "invoiced" | "closed" | "cancelled";
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataWorkOrder"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description A contractor asked for a move only staff make */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/my-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meetings (notice issued or open) where the caller holds a vote, soonest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Meeting"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/wall-posts/{id}/moderate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hide or show, pin or unpin a post (strata manager: the grant noted "moderate"); members 403, others 404 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        hidden?: boolean;
+                        pinned?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WallPost"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Members do not moderate */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/insurance-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A scheme’s insurance policies, latest end first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePolicy"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Record a policy (end after start: 422 END_BEFORE_START; documentId must be a live, clean document: 422 UNKNOWN_DOCUMENT / DOCUMENT_INFECTED). Inside the renewal window the BR-ST-22 task is created at once. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        insurer: string;
+                        policyNo: string;
+                        type: string;
+                        sumInsuredCents?: number | null;
+                        premiumCents?: number | null;
+                        /** Format: date */
+                        startDate: string;
+                        /** Format: date */
+                        endDate: string;
+                        /** Format: uuid */
+                        documentId?: string | null;
+                        notes?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InsurancePolicy"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/insurance-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The insurance register across every scheme in the caller’s reach, soonest end first (at most 1000); status=expiring is the expiring-policies report */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "pending" | "active" | "expiring" | "expired" | "renewed";
+                    schemeId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["InsurancePolicy"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/insurance-policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A policy */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InsurancePolicy"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct a policy. Its renewal task follows the end date: created inside the window, cancelled when moved out, due date kept in step. */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        insurer?: string;
+                        policyNo?: string;
+                        type?: string;
+                        sumInsuredCents?: number | null;
+                        premiumCents?: number | null;
+                        /** Format: date */
+                        startDate?: string;
+                        /** Format: date */
+                        endDate?: string;
+                        /** Format: uuid */
+                        documentId?: string | null;
+                        notes?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InsurancePolicy"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/strata/insurance-policies/{id}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the replacement policy (insurer, type and amounts default to the old one; start defaults to its end). The old policy becomes renewed and its renewal task done. A policy renews once: 409 ALREADY_RENEWED. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        insurer?: string;
+                        policyNo: string;
+                        type?: string;
+                        sumInsuredCents?: number | null;
+                        premiumCents?: number | null;
+                        /** Format: date */
+                        startDate?: string;
+                        /** Format: date */
+                        endDate: string;
+                        /** Format: uuid */
+                        documentId?: string;
+                        notes?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Renewed */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            previous: components["schemas"]["InsurancePolicy"];
+                            policy: components["schemas"]["InsurancePolicy"];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                /** @description ALREADY_RENEWED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/compliance-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A scheme’s compliance items, soonest due first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["ComplianceItem"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Record a compliance obligation; inside the reminder window its reminder task is created at once */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        type: string;
+                        /** Format: date */
+                        dueDate: string;
+                        /** Format: uuid */
+                        documentId?: string | null;
+                        notes?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceItem"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/compliance-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compliance items across every scheme in the caller’s reach, soonest due first (at most 1000) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "open" | "due_soon" | "overdue" | "completed";
+                    schemeId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["ComplianceItem"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/compliance-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A compliance item */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceItem"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change an open item (completed ones are read-only: 409 INVALID_STATE); its reminder task follows the due date */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        type?: string;
+                        /** Format: date */
+                        dueDate?: string;
+                        /** Format: uuid */
+                        documentId?: string | null;
+                        notes?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceItem"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/strata/compliance-items/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete an item with its evidence; its reminder task is done. nextDueDate (after this due date: 422 NEXT_NOT_LATER) schedules the next occurrence. 409 INVALID_STATE when already completed. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        documentId?: string;
+                        notes?: string;
+                        /** Format: date */
+                        nextDueDate?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            item: components["schemas"]["ComplianceItem"];
+                            next: components["schemas"]["ComplianceItem"] | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.insurance.manage, or a read-only grant (auditor) writing */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/wall-posts/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a post (members, once each, not their own); the third distinct report hides it pending review (U-29 PROPOSED) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            postId: string;
+                            reports: number;
+                            hidden: boolean;
+                            alreadyReported: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Not a member of the scheme */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/wall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A scheme wall: members (current owners, occupiers, committee) see visible posts; the committee wall is committee-only; moderators (strata manager) see all, with hidden and reportCount. Non-members 404. */
+        get: {
+            parameters: {
+                query?: {
+                    wall?: "community" | "committee";
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["WallPost"][];
+                            moderator: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        /** Post on a wall as the caller’s contact (422 NO_CONTACT when the login has none) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @default community
+                         * @enum {string}
+                         */
+                        wall?: "community" | "committee";
+                        body: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Posted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WallPost"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/campaigns/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test send to the caller only ([TEST] subject, rendered for the first recipient, the campaign’s channels). Required before sending (BR-ST-21); 422 EMPTY_AUDIENCE. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            testedAt: string;
+                            deliveries: {
+                                /** @enum {string} */
+                                channel: "email" | "sms" | "in_app";
+                                status: string;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/campaigns/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recipient count and sample, resolved now, and the message rendered for the first recipient */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            count: number;
+                            sample: {
+                                /** Format: uuid */
+                                contactId: string;
+                                name: string;
+                                lotLabel: string | null;
+                                schemeName: string;
+                            }[];
+                            rendered: {
+                                subject: string;
+                                body: string;
+                            } | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/campaigns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A campaign with its delivery log */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CampaignDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a draft campaign; any edit clears the test send (BR-ST-21) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        subject?: string;
+                        body?: string;
+                        /**
+                         * @default operational
+                         * @enum {string}
+                         */
+                        category?: "operational" | "statutory";
+                        /** @default [
+                         *       "email",
+                         *       "in_app"
+                         *     ] */
+                        channels?: ("email" | "sms" | "in_app")[];
+                        audience?: components["schemas"]["CampaignAudience"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Campaign"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/strata/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Campaigns whose schemes are all in the caller’s reach, newest first (at most 200) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Campaign"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        /** Create a campaign (draft). Unknown merge fields are 422 UNKNOWN_MERGE_FIELD; every audience scheme must be in reach. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        subject: string;
+                        body: string;
+                        /**
+                         * @default operational
+                         * @enum {string}
+                         */
+                        category?: "operational" | "statutory";
+                        /** @default [
+                         *       "email",
+                         *       "in_app"
+                         *     ] */
+                        channels?: ("email" | "sms" | "in_app")[];
+                        audience: components["schemas"]["CampaignAudience"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Campaign"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}/ballot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller’s ballot for a meeting */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ballot"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/motions/{id}/recorded-votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a vote on a lot’s behalf (e.g. onsite); the voter is its proxy or primary owner on the record date */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        lotId: string;
+                        /** @enum {string} */
+                        choice: "for" | "against" | "abstain";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VoteReceipt"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                /** @description VOTING_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move a meeting. notice_issued needs a motion and the notice period (21 days AGM/EGM, 7 committee; 422 NO_MOTIONS / NOTICE_PERIOD); open needs quorum (422 QUORUM_NOT_MET) and opens the motions; closed tallies them. Voting rules are the D-05 defaults (MEETINGS_AND_VOTING.md, BR-ST-18/19), not signed off. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        to: "notice_issued" | "open" | "closed" | "minutes_published" | "cancelled";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetingDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the lots present (from notice until close); with proxies, this is what quorum is measured on */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        lotIds: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetingDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}/proxies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lodge a proxy for a lot before the meeting opens (one per lot; then only the proxy votes for it) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        grantorLotId: string;
+                        /** Format: uuid */
+                        proxyContactId: string;
+                        /** Format: uuid */
+                        documentId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Lodged */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetingDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                /** @description PROXY_EXISTS, or the meeting has opened */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}/motions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a motion while the meeting is a draft (numbered in order) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        title: string;
+                        body?: string;
+                        /** @enum {string} */
+                        resolutionType: "ordinary" | "special" | "unanimous" | "committee";
+                        /**
+                         * @default per_lot
+                         * @enum {string}
+                         */
+                        weighting?: "per_lot" | "entitlement";
+                        /** @default false */
+                        secretBallot?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Motion"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/meetings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A meeting with its motions (results once closed), proxies, attendance and quorum */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetingDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/schemes/{id}/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meetings of a scheme, latest first */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Meeting"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Create a meeting (draft) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        type: "agm" | "egm" | "committee";
+                        /** Format: date-time */
+                        scheduledAt: string;
+                        /** @enum {string} */
+                        mode: "online" | "onsite" | "hybrid";
+                        location?: string;
+                        /** Format: uri */
+                        videoLink?: string;
+                        /** Format: date */
+                        recordDate?: string;
+                        /** @default 25 */
+                        quorumPct?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MeetingDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -1145,51 +6672,53 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Cast (or change, until close) the vote for a lot whose vote the caller holds. One vote per lot; weight 1 or the lot entitlement. Voting rules are the D-05 defaults (MEETINGS_AND_VOTING.md, BR-ST-18/19), not signed off. */
         post: {
             parameters: {
                 query?: never;
-                header: {
-                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                };
+                header?: never;
                 path: {
                     id: components["parameters"]["Id"];
                 };
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
                         /** Format: uuid */
                         lotId: string;
                         /** @enum {string} */
                         choice: "for" | "against" | "abstain";
-                        /** Format: uuid */
-                        proxyId?: string;
                     };
                 };
             };
             responses: {
-                /** @description Vote recorded (replaces earlier vote for lot while open) */
-                201: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["VoteReceipt"];
+                    };
                 };
-                /** @description NOT_ELIGIBLE */
+                401: components["responses"]["Unauthorized"];
+                /** @description Not the vote holder for that lot (PROXY_HOLDS_VOTE when a proxy is lodged for the caller’s lot) */
                 403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description Motion not open */
+                404: components["responses"]["NotFound"];
+                /** @description VOTING_CLOSED */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -1207,6 +6736,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Send to the audience resolved now: one message per contact through the notifications service (channel preferences, fallback; opt-outs respected unless statutory). 409 TEST_SEND_REQUIRED / ALREADY_SENT, 422 EMPTY_AUDIENCE. */
         post: {
             parameters: {
                 query?: never;
@@ -1218,20 +6748,25 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Sending */
-                202: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CampaignDetail"];
+                    };
                 };
-                /** @description TEST_SEND_REQUIRED */
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                /** @description TEST_SEND_REQUIRED or ALREADY_SENT */
                 409: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -1264,7 +6799,41 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            asAt: string;
+                            currency: string;
+                            kpis: {
+                                arrearsTotalCents: number;
+                                arrearsBuckets: {
+                                    days1to30: number;
+                                    days31to60: number;
+                                    days61to90: number;
+                                    days91plus: number;
+                                };
+                                paidInFullPct: number;
+                                paidLots: number;
+                                totalLots: number;
+                                trustCashCents: number;
+                                trustCashByFund: {
+                                    admin: number;
+                                    capitalWorks: number;
+                                    unassigned: number;
+                                };
+                                pendingInvoicesCount: number;
+                                pendingInvoicesCents: number;
+                                unreconciledBankCount: number;
+                            };
+                            topSchemesByArrears: {
+                                /** Format: uuid */
+                                schemeId: string;
+                                name: string;
+                                registrationNo: string;
+                                arrearsCents: number;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -1299,7 +6868,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/pdf": string;
+                    };
                 };
             };
         };
@@ -1311,31 +6882,1087 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/strata/reports/{key}": {
+    "/strata/reports/aged-debtors": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** Aged debtors report for a scheme (RPT-ST-01) as JSON, CSV or PDF. Other report keys are planned. */
         get: {
             parameters: {
                 query: {
                     schemeId: string;
                     asAt?: string;
                     excludeUnpresented?: boolean;
-                    format?: "json" | "pdf" | "csv";
+                    format?: "json" | "csv" | "pdf";
                 };
                 header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Report (JSON), or the rendered file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            schemeId: string;
+                            schemeName: string;
+                            registrationNo: string;
+                            address: string;
+                            /** Format: date */
+                            asAt: string;
+                            /** Format: date */
+                            printedAt: string;
+                            currency: string;
+                            excludeUnpresented: boolean;
+                            note: string;
+                            columns: string[];
+                            levyRows: {
+                                /** Format: uuid */
+                                lotId: string;
+                                lotNumber: string;
+                                unitLabel: string;
+                                buildingName: null | string;
+                                floorLabel: null | string;
+                                location: string;
+                                ownerName: string;
+                                /** @enum {string} */
+                                chargeGroup: "Levy" | "Sundry";
+                                debtorLevel: number;
+                                days1to30: number;
+                                days31to60: number;
+                                days61to90: number;
+                                days91plus: number;
+                                totalCents: number;
+                            }[];
+                            levyTotal: {
+                                days1to30: number;
+                                days31to60: number;
+                                days61to90: number;
+                                days91plus: number;
+                                totalCents: number;
+                            };
+                            sundryRows: {
+                                /** Format: uuid */
+                                lotId: string;
+                                lotNumber: string;
+                                unitLabel: string;
+                                buildingName: string;
+                                floorLabel: string;
+                                location: string;
+                                ownerName: string;
+                                /** @enum {string} */
+                                chargeGroup: "Levy" | "Sundry";
+                                debtorLevel: number;
+                                days1to30: number;
+                                days31to60: number;
+                                days61to90: number;
+                                days91plus: number;
+                                totalCents: number;
+                            }[];
+                            sundryTotal: {
+                                days1to30: number;
+                                days31to60: number;
+                                days61to90: number;
+                                days91plus: number;
+                                totalCents: number;
+                            };
+                            grandTotal: {
+                                days1to30: number;
+                                days31to60: number;
+                                days61to90: number;
+                                days91plus: number;
+                                totalCents: number;
+                            };
+                        };
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/levy-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-02 Levy register: levy charges due in the period (default: the current fiscal year) with paid (allocations), written off and outstanding; void charges left out */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    from?: string;
+                    to?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/owner-statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-03 Owner statement: the lot ledger between from and to with opening and closing balance and the payment reference. Needs strata.ledger.read over the whole scheme through a grant other than the committee’s summary; otherwise 404. */
+        get: {
+            parameters: {
+                query: {
+                    lotId: string;
+                    from?: string;
+                    to?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-04 Trial balance as at a date: debit or credit balance per account from the ledger; totals equal */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description Defaults to today (tenant timezone) */
+                    asAt?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/income-expenditure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-05 Income and expenditure per fund for a fiscal year: actual (ledger), budget (highest approved version), variance (favourable positive), surplus. Not a statutory statement. */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description The fiscal year starting in the scheme’s fy_start_month of that year; defaults to the current one */
+                    fiscalYear?: number;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/balance-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-06 Balance sheet as at a date: assets, liabilities and owners' funds (with the accumulated surplus) by fund column. Receipts carry no fund, so trust cash shows as Unassigned. Basic, not statutory. */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description Defaults to today (tenant timezone) */
+                    asAt?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/budget-vs-actual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-07 Budget vs actual per budget line and fund for a fiscal year: budget, actual, remaining, used %; open works orders are totalled in a note (they carry no fund or account) */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description The fiscal year starting in the scheme’s fy_start_month of that year; defaults to the current one */
+                    fiscalYear?: number;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/bank-reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-08 Bank reconciliation for an account and month: the stored reconciliation (built on the Banking screen; never built here) and the bank lines not yet matched. 404 when none exists for the month. */
+        get: {
+            parameters: {
+                query: {
+                    bankAccountId: string;
+                    period: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/creditors-aged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-09 Creditors aged: approved and scheduled unpaid supplier invoices by supplier, aged from the due date (or invoice date) into not yet due, 1-30, 31-60, 61-90 and 91+ days; gross of GST */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description Defaults to today (tenant timezone) */
+                    asAt?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reports/strata-roll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RPT-ST-10 Strata roll as at a date: lots, unit, building, type, entitlement, current owners (share, type, since) and address for service */
+        get: {
+            parameters: {
+                query: {
+                    schemeId: string;
+                    /** @description Defaults to today (tenant timezone) */
+                    asAt?: string;
+                    format?: "json" | "csv" | "pdf";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report (JSON), or the rendered CSV / PDF file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StrataReport"];
+                        "text/csv": string;
+                        "application/pdf": string;
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.report.run */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/journals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post a balanced manual journal */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        schemeId: string;
+                        /** Format: date */
+                        entryDate: string;
+                        memo: string;
+                        lines: {
+                            accountCode: string;
+                            /** @enum {string} */
+                            fund?: "admin" | "capital_works";
+                            /** Format: uuid */
+                            lotId?: string;
+                            /** Format: uuid */
+                            debtorContactId?: string;
+                            /** Format: uuid */
+                            supplierId?: string;
+                            debitCents?: number;
+                            creditCents?: number;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/journals/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverse a posted journal */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
                 path: {
-                    key: "aged-debtors" | "levy-register" | "trial-balance" | "income-expenditure" | "balance-sheet" | "owner-statement" | "creditors-aged" | "bank-reconciliation" | "strata-roll" | "budget-vs-actual";
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        date: string;
+                        memo?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            reversalOf: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/invoices/{id}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Code a supplier invoice to GL accounts and funds */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        fundId: string;
+                        /** Format: uuid */
+                        accountId: string;
+                        /** Format: uuid */
+                        workOrderId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: uuid */
+                            supplierId: string;
+                            invoiceNo: string;
+                            /** Format: date */
+                            invoiceDate: string;
+                            /** Format: date */
+                            dueDate: string | null;
+                            amountCents: number;
+                            gstCents: number;
+                            /** Format: uuid */
+                            fundId: string;
+                            /** Format: uuid */
+                            accountId: string;
+                            /** Format: uuid */
+                            workOrderId: null | string;
+                            /** Format: uuid */
+                            documentId: string | null;
+                            status: string;
+                            approvalRoute: Record<string, never> | null;
+                            /** Format: uuid */
+                            journalEntryId: string | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/invoices/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a coded invoice for approval */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
                 };
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Report */
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            invoiceId: string;
+                            status: string;
+                            route: string;
+                            /** Format: uuid */
+                            approvalId: string | null;
+                            budgetRemaining: null | {
+                                fiscalYear: number;
+                                budgetCents: number;
+                                actualCents: number;
+                                remainingCents: number;
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/levy-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A levy run with its charges */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
                 200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: date */
+                            periodDueDate: string;
+                            status: string;
+                            stats: {
+                                lots: number;
+                                charges: number;
+                                notices: number;
+                                totalCents: number;
+                                ownersNotified: number;
+                                creditAppliedCents: number;
+                            };
+                            /** Format: date-time */
+                            startedAt: string;
+                            /** Format: date-time */
+                            finishedAt: string;
+                            notices: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                lotId: string;
+                                lotNumber: string;
+                                crn: string;
+                                total: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                payLinkUrl: string;
+                                /** Format: uuid */
+                                documentId: string | null;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Raise a sundry charge on a lot */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        schemeId: string;
+                        /** Format: uuid */
+                        lotId?: string;
+                        /** Format: uuid */
+                        debtorContactId?: string;
+                        description: string;
+                        amount: {
+                            amountCents: number;
+                            currency?: string;
+                        };
+                        /** Format: date */
+                        dueDate: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            schemeId: string;
+                            /** Format: uuid */
+                            lotId: string;
+                            /** Format: uuid */
+                            debtorContactId: string | null;
+                            type: string;
+                            fund: string | null;
+                            description: string;
+                            amount: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            outstanding: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            /** Format: date */
+                            dueDate: string;
+                            status: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/reconciliations/{id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock a balanced reconciliation */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            bankAccountId: string;
+                            /** Format: date */
+                            period: string;
+                            status: string;
+                            statementBalanceCents: number;
+                            ledgerMovementCents: number;
+                            outstandingDepositsCents: number;
+                            /** Format: date-time */
+                            lockedAt: string;
+                            periodClosed: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller’s portal home: own lots (owned and occupied today) with what is owed, and committee seats */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PortalHome"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.scheme.read */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1358,6 +7985,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Committee fund summary for one scheme. Needs strata.ledger.read over the whole scheme (committee members of it, staff); own-lot access (owners) gets 404. */
         get: {
             parameters: {
                 query?: never;
@@ -1369,23 +7997,24 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Fund summary tiles (EV-038) */
+                /** @description OK */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            adminCash?: components["schemas"]["Money"];
-                            capitalWorksCash?: components["schemas"]["Money"];
-                            bankBalance?: components["schemas"]["Money"];
-                            investments?: components["schemas"]["Money"];
-                            schemeArrears?: components["schemas"]["Money"];
-                            /** Format: date-time */
-                            asAt?: string;
-                        };
+                        "application/json": components["schemas"]["PortalSchemeSummary"];
                     };
                 };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.ledger.read */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
             };
         };
         put?: never;
@@ -1405,6 +8034,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Start a provider checkout for open charges of a lot the caller owns today (all of them when chargeIds is omitted). Nothing is recorded: the payment.succeeded webhook posts the payment. 404 for any other lot; 422 NOT_OPEN_CHARGE / NOTHING_TO_PAY. */
         post: {
             parameters: {
                 query?: never;
@@ -1414,29 +8044,97 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
-                        chargeIds: string[];
+                        /** Format: uuid */
+                        lotId: string;
+                        chargeIds?: string[];
                     };
                 };
             };
             responses: {
-                /** @description Redirect URL to payment provider */
+                /** @description Checkout started */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
+                            checkoutSessionId: string;
                             /** Format: uri */
-                            checkoutUrl?: string;
-                            amount?: components["schemas"]["Money"];
+                            checkoutUrl: string;
+                            amount: components["schemas"]["Money"];
+                            chargeIds: string[];
+                        };
+                    };
+                };
+                /** @description Idempotency-Key missing */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment.create */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                /** @description Idempotency-Key reused with another body */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: "pending" | "approved" | "rejected" | "expired" | "cancelled";
+                    mine?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["ApprovalRequest"][];
                         };
                     };
                 };
             };
         };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1496,7 +8194,402 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One approval request with its steps */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            subjectType: string;
+                            /** Format: uuid */
+                            subjectId: string;
+                            title: string;
+                            amount: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            approverScope: {
+                                roles: string[];
+                                scopeType: string;
+                            };
+                            status: string;
+                            requestedBy: string | null;
+                            decidedBy: string | null;
+                            /** Format: date-time */
+                            decidedAt: string | null;
+                            comment: string | null;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            context: Record<string, never>;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: "active" | "inactive";
+                    complianceStatus?: "compliant" | "expiring" | "non_compliant";
+                    /** @description Name contains (case-insensitive) */
+                    q?: string;
+                    sort?: "name" | "-name";
+                    cursor?: components["parameters"]["Cursor"];
+                    limit?: components["parameters"]["Limit"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Suppliers */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["Supplier"][];
+                            nextCursor?: string | null;
+                            hasMore?: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @description ABN */
+                        taxId?: string;
+                        trades?: string[];
+                        /** Format: email */
+                        email?: string;
+                        phone?: string;
+                        address?: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Supplier"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suppliers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Supplier */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Supplier"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        trades?: string[];
+                        /** Format: email */
+                        email?: string | null;
+                        phone?: string | null;
+                        address?: Record<string, never> | null;
+                        /** @enum {string} */
+                        status?: "active" | "inactive";
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Supplier"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/suppliers/{id}/bank-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Stored encrypted (AES-256-GCM envelope); only the last four digits are ever returned. Step-up MFA. A supplier's first details apply at once. A change of existing details is dual-controlled: it is returned as pendingBankChange with an approval request (subjectType supplier_bank_change) that another staff user with supplier.manage must approve with fresh MFA; on approval payments to the supplier are held for 24 h and the supplier is notified. 409 BANK_CHANGE_PENDING while a change is waiting. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        bsb: string;
+                        accountNo: string;
+                        accountName: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Supplier"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suppliers/{id}/compliance-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Compliance records */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: components["schemas"]["ComplianceRecord"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        typeCode: string;
+                        number?: string;
+                        issuer?: string;
+                        coverCents?: number;
+                        /** Format: date */
+                        issueDate?: string;
+                        /** Format: date */
+                        expiryDate?: string;
+                        /** Format: uuid */
+                        documentId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Pending review */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceRecord"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/suppliers/{id}/assignability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the supplier can be assigned work now (compliance, insurance) */
+        get: {
+            parameters: {
+                query: {
+                    propertyId: string;
+                    date: string;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status: string;
+                            required: string[];
+                            missing: string[];
+                            expiringSoon: string[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compliance-records/{id}/verify": {
         parameters: {
             query?: never;
             header?: never;
@@ -1514,25 +8607,63 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: {
-                content: {
-                    "application/json": {
-                        typeCode: string;
-                        number?: string;
-                        issuer?: string;
-                        cover?: components["schemas"]["Money"];
-                        /** Format: date */
-                        issueDate?: string;
-                        /** Format: date */
-                        expiryDate?: string;
-                        /** Format: uuid */
-                        documentId: string;
+            requestBody?: never;
+            responses: {
+                /** @description Verified */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceRecord"];
                     };
                 };
+                /** @description Not pending review */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compliance-records/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
             responses: {
-                /** @description Pending review */
-                201: {
+                /** @description Rejected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ComplianceRecord"];
+                    };
+                };
+                /** @description Not pending review */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1577,6 +8708,7 @@ export interface paths {
                         "application/json": {
                             data?: components["schemas"]["Asset"][];
                             nextCursor?: string | null;
+                            hasMore?: boolean;
                         };
                     };
                 };
@@ -1613,34 +8745,221 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/fm/planner": {
+    "/fm/assets/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
+        /** One asset */
         get: {
             parameters: {
-                query?: {
-                    from?: string;
-                    weeks?: number;
-                    propertyId?: string;
-                    trade?: string;
-                };
+                query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Weekly buckets with occurrences and workload minutes */
+                /** @description OK */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetTypeId: string;
+                            assetTypeName: string;
+                            code: string;
+                            name: string;
+                            make: string | null;
+                            model: string | null;
+                            serial: string | null;
+                            /** Format: date */
+                            installDate: string | null;
+                            /** Format: date */
+                            warrantyExpiry: string | null;
+                            condition: number | null;
+                            criticality: number | null;
+                            replacementCost: {
+                                amountCents: number;
+                                currency: string;
+                            } | null;
+                            usefulLifeYears: number;
+                            geo: Record<string, never> | null;
+                            status: string;
+                            underWarranty: boolean;
+                            remainingLifeYears: number | null;
+                        };
+                    };
                 };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update an asset */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        propertyId?: string;
+                        /** Format: uuid */
+                        locationId?: string;
+                        name?: string;
+                        make?: string;
+                        model?: string;
+                        serial?: string;
+                        /** Format: date */
+                        installDate?: string;
+                        /** Format: date */
+                        warrantyExpiry?: string;
+                        condition?: number;
+                        criticality?: number;
+                        replacementCost?: {
+                            amountCents: number;
+                            currency: string;
+                        };
+                        usefulLifeYears?: number;
+                        geo?: {
+                            lat: number;
+                            lng: number;
+                            accuracyM?: number;
+                        };
+                        attributes?: {
+                            [key: string]: unknown;
+                        };
+                        /** @enum {string} */
+                        status?: "active" | "inactive" | "disposed";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetTypeId: string;
+                            assetTypeName: string;
+                            code: string;
+                            name: string;
+                            make: string | null;
+                            model: string | null;
+                            serial: string | null;
+                            /** Format: date */
+                            installDate: string | null;
+                            /** Format: date */
+                            warrantyExpiry: string | null;
+                            condition: number;
+                            criticality: number | null;
+                            replacementCost: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            usefulLifeYears: number;
+                            geo: Record<string, never> | null;
+                            status: string;
+                            underWarranty: boolean;
+                            remainingLifeYears: number | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/fm/assets/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Work and change history of an asset */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            assetId: string;
+                            events: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: date-time */
+                                occurredAt: string;
+                                actorType: string;
+                                /** Format: uuid */
+                                actorId: string;
+                                action: string;
+                            }[];
+                            workOrders: {
+                                /** Format: uuid */
+                                id: string;
+                                number: string;
+                                status: string;
+                                priority: string;
+                                category: string;
+                                costCents: number;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                completedAt: string | null;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
             };
         };
         put?: never;
@@ -1684,11 +9003,961 @@ export interface paths {
                                 code?: string | null;
                                 clientId?: string | null;
                                 flags?: string[];
+                                /** Format: uuid */
+                                regionId?: string;
+                                address?: Record<string, never> | null;
+                                geo?: Record<string, never> | null;
+                                /** Format: uuid */
+                                calendarId?: string | null;
+                                /** Format: uuid */
+                                slaPolicyId?: string | null;
                             }[];
                             nextCursor?: string | null;
+                            hasMore?: boolean;
                         };
                     };
                 };
+            };
+        };
+        put?: never;
+        /** Create a property */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        code?: string;
+                        /** Format: uuid */
+                        regionId?: string;
+                        /** Format: uuid */
+                        clientId?: string;
+                        address?: {
+                            [key: string]: string;
+                        };
+                        geo?: {
+                            lat: number;
+                            lng: number;
+                        };
+                        flags?: ("child_safe" | "aged_care" | "client_verification")[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: null | string;
+                            /** Format: uuid */
+                            regionId: null | string;
+                            /** Format: uuid */
+                            clientId: null | string;
+                            address: {
+                                line1?: string;
+                                state?: string;
+                                suburb?: string;
+                                postcode?: string;
+                            } | null;
+                            geo: null | {
+                                lat: number;
+                                lng: number;
+                            };
+                            flags: string[];
+                            /** Format: uuid */
+                            calendarId: string | null;
+                            /** Format: uuid */
+                            slaPolicyId: string | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/properties/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One property */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: null | string;
+                            /** Format: uuid */
+                            regionId: string;
+                            /** Format: uuid */
+                            clientId: string;
+                            address: Record<string, never> | null;
+                            geo: null | {
+                                lat: number;
+                                lng: number;
+                            };
+                            flags: string[];
+                            /** Format: uuid */
+                            calendarId: string | null;
+                            /** Format: uuid */
+                            slaPolicyId: string | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a property */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        code?: string;
+                        /** Format: uuid */
+                        regionId?: string;
+                        /** Format: uuid */
+                        clientId?: string;
+                        address?: {
+                            [key: string]: string;
+                        };
+                        geo?: {
+                            lat: number;
+                            lng: number;
+                        };
+                        flags?: ("child_safe" | "aged_care" | "client_verification")[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            code: string | null;
+                            /** Format: uuid */
+                            regionId: string;
+                            /** Format: uuid */
+                            clientId: string;
+                            address: Record<string, never> | null;
+                            geo: Record<string, never> | null;
+                            flags: unknown[];
+                            /** Format: uuid */
+                            calendarId: string | null;
+                            /** Format: uuid */
+                            slaPolicyId: string | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/fm/properties/{id}/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Locations of a property */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                /** Format: uuid */
+                                parentId: null | string;
+                                name: string;
+                                type: string;
+                                path: string;
+                                depth: number;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        /** Add a location (building, floor, room) to a property */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        type: string;
+                        /** Format: uuid */
+                        parentId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            parentId: null | string;
+                            name: string;
+                            type: string;
+                            path: string;
+                            depth: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/planner/52-week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    propertyId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 52-week PPM planner */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            from: string;
+                            /** Format: date */
+                            to: string;
+                            weeks: {
+                                weekIndex: number;
+                                /** Format: date */
+                                weekStart: string;
+                                /** Format: date */
+                                weekEnd: string;
+                                totalMinutes: number;
+                                totalHours: number;
+                                items: {
+                                    /** Format: uuid */
+                                    scheduleId: string;
+                                    /** Format: uuid */
+                                    planId: string;
+                                    planName: string;
+                                    /** Format: uuid */
+                                    propertyId: string;
+                                    /** Format: date */
+                                    dueDate: string;
+                                    status: string;
+                                    /** Format: uuid */
+                                    workOrderId: null | string;
+                                    durationMinutes: number;
+                                    priority: string;
+                                    trade: string | null;
+                                    isStatutory: boolean;
+                                }[];
+                            }[];
+                            items: {
+                                /** Format: uuid */
+                                scheduleId: string;
+                                /** Format: uuid */
+                                planId: string;
+                                planName: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                /** Format: date */
+                                dueDate: string;
+                                status: string;
+                                /** Format: uuid */
+                                workOrderId: null | string;
+                                durationMinutes: number;
+                                priority: string;
+                                trade: string | null;
+                                isStatutory: boolean;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/maintenance-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    propertyId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Maintenance plans */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                targetType: string;
+                                /** Format: uuid */
+                                targetId: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                rrule: string;
+                                /** Format: date */
+                                startDate: string;
+                                leadDays: number;
+                                durationMinutes: number;
+                                checklist: string[];
+                                defaultAssignee: Record<string, never> | null;
+                                priority: string;
+                                trade: string | null;
+                                isStatutory: boolean;
+                                skipIfOpen: boolean;
+                                active: boolean;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        targetType: "asset" | "asset_type_at_property" | "location";
+                        /** Format: uuid */
+                        targetId: string;
+                        /** Format: uuid */
+                        propertyId: string;
+                        rrule: string;
+                        leadDays?: number;
+                        durationMinutes?: number;
+                        checklist?: string[];
+                        /** @enum {string} */
+                        priority?: "P1" | "P2" | "P3" | "P4";
+                        trade?: string;
+                        isStatutory?: boolean;
+                        skipIfOpen?: boolean;
+                        /** Format: date */
+                        startDate?: string;
+                        defaultAssignee?: {
+                            /** @constant */
+                            type: "technician";
+                            /** Format: uuid */
+                            userId: string;
+                        } | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Maintenance plan created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            targetType: string;
+                            /** Format: uuid */
+                            targetId: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            rrule: string;
+                            /** Format: date */
+                            startDate: string;
+                            leadDays: number;
+                            durationMinutes: number;
+                            checklist: string[];
+                            defaultAssignee: null | {
+                                type: string;
+                                /** Format: uuid */
+                                userId: string;
+                            };
+                            priority: string;
+                            trade: string | null;
+                            isStatutory: boolean;
+                            skipIfOpen: boolean;
+                            active: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/maintenance-plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One maintenance plan with its schedule */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            targetType: string;
+                            /** Format: uuid */
+                            targetId: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            rrule: string;
+                            /** Format: date */
+                            startDate: string;
+                            leadDays: number;
+                            durationMinutes: number;
+                            checklist: string[];
+                            defaultAssignee: Record<string, never> | null;
+                            priority: string;
+                            trade: string | null;
+                            isStatutory: boolean;
+                            skipIfOpen: boolean;
+                            active: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/maintenance-plans/{id}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate due work orders from a maintenance plan */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            planId: string;
+                            schedulesCreated: number;
+                            workOrdersCreated: number;
+                            skipped: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/asset-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 10-year asset lifecycle plans */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                scope: {
+                                    /** Format: uuid */
+                                    propertyId?: string;
+                                    tenant?: boolean;
+                                };
+                                startYear: number;
+                                horizonYears: number;
+                                escalationPct: number;
+                                status: string;
+                                /** @description ISO 4217 code of the tenant; every amount here is in it */
+                                currency: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        startYear: number;
+                        /** Format: uuid */
+                        propertyId?: string;
+                        escalationPct?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Asset plan created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            scope: {
+                                /** Format: uuid */
+                                propertyId?: string;
+                                tenant?: boolean;
+                            };
+                            startYear: number;
+                            horizonYears: number;
+                            escalationPct: number;
+                            status: string;
+                            yearlyCapex: {
+                                year: number;
+                                totalCents: number;
+                            }[];
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                assetId: string;
+                                assetName: string;
+                                assetCode: string;
+                                year: number;
+                                action: string;
+                                costCents: number;
+                                priority: number;
+                            }[];
+                            /** @description ISO 4217 code of the tenant; every amount here is in it */
+                            currency: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/asset-plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Plan with yearlyCapex [{year, totalCents}] and lines [{id, assetId, assetName, assetCode, year, action, costCents, priority}] */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @description {propertyId} for a property plan, {tenant: true} for a tenant-wide plan */
+                            scope: {
+                                /** Format: uuid */
+                                propertyId?: string;
+                                tenant?: boolean;
+                            };
+                            startYear: number;
+                            horizonYears: number;
+                            escalationPct: number;
+                            status: string;
+                            yearlyCapex: {
+                                year: number;
+                                totalCents: number;
+                            }[];
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                assetId: string;
+                                assetName: string;
+                                assetCode: string;
+                                year: number;
+                                action: string;
+                                costCents: number;
+                                priority: number;
+                            }[];
+                            /** @description ISO 4217 code of the tenant; every amount here is in it */
+                            currency: string;
+                        };
+                    };
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/asset-plans/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Published plan */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @description {propertyId} for a property plan, {tenant: true} for a tenant-wide plan */
+                            scope: {
+                                /** Format: uuid */
+                                propertyId?: string;
+                                tenant?: boolean;
+                            };
+                            startYear: number;
+                            horizonYears: number;
+                            escalationPct: number;
+                            status: string;
+                            yearlyCapex: {
+                                year: number;
+                                totalCents: number;
+                            }[];
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                assetId: string;
+                                assetName: string;
+                                assetCode: string;
+                                year: number;
+                                action: string;
+                                costCents: number;
+                                priority: number;
+                            }[];
+                            /** @description ISO 4217 code of the tenant; every amount here is in it */
+                            currency: string;
+                        };
+                    };
+                };
+                /** @description INVALID_STATE (plan is not draft) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/asset-plans/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CAPEX export (VX-047) */
+        get: {
+            parameters: {
+                query?: {
+                    format?: "csv" | "json";
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description CSV (text/csv, header year,asset_id,asset_code,asset_name,action,cost_cents,priority,currency) or the plan as JSON; costs are in the tenant currency */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @description {propertyId} for a property plan, {tenant: true} for a tenant-wide plan */
+                            scope: {
+                                /** Format: uuid */
+                                propertyId?: string;
+                                tenant?: boolean;
+                            };
+                            startYear: number;
+                            horizonYears: number;
+                            escalationPct: number;
+                            status: string;
+                            yearlyCapex: {
+                                year: number;
+                                totalCents: number;
+                            }[];
+                            lines: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                assetId: string;
+                                assetName: string;
+                                assetCode: string;
+                                year: number;
+                                action: string;
+                                costCents: number;
+                                priority: number;
+                            }[];
+                            /** @description ISO 4217 code of the tenant; every amount here is in it */
+                            currency: string;
+                        };
+                        "text/csv": string;
+                    };
+                };
+                404: components["responses"]["NotFound"];
             };
         };
         put?: never;
@@ -1706,7 +9975,55 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Service requests */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                number: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                /** Format: uuid */
+                                locationId: string | null;
+                                /** Format: uuid */
+                                assetId: string | null;
+                                source: string;
+                                /** Format: uuid */
+                                requesterContactId: string | null;
+                                category: string;
+                                description: string;
+                                accessConsent: null | {
+                                    granted: boolean;
+                                    /** Format: date-time */
+                                    granted_at: string;
+                                };
+                                status: string;
+                                /** Format: uuid */
+                                workOrderId: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                            nextCursor: string | null;
+                            hasMore: boolean;
+                        };
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -1721,6 +10038,36 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description Existing (repeat of an earlier request) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            source: string;
+                            /** Format: uuid */
+                            requesterContactId: string | null;
+                            category: string;
+                            description: string;
+                            accessConsent: Record<string, never> | null;
+                            status: string;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
                 /** @description Created */
                 201: {
                     headers: {
@@ -1766,6 +10113,7 @@ export interface paths {
                         /** @default true */
                         convert?: boolean;
                         nte?: components["schemas"]["Money"];
+                        trade?: string;
                     };
                 };
             };
@@ -1779,6 +10127,142 @@ export interface paths {
                         "application/json": components["schemas"]["WorkOrder"];
                     };
                 };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/service-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a service request */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            source: string;
+                            /** Format: uuid */
+                            requesterContactId: string | null;
+                            category: string;
+                            description: string;
+                            accessConsent: Record<string, never> | null;
+                            status: string;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/service-requests/{id}/mark-duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a service request as a duplicate */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            source: string;
+                            /** Format: uuid */
+                            requesterContactId: string | null;
+                            category: string;
+                            description: string;
+                            accessConsent: Record<string, never> | null;
+                            status: string;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -1820,6 +10304,7 @@ export interface paths {
                         "application/json": {
                             data?: components["schemas"]["WorkOrder"][];
                             nextCursor?: string | null;
+                            hasMore?: boolean;
                         };
                     };
                 };
@@ -1863,10 +10348,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Properties the caller may raise work orders on (create form picker) */
+        /** Property picker. Default lists properties in the caller's fm.workorder.read reach (screen filters); purpose=create lists fm.workorder.manage reach (create form) and needs that permission */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    purpose?: "read" | "create";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1940,7 +10427,101 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update a work order */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        description?: string;
+                        category?: string;
+                        trade?: string;
+                        nte?: {
+                            amountCents: number;
+                            currency?: string;
+                        } | null;
+                        checklist?: {
+                            /** Format: uuid */
+                            id?: string;
+                            label: string;
+                            required?: boolean;
+                            done?: boolean;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            type: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            priority: string;
+                            category: string;
+                            trade: string | null;
+                            description: string;
+                            /** Format: uuid */
+                            serviceRequestId: string | null;
+                            status: string;
+                            holdReason: string | null;
+                            /** Format: date-time */
+                            responseDueAt: string | null;
+                            /** Format: date-time */
+                            completeDueAt: string | null;
+                            slaState: string;
+                            sla: {
+                                /** Format: date-time */
+                                responseDueAt: string | null;
+                                /** Format: date-time */
+                                completeDueAt: string | null;
+                                /** Format: date-time */
+                                respondedAt: string | null;
+                                /** Format: date-time */
+                                completedAt: string | null;
+                                state: string;
+                                pausedMinutes: number;
+                            };
+                            nte: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            cost: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            underWarranty: boolean;
+                            checklist: unknown[];
+                            assignment: Record<string, never> | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            version: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
         trace?: never;
     };
     "/fm/work-orders/{id}/events": {
@@ -2072,6 +10653,7 @@ export interface paths {
                         clientEventId: string;
                         /** Format: date-time */
                         occurredAt?: string;
+                        note?: string;
                     };
                 };
             };
@@ -2101,6 +10683,563 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fm/work-orders/{id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Technician check-in on site */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        clientEventId: string;
+                        geo?: {
+                            lat: number;
+                            lng: number;
+                            accuracyM?: number;
+                        };
+                        /** Format: date-time */
+                        occurredAt?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            type: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            priority: string;
+                            category: string;
+                            trade: string | null;
+                            description: string;
+                            /** Format: uuid */
+                            serviceRequestId: null | string;
+                            status: string;
+                            holdReason: string | null;
+                            /** Format: date-time */
+                            responseDueAt: string | null;
+                            /** Format: date-time */
+                            completeDueAt: string | null;
+                            slaState: string;
+                            sla: {
+                                /** Format: date-time */
+                                responseDueAt: string | null;
+                                /** Format: date-time */
+                                completeDueAt: string | null;
+                                /** Format: date-time */
+                                respondedAt: string;
+                                /** Format: date-time */
+                                completedAt: string | null;
+                                state: string;
+                                pausedMinutes: number;
+                            };
+                            nte: Record<string, never> | null;
+                            cost: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            underWarranty: boolean;
+                            checklist: {
+                                /** Format: uuid */
+                                id: string;
+                                done: boolean;
+                                label: string;
+                                required: boolean;
+                            }[];
+                            assignment: {
+                                /** Format: uuid */
+                                id: string;
+                                assigneeType: string;
+                                assigneeName: string;
+                                /** Format: uuid */
+                                technicianId: string;
+                                /** Format: uuid */
+                                supplierId: string | null;
+                                supplierName: string | null;
+                                /** Format: date-time */
+                                scheduledStart: string | null;
+                                /** Format: date-time */
+                                scheduledEnd: string | null;
+                                status: string;
+                                /** Format: uuid */
+                                technicianUserId: string;
+                            };
+                            /** Format: date-time */
+                            createdAt: string;
+                            version: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/work-orders/{id}/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record checklist results */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            done: boolean;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            type: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            priority: string;
+                            category: string;
+                            trade: string | null;
+                            description: string;
+                            /** Format: uuid */
+                            serviceRequestId: string | null;
+                            status: string;
+                            holdReason: string | null;
+                            /** Format: date-time */
+                            responseDueAt: string | null;
+                            /** Format: date-time */
+                            completeDueAt: string | null;
+                            slaState: string;
+                            sla: {
+                                /** Format: date-time */
+                                responseDueAt: string | null;
+                                /** Format: date-time */
+                                completeDueAt: string | null;
+                                /** Format: date-time */
+                                respondedAt: string;
+                                /** Format: date-time */
+                                completedAt: string | null;
+                                state: string;
+                                pausedMinutes: number;
+                            };
+                            nte: Record<string, never> | null;
+                            cost: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                            underWarranty: boolean;
+                            checklist: {
+                                /** Format: uuid */
+                                id: string;
+                                done: boolean;
+                                label: string;
+                                required: boolean;
+                            }[];
+                            assignment: {
+                                /** Format: uuid */
+                                id: string;
+                                assigneeType: string;
+                                assigneeName: string;
+                                /** Format: uuid */
+                                technicianId: string;
+                                /** Format: uuid */
+                                supplierId: string | null;
+                                supplierName: string | null;
+                                /** Format: date-time */
+                                scheduledStart: string | null;
+                                /** Format: date-time */
+                                scheduledEnd: string | null;
+                                status: string;
+                                /** Format: uuid */
+                                technicianUserId: string;
+                            };
+                            /** Format: date-time */
+                            createdAt: string;
+                            version: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/work-orders/{id}/time-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log labour time */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        minutes: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            minutes: number;
+                            rateCents: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/work-orders/{id}/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Log materials used */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        description: string;
+                        qty: number;
+                        unitCostCents: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            description: string;
+                            qty: number;
+                            unitCostCents: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/work-orders/{id}/approval-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request approval of a cost variation above the NTE */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        costEstimate: {
+                            amountCents: number;
+                            currency?: string;
+                        };
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            workOrder: {
+                                /** Format: uuid */
+                                id: string;
+                                number: string;
+                                type: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                /** Format: uuid */
+                                locationId: string | null;
+                                /** Format: uuid */
+                                assetId: string | null;
+                                priority: string;
+                                category: string;
+                                trade: string | null;
+                                description: string;
+                                /** Format: uuid */
+                                serviceRequestId: string | null;
+                                status: string;
+                                holdReason: string | null;
+                                /** Format: date-time */
+                                responseDueAt: string | null;
+                                /** Format: date-time */
+                                completeDueAt: string | null;
+                                slaState: string;
+                                sla: {
+                                    /** Format: date-time */
+                                    responseDueAt: string | null;
+                                    /** Format: date-time */
+                                    completeDueAt: string | null;
+                                    /** Format: date-time */
+                                    respondedAt: string | null;
+                                    /** Format: date-time */
+                                    completedAt: string | null;
+                                    state: string;
+                                    pausedMinutes: number;
+                                };
+                                nte: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                cost: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                underWarranty: boolean;
+                                checklist: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    done: boolean;
+                                    label: string;
+                                    required: boolean;
+                                }[];
+                                assignment: Record<string, never> | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                version: number;
+                            };
+                            approval: {
+                                /** Format: uuid */
+                                id: string;
+                                subjectType: string;
+                                /** Format: uuid */
+                                subjectId: string;
+                                title: string;
+                                amount: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                approverScope: {
+                                    roles: string[];
+                                    /** Format: uuid */
+                                    scopeId: string;
+                                    scopeType: string;
+                                };
+                                status: string;
+                                /** Format: uuid */
+                                requestedBy: string;
+                                decidedBy: string | null;
+                                /** Format: date-time */
+                                decidedAt: string | null;
+                                comment: string | null;
+                                /** Format: date-time */
+                                expiresAt: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                context: {
+                                    reason: null | string;
+                                    nteCents: number;
+                                    workOrderNumber: string;
+                                    statusBeforeApproval: string;
+                                };
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/work-orders/{id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach completion evidence (uploaded documents) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        documentId: string;
+                        /** @enum {string} */
+                        kind: "before" | "after" | "signature" | "other";
+                        /** Format: date-time */
+                        capturedAt?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            documentId: string;
+                            kind: string;
+                            /** Format: date-time */
+                            capturedAt: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fm/me/sync": {
         parameters: {
             query?: never;
@@ -2110,20 +11249,75 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Batch-apply offline technician events (idempotent per clientEventId) */
+        /** Apply a technician’s or contractor’s queued offline actions (FR-FM-10), in order, through the same rules as the online endpoints. Each clientEventId is applied at most once (a replay returns the stored outcome, duplicate=true); a rejected event is rolled back on its own and the rest still apply. Photos are sent online (evidence needs the upload first). */
         post: {
             parameters: {
                 query?: never;
-                header: {
-                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
                     "application/json": {
-                        events?: Record<string, never>[];
+                        /** @description each clientEventId once per batch */
+                        events: ({
+                            /** Format: uuid */
+                            clientEventId: string;
+                            /** Format: uuid */
+                            workOrderId: string;
+                            /** Format: date-time */
+                            occurredAt?: string;
+                            /** @constant */
+                            type: "transition";
+                            /** @enum {string} */
+                            to: "accepted" | "declined" | "in_progress" | "on_hold" | "completed";
+                            reason?: string;
+                            note?: string;
+                            geo?: {
+                                lat: number;
+                                lng: number;
+                                accuracyM?: number;
+                            };
+                        } | {
+                            /** Format: uuid */
+                            clientEventId: string;
+                            /** Format: uuid */
+                            workOrderId: string;
+                            /** Format: date-time */
+                            occurredAt?: string;
+                            /** @constant */
+                            type: "check_in";
+                            geo?: {
+                                lat: number;
+                                lng: number;
+                                accuracyM?: number;
+                            };
+                        } | {
+                            /** Format: uuid */
+                            clientEventId: string;
+                            /** Format: uuid */
+                            workOrderId: string;
+                            /** Format: date-time */
+                            occurredAt?: string;
+                            /** @constant */
+                            type: "checklist";
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                done: boolean;
+                            }[];
+                        } | {
+                            /** Format: uuid */
+                            clientEventId: string;
+                            /** Format: uuid */
+                            workOrderId: string;
+                            /** Format: date-time */
+                            occurredAt?: string;
+                            /** @constant */
+                            type: "time_entry";
+                            minutes: number;
+                        })[];
                     };
                 };
             };
@@ -2133,8 +11327,264 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
+                    content: {
+                        "application/json": {
+                            results: components["schemas"]["FieldSyncResult"][];
+                            applied: number;
+                            rejected: number;
+                            duplicates: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.execute */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
                     content?: never;
                 };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/me/work-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Work orders assigned to the caller (technician app) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                number: string;
+                                type: string;
+                                /** Format: uuid */
+                                propertyId: string;
+                                /** Format: uuid */
+                                locationId: string | null;
+                                /** Format: uuid */
+                                assetId: string | null;
+                                priority: string;
+                                category: string;
+                                trade: string | null;
+                                description: string;
+                                /** Format: uuid */
+                                serviceRequestId: string | null;
+                                status: string;
+                                holdReason: string | null;
+                                /** Format: date-time */
+                                responseDueAt: string | null;
+                                /** Format: date-time */
+                                completeDueAt: string | null;
+                                slaState: string;
+                                sla: {
+                                    /** Format: date-time */
+                                    responseDueAt: string | null;
+                                    /** Format: date-time */
+                                    completeDueAt: string | null;
+                                    /** Format: date-time */
+                                    respondedAt: null | string;
+                                    /** Format: date-time */
+                                    completedAt: null | string;
+                                    state: string;
+                                    pausedMinutes: number;
+                                };
+                                nte: null | {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                cost: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                                underWarranty: boolean;
+                                checklist: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    done: boolean;
+                                    label: string;
+                                    required: boolean;
+                                }[];
+                                assignment: {
+                                    assigneeName: string;
+                                } | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                                version: number;
+                            }[];
+                            nextCursor: string | null;
+                            hasMore: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/portal/requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer portal: a request with its status timeline and completion summary (photos, minutes on site) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PortalRequestDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.request.create */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/portal/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer portal: requests on properties whose work orders the caller may read (an fm_client’s client properties) plus those raised as the caller’s own contact; newest first (at most 200) */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "submitted" | "triaged" | "converted" | "rejected" | "duplicate" | "closed";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["PortalRequest"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.request.create */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        /** Customer portal: raise a request as the caller (source portal, requester = the caller’s contact). The property must be one the caller may raise requests for (otherwise 422, code NOT_FOUND at /propertyId, as for POST /fm/service-requests). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        propertyId: string;
+                        /** Format: uuid */
+                        locationId?: string;
+                        category: string;
+                        description: string;
+                        accessConsent?: {
+                            granted: boolean;
+                            window?: string;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Raised */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PortalRequestDetail"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.request.create */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -2167,7 +11617,46 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            asAt: string;
+                            openTotal: number;
+                            openByStatus: {
+                                new?: number;
+                                awaiting_approval?: number;
+                            };
+                            unassignedCount: number;
+                            awaitingApprovalCount: number;
+                            sla: {
+                                atRiskCount: number;
+                                breachedCount: number;
+                                alerts: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    number: string;
+                                    priority: string;
+                                    status: string;
+                                    slaState: string;
+                                    description: string;
+                                }[];
+                            };
+                            todayPlanned: {
+                                total: number;
+                                done: number;
+                            };
+                            complianceAlerts: {
+                                activeSuppliers: number;
+                                nonCompliantCount: number;
+                                suppliers: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    status: string;
+                                }[];
+                            } | null;
+                        };
+                    };
                 };
             };
         };
@@ -2204,12 +11693,616 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
+                    content: {
+                        "application/json": {
+                            currency: string;
+                            kpis: {
+                                totalWorkOrders: number;
+                                completedCount: number;
+                                slaCompletionPct: number;
+                                responseSlaPct: number;
+                                ppmCompliancePct: number;
+                                meanTimeToCompleteHours: number;
+                                totalCostCents: number;
+                                assetFailuresCount: number;
+                            };
+                            costByProperty: {
+                                /** Format: uuid */
+                                propertyId: string;
+                                propertyName: string;
+                                costCents: number;
+                                woCount: number;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List regions */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        /** Create a region */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List FM clients */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        /** Create an FM client */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/technicians": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Technicians in the caller’s reach (region scope; technicians without a region are seen tenant-wide only), with workload and availability on a date, by name (at most 500) */
+        get: {
+            parameters: {
+                query?: {
+                    trade?: string;
+                    regionId?: string;
+                    active?: "true" | "false";
+                    /** @description The local date for availability; defaults to today (tenant timezone) */
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            date: string;
+                            data: components["schemas"]["Technician"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.assign */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        /** Create the technician profile of a technician-role member (422 NOT_A_TECHNICIAN; 409 TECHNICIAN_EXISTS: one per user). The region must be in reach (422 UNKNOWN_REGION; region-scoped callers must give one: REGION_REQUIRED); the calendar must exist (UNKNOWN_CALENDAR). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        userId: string;
+                        trades: string[];
+                        hourlyRateCents: number;
+                        /** Format: uuid */
+                        regionId?: string | null;
+                        /** Format: uuid */
+                        calendarId?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Technician"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.assign */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description TECHNICIAN_EXISTS */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/technician-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Technician-role members of the tenant who have no technician profile yet */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                userId: string;
+                                name: string;
+                                email: string | null;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.assign */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
                     content?: never;
                 };
             };
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/technicians/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A technician with workload and availability on a date */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The local date for availability; defaults to today (tenant timezone) */
+                    date?: string;
+                };
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Technician"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.assign */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change trades, rate, region, calendar or active. An inactive technician cannot be assigned; their history stays. */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        trades?: string[];
+                        hourlyRateCents?: number;
+                        /** Format: uuid */
+                        regionId?: string | null;
+                        /** Format: uuid */
+                        calendarId?: string | null;
+                        active?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Technician"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No fm.workorder.assign */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/fm/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One location */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            parentId: string | null;
+                            name: string;
+                            type: string;
+                            path: string;
+                            depth: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a location */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        type?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            parentId: string | null;
+                            name: string;
+                            type: string;
+                            path: string;
+                            depth: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/fm/asset-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List asset types */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                category: string;
+                                defaultUsefulLifeYears: number;
+                                defaultReplacementCostCents: number | null;
+                                attributeSchema: Record<string, never>;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        /** Create an asset type */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        category: string;
+                        defaultUsefulLifeYears: number;
+                        defaultReplacementCostCents?: number;
+                        attributeSchema?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            category: string;
+                            defaultUsefulLifeYears: number;
+                            defaultReplacementCostCents: null | number;
+                            attributeSchema: Record<string, never>;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2238,23 +12331,31 @@ export interface paths {
                 content: {
                     "application/json": {
                         content: string;
-                        context?: {
-                            /** Format: uuid */
-                            schemeId?: string;
-                            /** Format: uuid */
-                            propertyId?: string;
-                        };
                     };
                 };
             };
             responses: {
-                /** @description Server-sent events stream (text/event-stream) of tokens, tool_call, citation, action_proposal, done */
-                200: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/event-stream": string;
+                        "application/json": {
+                            message: {
+                                /** Format: uuid */
+                                id: string;
+                                role: string;
+                                content: string;
+                            };
+                            provider: string;
+                            model: string;
+                            fallbackUsed: boolean;
+                            attempts: {
+                                provider: string;
+                                outcome: string;
+                            }[];
+                        };
                     };
                 };
                 /** @description AI_BUDGET_EXCEEDED or rate limit */
@@ -2272,16 +12373,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/ai/action-proposals/{id}/confirm": {
+    "/ai/conversations/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post: {
+        /** A conversation with its messages */
+        get: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -2292,27 +12392,227 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Executed via service layer with caller permissions */
+                /** @description OK */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            messages: {
+                                /** Format: uuid */
+                                id: string;
+                                role: string;
+                                content: string;
+                                model: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                        };
+                    };
                 };
-                /** @description Caller lacks target permission */
-                403: {
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/conversations/{id}/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a read-only tool in the caller’s permission scope */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        tool: "strata_scheme_summary" | "fm_work_order_summary";
+                        args?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            tool: string;
+                            status: string;
+                            durationMs: number;
+                            /** @description Only data in the caller's scope. strata_scheme_summary includes the arrears figures only for callers with strata.arrears.manage. */
+                            summary: {
+                                schemeCount: number;
+                                schemes: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                    registrationNo: string;
+                                }[];
+                                openArrearsCount?: number;
+                                openArrearsCents?: number;
+                            } | {
+                                total: number;
+                                open: number;
+                                atRisk: number;
+                                breached: number;
+                            };
+                        };
+                    };
                 };
-                /** @description Proposal expired */
-                410: {
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/conversations/{id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose an action for the caller to confirm */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        action: "create_task" | "create_service_request";
+                        args: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            conversationId: string;
+                            action: string;
+                            args: {
+                                title: string;
+                            };
+                            status: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                    };
                 };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start an assistant conversation */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        product?: "strata" | "fm";
+                        context?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            product: string;
+                            messages: {
+                                /** Format: uuid */
+                                id: string;
+                                role: string;
+                                content: string;
+                                model: string | null;
+                                /** Format: date-time */
+                                createdAt: string;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -2367,6 +12667,194 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller’s pending action proposals */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                conversationId: string;
+                                action: string;
+                                args: {
+                                    title: string;
+                                };
+                                status: string;
+                                /** Format: date-time */
+                                expiresAt: string;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/proposals/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm a proposal: executed through the service layer with the caller’s permissions */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            status: string;
+                            result: {
+                                /** Format: uuid */
+                                taskId: string;
+                            };
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/proposals/{id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard a proposal */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            status: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assistant token usage and cost for the tenant */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: {
+                                /** Format: date */
+                                month: string;
+                                inputTokens: number;
+                                outputTokens: number;
+                                costMicroUsd: number;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/integrations/resident-apps/{provider}/requests": {
         parameters: {
             query?: never;
@@ -2414,10 +12902,129 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            source: string;
+                            /** Format: uuid */
+                            requesterContactId: string | null;
+                            category: string;
+                            description: string;
+                            accessConsent: {
+                                granted: boolean;
+                                /** Format: date-time */
+                                granted_at: string;
+                            };
+                            status: string;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
                 };
                 /** @description Created */
                 201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            number: string;
+                            /** Format: uuid */
+                            propertyId: string;
+                            /** Format: uuid */
+                            locationId: string | null;
+                            /** Format: uuid */
+                            assetId: string | null;
+                            source: string;
+                            /** Format: uuid */
+                            requesterContactId: string | null;
+                            category: string;
+                            description: string;
+                            accessConsent: {
+                                granted: boolean;
+                                /** Format: date-time */
+                                granted_at: string;
+                            };
+                            status: string;
+                            /** Format: uuid */
+                            workOrderId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/{kind}/{provider}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed provider webhook: HMAC-SHA256 over `timestamp.body`, ±5 min (WEBHOOKS.md); the raw event is stored once per provider event id */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Signature": string;
+                    "X-Signature-Timestamp": string;
+                };
+                path: {
+                    kind: "payments" | "collections";
+                    provider: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            responses: {
+                /** @description Accepted (stored, or a repeat of a stored event) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad or stale signature; nothing is stored */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown kind or provider */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Event names no known tenant */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2431,7 +13038,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/integrations/payments/{provider}/webhook": {
+    "/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Liveness (VX-001). Readiness is GET /readyz, outside /api/v1 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HealthResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List tasks */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "open" | "done" | "cancelled";
+                    mine?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                description: string | null;
+                                /** Format: uuid */
+                                assigneeUserId: string;
+                                /** Format: date-time */
+                                dueAt: string | null;
+                                priority: string;
+                                status: string;
+                                entityType: string | null;
+                                /** Format: uuid */
+                                entityId: string | null;
+                                source: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                /** Format: date-time */
+                                completedAt: string | null;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        put?: never;
+        /** Create a task */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        title: string;
+                        description?: string;
+                        /** Format: uuid */
+                        assigneeUserId?: string;
+                        /** Format: date-time */
+                        dueAt?: string;
+                        /** @enum {string} */
+                        priority?: "low" | "normal" | "high" | "urgent";
+                        entityType?: string;
+                        /** Format: uuid */
+                        entityId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            description: string | null;
+                            /** Format: uuid */
+                            assigneeUserId: string | null;
+                            /** Format: date-time */
+                            dueAt: string | null;
+                            priority: string;
+                            status: string;
+                            entityType: string | null;
+                            /** Format: uuid */
+                            entityId: string | null;
+                            source: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            completedAt: string | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2440,38 +13202,175 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: {
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a task */
+        patch: {
             parameters: {
                 query?: never;
-                header: {
-                    "X-Signature": string;
-                    "X-Timestamp": number;
-                };
+                header?: never;
                 path: {
-                    provider: string;
+                    id: components["parameters"]["Id"];
                 };
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": {
+                        title?: string;
+                        description?: string;
+                        /** Format: uuid */
+                        assigneeUserId?: string | null;
+                        /** Format: date-time */
+                        dueAt?: string | null;
+                        /** @enum {string} */
+                        priority?: "low" | "normal" | "high" | "urgent";
+                        /** @enum {string} */
+                        status?: "open" | "done" | "cancelled";
+                    };
                 };
             };
             responses: {
-                /** @description Accepted */
-                204: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            description: string | null;
+                            /** Format: uuid */
+                            assigneeUserId: string;
+                            /** Format: date-time */
+                            dueAt: string | null;
+                            priority: string;
+                            status: string;
+                            entityType: string | null;
+                            /** Format: uuid */
+                            entityId: string | null;
+                            source: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            completedAt: string;
+                        };
+                    };
                 };
-                /** @description Bad signature */
-                401: {
+                401: components["responses"]["Unauthorized"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
+            };
+        };
+        trace?: never;
+    };
+    "/pay/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payment link: the charges the signed token may pay (no login) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            scheme: string;
+                            lotNumber: string;
+                            crn: string;
+                            charges: {
+                                /** Format: uuid */
+                                id: string;
+                                description: string;
+                                /** Format: date */
+                                dueDate: string;
+                                outstanding: {
+                                    amountCents: number;
+                                    currency: string;
+                                };
+                            }[];
+                            total: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                        };
+                    };
                 };
+                404: components["responses"]["NotFound"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pay/{token}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Payment link: start a checkout session for some or all of those charges */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        chargeIds?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            checkoutSessionId: string;
+                            url: string;
+                            amount: {
+                                amountCents: number;
+                                currency: string;
+                            };
+                        };
+                    };
+                };
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["ValidationError"];
             };
         };
         delete?: never;
@@ -2526,11 +13425,15 @@ export interface components {
                 id?: string;
                 name?: string;
                 products?: string[];
+                slug?: string;
+                /** @description ISO 4217 code of the tenant; every amount here is in it */
+                currency: string;
             };
             roles?: {
                 role?: string;
                 scopeType?: string;
                 scopeId?: string | null;
+                approvalLimitCents?: number | null;
             }[];
             permissions?: string[];
             /** Format: uuid */
@@ -2543,6 +13446,8 @@ export interface components {
             name?: string;
             slug?: string;
             products?: string[];
+            /** @description ISO 4217 code of the tenant; every amount here is in it */
+            currency: string;
         };
         Document: {
             /** Format: uuid */
@@ -2600,14 +13505,37 @@ export interface components {
             /** Format: date */
             firstDueDate: string;
             gstRegistered?: boolean;
+            trustAccount?: {
+                bank: string;
+                bsb: string;
+                accountNo: string;
+            };
         };
-        Scheme: components["schemas"]["SchemeCreate"] & {
+        Scheme: {
+            name: string;
+            registrationNo: string;
+            /** @example AU-QLD */
+            jurisdiction: string;
+            address: components["schemas"]["Address"];
+            fyStartMonth?: number;
+            /** @enum {string} */
+            levyFrequency: "monthly" | "quarterly" | "half_yearly" | "annual";
+            /** Format: date */
+            firstDueDate: string;
+            gstRegistered?: boolean;
+            trustAccount?: {
+                bank: string;
+                bsb: string;
+                accountNo: string;
+            };
+        } & {
             /** Format: uuid */
-            id?: string;
-            status?: string;
-            lotCount?: number;
-            totalEntitlement?: number;
-            portalUrl?: string;
+            id: string;
+            status: string;
+            lotCount: number;
+            totalEntitlement: number;
+            portalUrl: string;
+            version: number;
         };
         Address: {
             line1?: string;
@@ -2627,7 +13555,16 @@ export interface components {
             /** @enum {string} */
             lotType?: "residential" | "commercial" | "parking" | "storage";
         };
-        Lot: components["schemas"]["LotCreate"] & {
+        Lot: {
+            lotNumber: string;
+            unitLabel?: string | null;
+            floorLabel?: string | null;
+            /** Format: uuid */
+            buildingId?: string | null;
+            entitlement: number;
+            /** @enum {string} */
+            lotType?: "residential" | "commercial" | "parking" | "storage";
+        } & {
             /** Format: uuid */
             id?: string;
             crn?: string;
@@ -2638,6 +13575,8 @@ export interface components {
             }[];
             balance?: components["schemas"]["Money"];
             arrearsLevel?: number;
+            /** Format: uuid */
+            schemeId?: string;
         };
         Budget: {
             /** Format: uuid */
@@ -2647,8 +13586,32 @@ export interface components {
             version?: number;
             status?: string;
             totals?: {
+                admin?: {
+                    amountCents: number;
+                    currency: string;
+                };
+                capital_works?: {
+                    amountCents: number;
+                    currency: string;
+                };
+            } & {
                 [key: string]: components["schemas"]["Money"];
             };
+            /** Format: uuid */
+            approvedBy?: string | null;
+            /** Format: date-time */
+            approvedAt?: string | null;
+            lines?: {
+                /** Format: uuid */
+                id: string;
+                fund: string;
+                accountCode: string;
+                amount: {
+                    amountCents: number;
+                    currency: string;
+                };
+                note: string | null;
+            }[];
         };
         LevyRun: {
             /** Format: uuid */
@@ -2659,7 +13622,33 @@ export interface components {
             stats?: {
                 notices?: number;
                 total?: components["schemas"]["Money"];
+                lots?: number;
+                charges?: number;
+                totalCents?: number;
+                ownersNotified?: number;
+                creditAppliedCents?: number;
             };
+            /** Format: uuid */
+            schemeId?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            notices?: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                lotId: string;
+                lotNumber: string;
+                crn: string;
+                total: {
+                    amountCents: number;
+                    currency: string;
+                };
+                payLinkUrl: string;
+                /** Format: uuid */
+                documentId: string | null;
+            }[];
         };
         LotLedger: {
             lotId?: string;
@@ -2670,12 +13659,16 @@ export interface components {
                 date?: string;
                 /** @enum {string} */
                 type?: "levy" | "sundry" | "penalty" | "fee" | "discount" | "receipt" | "reversal";
-                fund?: string;
+                fund?: string | null;
                 description?: string;
                 debit?: components["schemas"]["Money"];
                 credit?: components["schemas"]["Money"];
                 runningBalance?: components["schemas"]["Money"];
             }[];
+            /** Format: date */
+            from?: null | string;
+            /** Format: date */
+            to?: null | string;
         };
         Payment: {
             /** Format: uuid */
@@ -2687,6 +13680,87 @@ export interface components {
                 amount?: components["schemas"]["Money"];
             }[];
             creditRemaining?: components["schemas"]["Money"];
+            /** Format: uuid */
+            schemeId?: string;
+            /** Format: uuid */
+            lotId?: string;
+            method?: string;
+            provider?: string | null;
+            providerRef?: string | null;
+            /** Format: date-time */
+            receivedAt?: string;
+            credit?: {
+                amountCents: number;
+                currency: string;
+            };
+        };
+        ApiClient: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            kcClientId?: string;
+            scopes?: string[];
+            scopePropertyIds?: string[] | null;
+            /** @enum {string} */
+            status?: "pending" | "active" | "revoked";
+            /** Format: date-time */
+            verifiedAt?: string | null;
+        };
+        Supplier: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            taxId: string | null;
+            trades: string[];
+            email: string | null;
+            phone: string | null;
+            address: Record<string, never> | null;
+            status: string;
+            /** @enum {string} */
+            complianceStatus: "compliant" | "expiring" | "non_compliant";
+            bankAccount: {
+                last4: string;
+                /** Format: date-time */
+                changedAt: string | null;
+                /**
+                 * Format: date-time
+                 * @description Payments are held until this time after a bank details change (24 h).
+                 */
+                paymentHoldUntil: string | null;
+            } | null;
+            /** @description A bank details change waiting for a second approver (last 4 digits only). */
+            pendingBankChange: {
+                /** Format: uuid */
+                id: string;
+                last4: string;
+                /** Format: date-time */
+                requestedAt: string;
+                /** Format: uuid */
+                approvalId: string;
+            } | null;
+        };
+        ComplianceRecord: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            supplierId?: string;
+            /** Format: uuid */
+            typeId?: string;
+            typeCode?: string;
+            number?: string | null;
+            issuer?: string | null;
+            coverCents?: number | null;
+            /** Format: date */
+            issueDate?: string | null;
+            /** Format: date */
+            expiryDate?: string | null;
+            /** Format: uuid */
+            documentId?: string | null;
+            /** @enum {string} */
+            status?: "pending_review" | "verified" | "rejected" | "expired";
+            verifiedBy?: string | null;
+            /** Format: date-time */
+            verifiedAt?: string | null;
         };
         ArrearsCase: {
             id?: string;
@@ -2724,7 +13798,27 @@ export interface components {
             /** Format: uuid */
             documentId?: string;
         };
-        SupplierInvoice: components["schemas"]["SupplierInvoiceCreate"] & {
+        SupplierInvoice: {
+            /** Format: uuid */
+            schemeId: string;
+            /** Format: uuid */
+            supplierId: string;
+            invoiceNo: string;
+            /** Format: date */
+            invoiceDate: string;
+            /** Format: date */
+            dueDate?: string;
+            amount: components["schemas"]["Money"];
+            gst?: components["schemas"]["Money"];
+            /** Format: uuid */
+            fundId?: string;
+            /** Format: uuid */
+            accountId?: string;
+            /** Format: uuid */
+            workOrderId?: string;
+            /** Format: uuid */
+            documentId?: string;
+        } & {
             /** Format: uuid */
             id?: string;
             status?: string;
@@ -2740,6 +13834,43 @@ export interface components {
             decidedBy?: string | null;
             /** Format: date-time */
             decidedAt?: string | null;
+            title?: string;
+            /** @description scopeId is absent for a tenant-wide scope. */
+            approverScope?: {
+                roles: string[];
+                /** Format: uuid */
+                scopeId?: string | null;
+                scopeType: string;
+            };
+            /** Format: uuid */
+            requestedBy?: null | string;
+            comment?: string | null;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            context?: {
+                reason?: string;
+                nteCents?: number;
+                workOrderNumber?: string;
+                statusBeforeApproval?: string;
+                route?: string;
+                /** Format: uuid */
+                schemeId?: string;
+                invoiceNo?: string;
+                /** Format: uuid */
+                documentId?: string | null;
+                /** Format: uuid */
+                supplierId?: string;
+                /** Format: date */
+                invoiceDate?: string;
+                budgetRemaining?: null | {
+                    fiscalYear: number;
+                    actualCents: number;
+                    budgetCents: number;
+                    remainingCents: number;
+                };
+            };
         };
         AssetCreate: {
             /** Format: uuid */
@@ -2765,13 +13896,46 @@ export interface components {
                 lng?: number;
                 accuracyM?: number;
             };
+            usefulLifeYears?: number;
+            attributes?: {
+                [key: string]: unknown;
+            };
         };
-        Asset: components["schemas"]["AssetCreate"] & {
+        Asset: {
+            /** Format: uuid */
+            propertyId: string;
+            /** Format: uuid */
+            locationId?: string | null;
+            /** Format: uuid */
+            assetTypeId: string;
+            code: string;
+            name: string;
+            make?: string | null;
+            model?: string | null;
+            serial?: string | null;
+            /** Format: date */
+            installDate?: string | null;
+            /** Format: date */
+            warrantyExpiry?: string | null;
+            condition?: number | null;
+            criticality?: number | null;
+            replacementCost?: components["schemas"]["Money"] | null;
+            geo?: {
+                lat?: number;
+                lng?: number;
+                accuracyM?: number;
+            } | null;
+            usefulLifeYears?: number;
+            attributes?: {
+                [key: string]: unknown;
+            };
+        } & {
             /** Format: uuid */
             id?: string;
             status?: string;
             underWarranty?: boolean;
-            remainingLifeYears?: number;
+            remainingLifeYears?: number | null;
+            assetTypeName?: string;
         };
         ServiceRequestCreate: {
             /** Format: uuid */
@@ -2780,18 +13944,50 @@ export interface components {
             locationId?: string;
             category: string;
             description: string;
-            photoDocumentIds?: string[];
             accessConsent?: {
                 granted?: boolean;
                 window?: string;
             };
+            /** Format: uuid */
+            assetId?: string;
+            /** @enum {string} */
+            source?: "staff" | "portal" | "email" | "api";
+            /** Format: uuid */
+            requesterContactId?: string;
+            external?: {
+                provider: string;
+                externalId: string;
+            };
         };
-        ServiceRequest: components["schemas"]["ServiceRequestCreate"] & {
+        ServiceRequest: {
+            /** Format: uuid */
+            propertyId: string;
+            /** Format: uuid */
+            locationId?: string | null;
+            category: string;
+            description: string;
+            accessConsent?: {
+                granted?: boolean;
+                window?: string;
+            } | null;
+            /** Format: uuid */
+            assetId?: string | null;
+            /** @enum {string} */
+            source?: "staff" | "portal" | "email" | "api";
+            /** Format: uuid */
+            requesterContactId?: string | null;
+            external?: {
+                provider: string;
+                externalId: string;
+            };
+        } & {
             /** Format: uuid */
             id?: string;
             number?: string;
             status?: string;
             workOrderId?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
         };
         WorkOrder: {
             /** Format: uuid */
@@ -2806,18 +14002,30 @@ export interface components {
             assetId?: string | null;
             description?: string;
             /** Format: date-time */
-            responseDueAt?: string;
+            responseDueAt?: string | null;
             /** Format: date-time */
-            completeDueAt?: string;
+            completeDueAt?: string | null;
             /** @enum {string} */
             slaState?: "ok" | "at_risk" | "breached" | "met";
             underWarranty?: boolean;
-            nte?: components["schemas"]["Money"];
+            nte?: components["schemas"]["Money"] | null;
             assignment?: {
                 assigneeType?: string;
                 assigneeName?: string;
                 /** Format: date-time */
-                scheduledStart?: string;
+                scheduledStart?: string | null;
+                /** Format: uuid */
+                id?: string;
+                /** Format: uuid */
+                technicianId?: string;
+                /** Format: uuid */
+                supplierId?: string | null;
+                supplierName?: string | null;
+                /** Format: date-time */
+                scheduledEnd?: string | null;
+                status?: string;
+                /** Format: uuid */
+                technicianUserId?: string;
             } | null;
             version?: number;
             category?: string;
@@ -2876,6 +14084,555 @@ export interface components {
             note?: string | null;
             /** Format: date-time */
             occurredAt?: string;
+            geo?: Record<string, never> | null;
+        };
+        HealthResponse: {
+            /** @enum {string} */
+            status: "ok" | "degraded";
+            service: string;
+            version: string;
+            /** Format: date-time */
+            time: string;
+        };
+        /** @description Strata quote request (WF-10). status open → awarded | cancelled. */
+        QuoteRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            title: string;
+            scope: string;
+            estimate: components["schemas"]["Money"] | null;
+            /** Format: date */
+            dueDate: string | null;
+            /** @enum {string} */
+            status: "open" | "awarded" | "cancelled";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description A supplier quote: amount ex GST, GST and total (null until received). status invited → received → pending_approval → accepted | declined; withdrawn. */
+        Quote: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            quoteRequestId: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string | null;
+            /** @enum {string|null} */
+            supplierComplianceStatus: "compliant" | "expiring" | "non_compliant" | null;
+            amount: components["schemas"]["Money"] | null;
+            gst: components["schemas"]["Money"] | null;
+            total: components["schemas"]["Money"] | null;
+            /** Format: date */
+            validUntil: string | null;
+            /** Format: uuid */
+            documentId: string | null;
+            /** @enum {string} */
+            status: "invited" | "received" | "pending_approval" | "accepted" | "declined" | "withdrawn";
+            /** Format: date-time */
+            receivedAt: string | null;
+        };
+        /** @description Strata works order, created from an awarded quote (approvedAmount = quote total inc GST). draft → issued → accepted → completed → invoiced → closed | cancelled. */
+        StrataWorkOrder: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: uuid */
+            schemeId: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string | null;
+            /** Format: uuid */
+            quoteId: string | null;
+            scope: string;
+            approvedAmount: components["schemas"]["Money"] | null;
+            /** @enum {string} */
+            status: "draft" | "issued" | "accepted" | "completed" | "invoiced" | "closed" | "cancelled";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        QuoteRequestDetail: components["schemas"]["QuoteRequest"] & {
+            quotes: components["schemas"]["Quote"][];
+            /** @description BR-ST-17 and committee routing for this scheme */
+            rules: {
+                multipleQuotesAbove: components["schemas"]["Money"];
+                committeeThreshold: components["schemas"]["Money"];
+                quotesReceived: number;
+                quotesRequired: number;
+            };
+        };
+        /** @description Strata meeting. draft → notice_issued → open → closed → minutes_published, or cancelled before it opens. */
+        Meeting: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            /** @enum {string} */
+            type: "agm" | "egm" | "committee";
+            /** Format: date-time */
+            scheduledAt: string;
+            /** @enum {string} */
+            mode: "online" | "onsite" | "hybrid";
+            location: string | null;
+            videoLink: string | null;
+            /**
+             * Format: date
+             * @description Ownership on this date decides who votes; set to the meeting date at notice when not given
+             */
+            recordDate: string | null;
+            quorumPct: number;
+            /** @enum {string} */
+            status: "draft" | "notice_issued" | "open" | "closed" | "minutes_published" | "cancelled";
+            /** Format: date-time */
+            noticeSentAt: string | null;
+            /** Format: date-time */
+            openedAt: string | null;
+            /** Format: date-time */
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description BR-ST-19 tally: ordinary/committee > 50 % of votes cast, special ≥ 75 %, unanimous = none against; votesCast = for + against. Voting rules are the D-05 defaults (MEETINGS_AND_VOTING.md, BR-ST-18/19), not signed off. */
+        MotionResult: {
+            for: number;
+            against: number;
+            abstain: number;
+            votesCast: number;
+            /** @enum {string} */
+            outcome: "carried" | "lost";
+            lotsVoted: number;
+            /** @enum {string} */
+            weighting: "per_lot" | "entitlement";
+            rule: string;
+        };
+        /** @description Motion: draft → open (with the meeting) → carried | lost (at close). */
+        Motion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meetingId: string;
+            number: number;
+            title: string;
+            body: string | null;
+            /** @enum {string} */
+            resolutionType: "ordinary" | "special" | "unanimous" | "committee";
+            /** @enum {string} */
+            weighting: "per_lot" | "entitlement";
+            secretBallot: boolean;
+            /** @enum {string} */
+            status: "draft" | "open" | "carried" | "lost";
+            /** @description Lots that have voted; choices are not shown before close */
+            votesRecorded: number;
+            result: components["schemas"]["MotionResult"] | null;
+        };
+        MeetingDetail: components["schemas"]["Meeting"] & {
+            motions: components["schemas"]["Motion"][];
+            proxies: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                grantorLotId: string;
+                lotNumber: string;
+                /** Format: uuid */
+                proxyContactId: string;
+                proxyName: string | null;
+                /** Format: uuid */
+                documentId: string | null;
+            }[];
+            attendance: {
+                /** Format: uuid */
+                lotId: string;
+                lotNumber: string;
+                /** Format: date-time */
+                recordedAt: string;
+            }[];
+            /** @description Lots present or represented by proxy vs the scheme lots */
+            quorum: {
+                representedLots: number;
+                totalLots: number;
+                quorumPct: number;
+                met: boolean;
+            };
+        };
+        VoteReceipt: {
+            /** Format: uuid */
+            motionId: string;
+            /** Format: uuid */
+            lotId: string;
+            /** @enum {string} */
+            choice: "for" | "against" | "abstain";
+            weight: number;
+            /** @enum {string} */
+            channel: "online" | "staff";
+            viaProxy: boolean;
+            /** @description true when it replaced an earlier vote (last vote wins) */
+            changed: boolean;
+        };
+        /** @description The caller’s ballot: the lots whose vote they hold (as primary owner on the record date, or proxy) and their own current choice per motion. */
+        Ballot: {
+            meeting: components["schemas"]["Meeting"];
+            lots: {
+                /** Format: uuid */
+                lotId: string;
+                lotNumber: string;
+                viaProxy: boolean;
+            }[];
+            motions: {
+                /** Format: uuid */
+                id: string;
+                number: number;
+                title: string;
+                body: string | null;
+                /** @enum {string} */
+                resolutionType: "ordinary" | "special" | "unanimous" | "committee";
+                secretBallot: boolean;
+                /** @enum {string} */
+                status: "draft" | "open" | "carried" | "lost";
+                result: components["schemas"]["MotionResult"] | null;
+                myVotes: {
+                    /** Format: uuid */
+                    lotId: string;
+                    choice: ("for" | "against" | "abstain") | null;
+                }[];
+            }[];
+        };
+        /** @description Resolved from live data at preview, test and send (BR-ST-21): current owners, occupiers and committee members of the schemes, de-duplicated by contact */
+        CampaignAudience: {
+            schemeIds: string[];
+            buildingIds?: string[];
+            roles: ("owner" | "occupier" | "committee")[];
+            ownershipTypes?: ("owner_occupier" | "investor" | "company")[];
+        };
+        /** @description Comms campaign (WF-12). Merge fields: {{owner.first_name}}, {{lot.label}}, {{scheme.name}}, {{balance.total}}. status draft → sent; a send needs a test send after the last edit. */
+        Campaign: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            subject: string;
+            body: string;
+            /**
+             * @description statutory is sent despite opt-outs (BR-SH-04)
+             * @enum {string}
+             */
+            category: "operational" | "statutory";
+            channels: ("email" | "sms" | "in_app")[];
+            audience: components["schemas"]["CampaignAudience"];
+            /** @enum {string} */
+            status: "draft" | "sent";
+            /** Format: date-time */
+            testedAt: string | null;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CampaignDetail: components["schemas"]["Campaign"] & {
+            /** @description Delivery log, one row per contact (first 500) */
+            delivery: {
+                sent: number;
+                failed: number;
+                optedOut: number;
+                recipients: {
+                    /** Format: uuid */
+                    contactId: string;
+                    name: string;
+                    /** @enum {string} */
+                    status: "sent" | "failed" | "opted_out";
+                    channels: ("email" | "sms" | "in_app")[];
+                }[];
+            };
+        };
+        /** @description A community or committee wall post. hidden and reportCount are shown to moderators only. */
+        WallPost: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            /** @enum {string} */
+            wall: "community" | "committee";
+            /** Format: uuid */
+            authorContactId: string;
+            authorName: string;
+            body: string;
+            pinned: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            hidden?: boolean;
+            reportCount?: number;
+        };
+        /** @description Strata insurance policy (WF-27). status is derived from the dates: pending (not started), active, expiring (inside the renewal window: renewalWindowDays, default 60, scheme settings.insurance.renewalDays), expired, renewed (replaced by renewedById). BR-ST-22: renewalTaskId is the renewal task created once the policy is inside the window. */
+        InsurancePolicy: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            schemeName: string;
+            insurer: string;
+            policyNo: string;
+            /** @description e.g. Building, Public liability, Office bearers (free text) */
+            type: string;
+            sumInsuredCents: number | null;
+            premiumCents: number | null;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            /** @enum {string} */
+            status: "pending" | "active" | "expiring" | "expired" | "renewed";
+            /** @description days from today (tenant timezone) to the end date; negative once ended */
+            daysToExpiry: number;
+            renewalWindowDays: number;
+            /** Format: uuid */
+            documentId: string | null;
+            notes: string | null;
+            /** Format: uuid */
+            renewedFromId: string | null;
+            /** Format: uuid */
+            renewedById: string | null;
+            /** Format: uuid */
+            renewalTaskId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description Strata compliance obligation, e.g. the annual fire safety statement (WF-27). status is derived: open, due_soon (inside the reminder window: reminderWindowDays, default 60 (INFERRED), scheme settings.compliance.reminderDays), overdue, completed. reminderTaskId is the reminder task created once inside the window. */
+        ComplianceItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            schemeId: string;
+            schemeName: string;
+            type: string;
+            /** Format: date */
+            dueDate: string;
+            /** @enum {string} */
+            status: "open" | "due_soon" | "overdue" | "completed";
+            daysToDue: number;
+            reminderWindowDays: number;
+            /** Format: uuid */
+            documentId: string | null;
+            notes: string | null;
+            /** Format: uuid */
+            reminderTaskId: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description The caller’s own portal home (F-ST-12, EV-034), from their contact records: lots owned or occupied today and committee seats. outstanding / overdue / nextDueDate come from the lot’s open charges and are shown for owned lots only. */
+        PortalHome: {
+            /** Format: date */
+            asAt: string;
+            currency: string;
+            lots: {
+                /** Format: uuid */
+                lotId: string;
+                lotNumber: string;
+                unitLabel: string | null;
+                /** Format: uuid */
+                schemeId: string;
+                schemeName: string;
+                /** @enum {string} */
+                relation: "owner" | "occupier";
+                crn: string | null;
+                outstanding: components["schemas"]["Money"] | null;
+                overdue: components["schemas"]["Money"] | null;
+                /** Format: date */
+                nextDueDate: string | null;
+                openCharges: number;
+                canPay: boolean;
+            }[];
+            committee: {
+                /** Format: uuid */
+                schemeId: string;
+                schemeName: string;
+                position: string | null;
+                /** @description whether GET /portal/schemes/{id}/summary is available to the caller */
+                summary: boolean;
+            }[];
+        };
+        /** @description Committee fund tiles (EV-038), read-only from the trust ledger with the staff dashboard’s definitions (KPI-ST-05): trust cash (account 1000) in total and by fund tag (receipts post without a fund, so their cash is unassignedCash), investments (account 1010), arrears (overdue open charges), and the bank balance from the latest imported statement of each bank account (null before any import). */
+        PortalSchemeSummary: {
+            /** Format: uuid */
+            schemeId: string;
+            schemeName: string;
+            /** Format: date */
+            asAt: string;
+            trustCash: components["schemas"]["Money"];
+            adminCash: components["schemas"]["Money"];
+            capitalWorksCash: components["schemas"]["Money"];
+            unassignedCash: components["schemas"]["Money"];
+            bankBalance: components["schemas"]["Money"] | null;
+            /** Format: date */
+            bankStatementDate: string | null;
+            investments: components["schemas"]["Money"];
+            schemeArrears: components["schemas"]["Money"];
+        };
+        /** @description Supplier payment batch (SM-11): draft → submitted → processed | partially_failed | failed, or draft → cancelled. A draft holds its invoices (scheduled) and sends nothing; approval sends one bank payment per supplier per scheme. requiresSecondApprover: the approver must be another user than the drafter (tenant settings.payments.requireSecondApprover, default true: default used, not signed off). canApprove is for the caller. */
+        PaymentBatch: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "draft" | "submitted" | "processed" | "partially_failed" | "failed" | "cancelled";
+            totalCents: number;
+            currency: string;
+            count: number;
+            /** Format: uuid */
+            createdBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            createdByMe: boolean;
+            /** Format: uuid */
+            submittedBy: string | null;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            requiresSecondApprover: boolean;
+            canApprove: boolean;
+            items: {
+                /** Format: uuid */
+                invoiceId: string;
+                invoiceNo: string;
+                /** Format: uuid */
+                supplierId: string;
+                supplierName: string;
+                /** Format: uuid */
+                schemeId: string;
+                schemeName: string;
+                amountCents: number;
+                /** @enum {string} */
+                status: "pending" | "submitted" | "processed" | "failed" | "cancelled";
+                bankPaymentId: string | null;
+                failureReason: string | null;
+            }[];
+        };
+        /** @description A Strata report (RPT-ST-02..10) in one shape for screen, CSV and PDF (RR-01). Money cells are integer cents in the report currency. sections hold rows and an optional total row (keys = column keys); total is the grand total. notes say how figures were derived and what they leave out. */
+        StrataReport: {
+            /** @enum {string} */
+            key: "levy-register" | "owner-statement" | "trial-balance" | "income-expenditure" | "balance-sheet" | "budget-vs-actual" | "bank-reconciliation" | "creditors-aged" | "strata-roll";
+            title: string;
+            /** Format: uuid */
+            schemeId: string;
+            schemeName: string;
+            registrationNo: string;
+            address: string;
+            currency: string;
+            /** Format: date */
+            printedAt: string;
+            parameters: {
+                [key: string]: string | number | boolean | null;
+            };
+            columns: {
+                key: string;
+                label: string;
+                /** @enum {string} */
+                kind: "text" | "money" | "number" | "date";
+            }[];
+            sections: {
+                title: string | null;
+                rows: {
+                    [key: string]: string | number | null;
+                }[];
+                total: {
+                    [key: string]: string | number | null;
+                } | null;
+            }[];
+            total: {
+                [key: string]: string | number | null;
+            } | null;
+            notes: string[];
+        };
+        /** @description An in-house FM technician (FR-FM-11): a technician-role user with trades, hourly rate (costing), region and business calendar. workload counts live assignments (offered or accepted) and jobs in progress; availability is for one local date: the calendar’s working minutes, the minutes booked by live scheduled assignments, and available = working time left (null when the technician has no calendar). */
+        Technician: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            name: string;
+            email: string | null;
+            trades: string[];
+            hourlyRateCents: number;
+            /** Format: uuid */
+            regionId: string | null;
+            regionName: string | null;
+            /** Format: uuid */
+            calendarId: string | null;
+            calendarName: string | null;
+            active: boolean;
+            workload: {
+                openAssignments: number;
+                inProgress: number;
+            };
+            availability: {
+                /** Format: date */
+                date: string;
+                workingMinutes: number | null;
+                bookedMinutes: number;
+                available: boolean | null;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description One queued event’s outcome. duplicate = this clientEventId was seen before and its stored outcome is returned unchanged (nothing applied again). A rejected event carries the API error code and message. */
+        FieldSyncResult: {
+            /** Format: uuid */
+            clientEventId: string;
+            /** Format: uuid */
+            workOrderId: string;
+            /** @enum {string} */
+            status: "applied" | "rejected";
+            duplicate: boolean;
+            code: string | null;
+            detail: string | null;
+            workOrderStatus: string | null;
+        };
+        /** @description A service request as the customer portal shows it (SCR-261). */
+        PortalRequest: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: uuid */
+            propertyId: string;
+            propertyName: string;
+            category: string;
+            description: string;
+            /** @enum {string} */
+            status: "submitted" | "triaged" | "converted" | "rejected" | "duplicate" | "closed";
+            /** Format: date-time */
+            createdAt: string;
+            requestedByMe: boolean;
+            workOrder: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                status: string;
+                /** Format: date-time */
+                scheduledStart: string | null;
+                /** Format: date-time */
+                completedAt: string | null;
+            } | null;
+        };
+        PortalRequestDetail: components["schemas"]["PortalRequest"] & {
+            /** @description What happened and when; never who (actors) or where (check-in coordinates). */
+            timeline: {
+                /** Format: date-time */
+                at: string | null;
+                step: string;
+                detail: string | null;
+            }[];
+            completion: {
+                photos: number;
+                minutesOnSite: number;
+            } | null;
         };
     };
     responses: {

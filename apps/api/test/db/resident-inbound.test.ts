@@ -92,7 +92,9 @@ describe('resident-app inbound requests (INT-T-12)', () => {
     const asUser = await h.app.inject({ method: 'GET', url: '/api/v1/fm/service-requests', headers: { authorization: `Bearer ${clientToken}` } });
     expect(asUser.statusCode).toBe(401); // a client token is not a user session
     expect((await post(await h.sign({ sub: randomUUID(), azp: 'never-registered' }), payload('CNP-1007', 'CNP-PROP-7'))).statusCode).toBe(401);
-    expect((await post(await client(h.tenants[0]!, { status: 'disabled' }), payload('CNP-1008', 'CNP-PROP-7'))).statusCode).toBe(401);
+    // A client that is not active is refused: revoked, or still pending its ownership proof (BACKEND_AUDIT S7).
+    expect((await post(await client(h.tenants[0]!, { status: 'revoked' }), payload('CNP-1008', 'CNP-PROP-7'))).statusCode).toBe(401);
+    expect((await post(await client(h.tenants[0]!, { status: 'pending' }), payload('CNP-1008b', 'CNP-PROP-7'))).statusCode).toBe(401);
     const noToken = await h.app.inject({ method: 'POST', url: '/api/v1/integrations/resident-apps/mock/requests', headers: { 'idempotency-key': 'resident-none-1' }, payload: payload('CNP-1009', 'CNP-PROP-7') });
     expect(noToken.statusCode).toBe(401);
   });

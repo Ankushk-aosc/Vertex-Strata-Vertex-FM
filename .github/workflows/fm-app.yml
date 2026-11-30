@@ -21,6 +21,9 @@ on:
       - .nvmrc
       - .dockerignore
       - .github/workflows/fm-app.yml
+      - infra/aws/deploy.sh
+      - infra/aws/smoke.sh
+      - infra/aws/cloudformation/vertex-web.yaml
   push:
     branches: [main]
     paths:
@@ -39,6 +42,9 @@ on:
       - .nvmrc
       - .dockerignore
       - .github/workflows/fm-app.yml
+      - infra/aws/deploy.sh
+      - infra/aws/smoke.sh
+      - infra/aws/cloudformation/vertex-web.yaml
 
 permissions:
   contents: read
@@ -76,17 +82,21 @@ jobs:
       # The image refuses to start without its runtime config, and serves it once given (no domain baked in).
       - name: Smoke-test the image with a sample domain
         run: |
-          docker run -d --name web -p 8080:80             -e STRATA_APP_URL=https://strata.example.com -e FM_APP_URL=https://fm.example.com             -e API_BASE_URL=https://api.example.com/api/v1 -e AUTH_BASE_URL=https://auth.example.com -e OIDC_CLIENT_ID=vertex-fm             vertex-fm-web:${{ github.sha }}
+          docker run -d --name web -p 8080:80             -e STRATA_APP_URL=https://strata.example.com -e FM_APP_URL=https://fm.example.com             -e API_BASE_URL=https://api.example.com/api/v1 -e AUTH_BASE_URL=https://auth.example.com -e OIDC_CLIENT_ID=vertex-fm -e STORAGE_ORIGIN=https://s3.ap-southeast-2.amazonaws.com             vertex-fm-web:${{ github.sha }}
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8080/healthz && break; sleep 1; done
           curl -fs http://127.0.0.1:8080/config.js | grep -q '"oidcClientId":"vertex-fm"'
           curl -fs http://127.0.0.1:8080/app/deep/link | grep -q '<div id="root">'
-          curl -fsI http://127.0.0.1:8080/ | grep -qi "content-security-policy: .*connect-src 'self' https://api.example.com https://auth.example.com"
+          curl -fsI http://127.0.0.1:8080/ | grep -qi "content-security-policy: .*connect-src 'self' https://api.example.com https://auth.example.com https://s3.ap-southeast-2.amazonaws.com;"
+          curl -fsI http://127.0.0.1:8080/ | grep -qi 'strict-transport-security: max-age=31536000'
+          curl -fsI http://127.0.0.1:8080/ | grep -qi 'x-frame-options: DENY'
           ! docker run --rm vertex-fm-web:${{ github.sha }} 2>/dev/null
 
   deploy:
     name: fm · deploy to fm.<domain>
     # Deploy target and registry are decision D-16 (demo hosting), so this is off until the repository variable
     # DEPLOY_ENABLED is "true". The environment "fm" holds this app's runtime config (FM_APP_URL etc.).
+    # DEPLOY_TARGET "aws" (the documented default for D-16, not signed off) rolls only this app out to AWS
+    # (stack vertex-<env>-fm-web) with infra/aws/deploy.sh, then smoke-tests fm.<domain>.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     needs: [checks, image]
     runs-on: ubuntu-latest
@@ -94,13 +104,43 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
-      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - if: vars.DEPLOY_TARGET != 'aws'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Build and push the image
+        if: vars.DEPLOY_TARGET != 'aws'
         run: |
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}/vertex-fm-web:${GITHUB_SHA}"
           docker build -f infra/web/Dockerfile --build-arg APP=vertex-fm --build-arg PKG=@vertex/fm-app -t "$IMAGE" .
           docker push "$IMAGE"
       - name: Roll out to fm.<domain>
+        if: vars.DEPLOY_TARGET != 'aws'
         run: echo "Rollout target not configured yet (D-16). Image ghcr.io/${GITHUB_REPOSITORY,,}/vertex-fm-web:${GITHUB_SHA} is ready." && exit 1
+      - name: Authenticate to AWS (GitHub OIDC, no stored keys)
+        if: vars.DEPLOY_TARGET == 'aws'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Log in to ECR
+        if: vars.DEPLOY_TARGET == 'aws'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push to ECR
+        if: vars.DEPLOY_TARGET == 'aws'
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}/vertex-${{ vars.VERTEX_ENV }}
+        run: |
+          docker build -f infra/web/Dockerfile --build-arg APP=vertex-fm --build-arg PKG=@vertex/fm-app -t "$REGISTRY/vertex-fm-web:$GITHUB_SHA" .
+          docker push "$REGISTRY/vertex-fm-web:$GITHUB_SHA"
+      - name: Roll out (fm)
+        if: vars.DEPLOY_TARGET == 'aws'
+        env:
+          VERTEX_ENV: ${{ vars.VERTEX_ENV }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+        run: infra/aws/deploy.sh fm "$GITHUB_SHA"
+      - name: Smoke test the public URLs
+        if: vars.DEPLOY_TARGET == 'aws'
+        run: infra/aws/smoke.sh "${{ vars.VERTEX_DOMAIN }}" fm

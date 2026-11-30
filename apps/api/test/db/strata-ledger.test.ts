@@ -181,6 +181,10 @@ describe('lot ledger (OBSERVED EV-039)', () => {
     expect(l.closingBalance).toEqual({ amountCents: -9_151, currency: 'AUD' });
     expect(l.lines[0]).toMatchObject({ date: '2026-08-01', fund: 'admin', debit: { amountCents: 75_000 } });
 
+    // QA-D16: a window that ends before it starts is 422 on /to, not an empty 200.
+    const reversed = await h.call('GET', `/strata/lots/${lotId}/ledger?from=2026-12-01&to=2026-01-01`, { role: 'strata_manager' });
+    expect(reversed.statusCode, reversed.body).toBe(422);
+    expect(reversed.json().errors[0].path).toBe('/to');
     const window = (await h.call('GET', `/strata/lots/${lotId}/ledger?from=2026-09-01&to=2026-09-15`, { role: 'strata_manager' })).json();
     expect(window.openingBalance.amountCents).toBe(100_000);
     expect(window.lines.map((x: { runningBalance: { amountCents: number } }) => x.runningBalance.amountCents)).toEqual([100_849, 40_849]);

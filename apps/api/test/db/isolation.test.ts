@@ -9,59 +9,32 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GRANTS } from '../../src/auth/rbac/catalog.generated';
 import { listRoutes } from '../../src/auth/rbac/route-coverage';
 import { type Harness, startHarness } from '../support/api-harness';
+import { seedFixtures } from '../support/fixtures';
 import { asTenant } from '../support/test-issuer';
 
 let h: Harness;
 const B: Record<string, string> = {};
 const A: Record<string, string> = {};
 
-async function seed(tenant: number, into: Record<string, string>, label: string) {
-  const c = (method: 'POST' | 'PUT', url: string, body: unknown, role = 'tenant_admin') => h.call(method, url, { role, tenant, body });
-  const ok = async (p: ReturnType<typeof c>) => {
-    const r = await p;
-    if (r.statusCode >= 300) throw new Error(`${r.statusCode} ${r.body}`);
-    return r.json();
-  };
-  into.scheme = (await ok(c('POST', '/strata/schemes', { name: `${label} Harbour View`, registrationNo: 'CTS 50123', jurisdiction: 'AU-QLD', address: {}, levyFrequency: 'quarterly', firstDueDate: '2026-07-01' }))).id;
-  into.lot = (await ok(c('POST', `/strata/schemes/${into.scheme}/lots`, { lotNumber: '1', entitlement: 10 }))).id;
-  into.lot2 = (await ok(c('POST', `/strata/schemes/${into.scheme}/lots`, { lotNumber: '2', entitlement: 10 }))).id;
-  into.contact = (await ok(c('POST', '/contacts', { kind: 'person', firstName: label, lastName: 'Owner' }))).id;
-  into.ownership = (await ok(c('POST', `/strata/lots/${into.lot}/ownerships`, { contactId: into.contact, validFrom: '2020-01-01' }))).id;
-  into.region = (await ok(c('POST', '/fm/regions', { name: `${label} Metro` }))).id;
-  into.client = (await ok(c('POST', '/fm/clients', { name: `${label} Acme` }))).id;
-  into.property = (await ok(c('POST', '/fm/properties', { name: `${label} Site`, regionId: into.region, clientId: into.client }))).id;
-  into.location = (await ok(c('POST', `/fm/properties/${into.property}/locations`, { name: 'Building', type: 'building' }))).id;
-  into.assetType = (await ok(c('POST', '/fm/asset-types', { name: `${label} Pump`, category: 'Hydraulics', defaultUsefulLifeYears: 15 }, 'fm_manager'))).id;
-  into.asset = (await ok(c('POST', '/fm/assets', { propertyId: into.property, assetTypeId: into.assetType, code: `${label}-A1`, name: 'Pump' }, 'fm_manager'))).id;
-  into.supplier = (await ok(c('POST', '/suppliers', { name: `${label} Electrical`, trades: ['electrical'] }))).id;
-  into.request = (await ok(c('POST', '/fm/service-requests', { propertyId: into.property, category: 'plumbing', description: `${label} leak` }, 'fm_coordinator'))).id;
-  into.workOrder = (await ok(c('POST', '/fm/work-orders', { propertyId: into.property, priority: 'P3', category: 'plumbing', description: `${label} job`, nte: { amountCents: 10_000 } }, 'fm_coordinator'))).id;
-  into.approval = (await ok(c('POST', `/fm/work-orders/${into.workOrder}/approval-requests`, { costEstimate: { amountCents: 20_000 } }, 'fm_coordinator'))).approval.id;
-  into.budget = (await ok(c('POST', `/strata/schemes/${into.scheme}/budgets`, { fiscalYear: 2027, lines: [{ fund: 'admin', accountCode: '5100', amountCents: 400_000 }] }, 'strata_manager'))).id;
-  await ok(c('POST', `/strata/budgets/${into.budget}/propose`, {}, 'strata_manager'));
-  await ok(c('POST', `/strata/budgets/${into.budget}/approve`, {}, 'strata_manager'));
-  const levyRunRes = await ok(c('POST', `/strata/schemes/${into.scheme}/levy-runs`, { periodDueDate: '2026-07-01' }, 'strata_manager'));
-  into.levyRun = levyRunRes.id;
-  into.levyNotice = levyRunRes.notices[0].id;
-  into.bankAccount = (await h.call('GET', `/strata/schemes/${into.scheme}/bank-accounts`, { role: 'strata_accountant', tenant })).json().data[0].id;
-  into.conversation = (await ok(c('POST', '/ai/conversations', { product: 'strata' }, 'strata_manager'))).id;
-  into.assetPlan = (await ok(c('POST', '/fm/asset-plans', { name: `${label} 10yr`, startYear: 2026, propertyId: into.property }, 'fm_manager'))).id;
-  into.document = (await ok(c('POST', '/documents', { title: `${label} by-laws`, kind: 'by_law', mime: 'application/pdf', sizeBytes: 10, sha256: 'a'.repeat(64), links: [{ entityType: 'scheme', entityId: into.scheme }] }))).document.id;
-}
-
 beforeAll(async () => {
   h = await startHarness({ tenants: 2 });
-  await seed(0, A, 'T1');
-  await seed(1, B, 'T2'); // look-alike names on purpose (SEED_DATA.md: T2 has a "Harbour View")
+  await seedFixtures(h, 0, A, 'T1');
+  await seedFixtures(h, 1, B, 'T2'); // look-alike names on purpose (SEED_DATA.md: T2 has a "Harbour View")
 });
 afterAll(async () => h?.close());
 
 /** The resource an :id belongs to, from the path segment before it. Unknown segments fail the coverage check. */
-const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation' };
+const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', 'maintenance-plans': 'maintenancePlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', requests: 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'quote-requests': 'quoteRequest', meetings: 'meeting', motions: 'motion', campaigns: 'campaign', 'insurance-policies': 'insurancePolicy', 'compliance-items': 'complianceItem', 'payment-batches': 'paymentBatch', technicians: 'technician', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation' };
 /** A role holding the route's permission with full access, so a 404 proves isolation rather than a missing permission. */
 function roleFor(permission?: string): string {
   const roles = Object.entries(GRANTS as Record<string, Record<string, { access: string }>>);
-  return roles.find(([r, g]) => r === 'tenant_admin' && g[permission ?? '']?.access === 'full')?.[0] ?? roles.find(([, g]) => g[permission ?? '']?.access === 'full')?.[0] ?? 'tenant_admin';
+  return (
+    roles.find(([r, g]) => r === 'tenant_admin' && g[permission ?? '']?.access === 'full')?.[0] ??
+    roles.find(([, g]) => g[permission ?? '']?.access === 'full')?.[0] ??
+    // permissions granted only as "own" (e.g. strata.vote.cast): a role that holds them at all
+    roles.find(([, g]) => g[permission ?? ''])?.[0] ??
+    'tenant_admin'
+  );
 }
 const EXTRA_QUERY: Record<string, (ids: Record<string, string>) => string> = {
   '/suppliers/:id/assignability': (ids) => `?propertyId=${ids.property}&date=2026-12-01`,
@@ -69,9 +42,8 @@ const EXTRA_QUERY: Record<string, (ids: Record<string, string>) => string> = {
 
 describe('TEN-01: GET by id across tenants (generated over every route)', () => {
   it('every GET /…/:id route returns 404 for another tenant’s id, and every such route is covered', async () => {
-    // /pay/:token is public and bearer-token scoped by design (the token names its tenant and lot; SEC-18 is tested in
-    // strata-finance.test.ts), so a caller's tenant does not apply to it.
-    const routes = listRoutes(h.app).filter((r) => r.method === 'GET' && r.path.includes('/:') && !r.path.startsWith('/pay/'));
+    // /pay/:token is public and bearer-token scoped by design; /platform/tenants/:id is platform_admin cross-tenant by design (TENANCY.md).
+    const routes = listRoutes(h.app).filter((r) => r.method === 'GET' && r.path.includes('/:') && !r.path.startsWith('/pay/') && !r.path.startsWith('/platform/tenants/'));
     expect(routes.length).toBeGreaterThan(10);
     const unmapped: string[] = [];
     const leaks: string[] = [];
@@ -80,7 +52,8 @@ describe('TEN-01: GET by id across tenants (generated over every route)', () => 
       let url = r.path;
       let mapped = true;
       for (const [, seg, name] of params) {
-        const kind = SEGMENT[seg!];
+        // /strata/work-orders/:id is a strata works order, not the FM work order with the same segment name.
+        const kind = r.path.startsWith('/strata/work-orders/') && seg === 'work-orders' ? 'strataWorkOrder' : SEGMENT[seg!];
         if (!kind || !B[kind]) {
           mapped = false;
           break;

@@ -1,16 +1,24 @@
 /**
  * Shared supplier register and compliance (VX-042; SUPPLIERS_AND_COMPLIANCE.md, WF-20, BR-SUP-01/02, BR-FM-07).
  *
- * - Bank details: AES-256-GCM envelope ciphertext + last4 only (SECURITY_ARCHITECTURE.md, SEC-21). Step-up MFA, dual
- *   control and the 24 h payment hold are NOT implemented in the POC ("thin in POC", VX-042) — flagged.
+ * - Bank details: AES-256-GCM envelope ciphertext + last4 only (SECURITY_ARCHITECTURE.md, SEC-21), staff only (SF-08),
+ *   step-up MFA on the route (P0-05). Dual control (SECURITY_ARCHITECTURE.md "second user approves, notify supplier,
+ *   24 h payment hold after change"; defaults used, not signed off): a supplier's first details apply at once; a change
+ *   of existing details is stored as a pending change (common.supplier_bank_changes, encrypted) with an approval
+ *   request (subject supplier_bank_change) to staff holding supplier.manage. The requester cannot approve it and the
+ *   approver needs fresh MFA (ApprovalsService DUAL_CONTROL_SUBJECTS). On approval the account is swapped, payments are
+ *   held for 24 h (bank_payment_hold_until; payment batches refuse the supplier) and supplier.bank_details_changed
+ *   notifies the supplier at its email on file. One pending change per supplier (409 BANK_CHANGE_PENDING).
  * - Compliance records follow SM-20 (pending_review → verified | rejected; the daily job sets expired); the supplier's
  *   stored status (SM-21) is recomputed after every record change (BR-SUP-01) for its trades, any property.
  * - assertAssignable(): the BR-FM-07 gate for work-order assignment, evaluated with the property's flags on the
  *   scheduled date; failure is 422 SUPPLIER_NON_COMPLIANT (ERROR_MODEL.md).
  */
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { localDate } from '@vertex/domain-kit';
+import { sql } from 'kysely';
+import { CLOCK, type Clock } from '../../core/clock';
 import { TenantTransaction } from '../../core/database';
 import { mapUnique } from '../../core/db-errors';
 import { AppError, Errors } from '../../core/errors';
@@ -18,6 +26,7 @@ import { FieldCrypto, last4 } from '../../core/field-crypto';
 import { currentContext } from '../../core/request-context';
 import type { Tx } from '../../core/request-context';
 import { ChangeRecorder } from '../../events/outbox.service';
+import { ApprovalsService } from '../approvals/approvals.service';
 import { type ComplianceContext, type ComplianceTypeDef, DEFAULT_COMPLIANCE_TYPES, evaluateCompliance } from './compliance';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,8 +42,21 @@ export const supplierDto = (r: Row) => ({
   address: r.address,
   status: r.status,
   complianceStatus: r.compliance_status,
-  bankAccount: r.bank_account_last4 ? { last4: r.bank_account_last4, changedAt: r.bank_details_changed_at } : null,
+  bankAccount: r.bank_account_last4 ? { last4: r.bank_account_last4, changedAt: r.bank_details_changed_at, paymentHoldUntil: r.bank_payment_hold_until ?? null } : null,
+  /** A change of bank details waiting for a second approver (last 4 digits only). */
+  pendingBankChange: (r.pending_bank_change as { id: string; last4: string; requestedAt: string; approvalId: string } | null | undefined) ?? null,
 });
+
+/** Payments to a supplier are held this long after its bank details change (SECURITY_ARCHITECTURE.md). */
+export const BANK_CHANGE_HOLD_MS = 24 * 3_600_000;
+/** Who may approve a bank details change: staff holding supplier.manage (full) in RBAC.md (default used, not signed off). */
+export const BANK_CHANGE_APPROVER_ROLES = ['tenant_admin', 'strata_manager', 'strata_accountant', 'fm_manager', 'fm_coordinator'];
+
+/** The supplier's pending change, if its approval is still pending (an expired approval leaves no pending change). */
+const pendingChangeSql = sql<unknown>`(
+  SELECT json_build_object('id', c.id, 'last4', btrim(c.account_last4), 'requestedAt', c.requested_at, 'approvalId', c.approval_id)
+  FROM common.supplier_bank_changes c JOIN common.approval_requests a ON a.id = c.approval_id
+  WHERE c.supplier_id = common.suppliers.id AND c.status = 'pending' AND a.status = 'pending')`.as('pending_bank_change');
 
 export const recordDto = (r: Row) => ({
   id: r.id,
@@ -55,12 +77,18 @@ export const recordDto = (r: Row) => ({
 const STAFF = new Set(['tenant_admin', 'strata_manager', 'strata_accountant', 'fm_manager', 'fm_coordinator', 'auditor', 'platform_admin']);
 
 @Injectable()
-export class SuppliersService {
+export class SuppliersService implements OnModuleInit {
   constructor(
     private readonly tenantTx: TenantTransaction,
     private readonly changes: ChangeRecorder,
     private readonly crypto: FieldCrypto,
+    private readonly approvals: ApprovalsService,
+    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
+
+  onModuleInit() {
+    this.approvals.registerHandler('supplier_bank_change', (req, decision) => this.decideBankChange(req.subject_id as string, decision));
+  }
 
   private get tx(): Tx {
     return this.tenantTx.current();
@@ -79,15 +107,31 @@ export class SuppliersService {
     return localDate(new Date(), (t?.timezone as string) ?? 'Australia/Brisbane');
   }
 
-  /** A contractor only reaches their own supplier (role scope supplier); staff reach all. Otherwise 404. */
-  private assertReach(supplierId: string) {
+  /**
+   * The suppliers the caller reaches: 'all' for staff and internal calls (no principal: a worker job, or a domain
+   * service such as WO assignment); otherwise a contractor's own suppliers (role scope supplier).
+   */
+  private reach(): 'all' | string[] {
     const principal = currentContext()?.principal;
-    // No principal: an internal call (worker job, or a domain service such as WO assignment) — not a user reach check.
-    if (!principal) return;
+    if (!principal) return 'all';
     const roles = principal.roles ?? [];
-    if (roles.some((r) => STAFF.has(r.role))) return;
-    if (roles.some((r) => r.role === 'contractor' && r.scopeType === 'supplier' && r.scopeId === supplierId)) return;
-    throw Errors.notFound();
+    if (roles.some((r) => STAFF.has(r.role))) return 'all';
+    return roles.filter((r) => r.role === 'contractor' && r.scopeType === 'supplier' && r.scopeId).map((r) => r.scopeId!);
+  }
+
+  /** A contractor only reaches their own supplier; staff reach all. Otherwise 404. */
+  private assertReach(supplierId: string) {
+    const reach = this.reach();
+    if (reach !== 'all' && !reach.includes(supplierId)) throw Errors.notFound();
+  }
+
+  /**
+   * Staff-only supplier actions (BRD SF-08). A contractor's supplier.manage is "own" = O(profile) in RBAC.md: its own
+   * supplier's profile, not creating suppliers, changing their status, or changing payee bank details (a staff action
+   * under step-up MFA and dual control, SECURITY_ARCHITECTURE.md).
+   */
+  private assertStaff(detail: string) {
+    if (this.reach() !== 'all') throw Errors.forbidden(detail);
   }
 
   // ---------------------------------------------------------------- types
@@ -109,6 +153,7 @@ export class SuppliersService {
   // ---------------------------------------------------------------- suppliers
 
   async create(input: { name: string; taxId?: string; trades?: string[]; email?: string; phone?: string; address?: Record<string, string> }) {
+    this.assertStaff('Only staff can add suppliers');
     const id = randomUUID();
     const row = await mapUnique(
       () =>
@@ -125,38 +170,111 @@ export class SuppliersService {
 
   async get(id: string) {
     this.assertReach(id);
-    const row = await this.tx.selectFrom('common.suppliers').selectAll().where('id', '=', id).where('deleted_at', 'is', null).executeTakeFirst();
+    const row = await this.tx.selectFrom('common.suppliers').selectAll().select(pendingChangeSql).where('id', '=', id).where('deleted_at', 'is', null).executeTakeFirst();
     if (!row) throw Errors.notFound();
     return row as Row;
   }
 
+  /** Suppliers in the caller's reach: all for staff, a contractor's own supplier(s) only (BRD SF-08). */
   listQuery() {
-    return this.tx.selectFrom('common.suppliers').selectAll().where('deleted_at', 'is', null);
+    const reach = this.reach();
+    const qb = this.tx.selectFrom('common.suppliers').selectAll().select(pendingChangeSql).where('deleted_at', 'is', null);
+    if (reach === 'all') return qb;
+    return reach.length ? qb.where('id', 'in', reach) : qb.where(sql<boolean>`false`);
   }
 
   async update(id: string, patch: { name?: string; trades?: string[]; email?: string | null; phone?: string | null; address?: Record<string, string> | null; status?: 'active' | 'inactive' }) {
     const before = await this.get(id);
+    if (patch.status !== undefined) this.assertStaff("Only staff can change a supplier's status");
     const set: Row = {};
     for (const [k, col] of Object.entries({ name: 'name', trades: 'trades', email: 'email', phone: 'phone', status: 'status' })) if ((patch as Row)[k] !== undefined) set[col] = (patch as Row)[k];
     if (patch.address !== undefined) set.address = patch.address ? JSON.stringify(patch.address) : null;
     if (Object.keys(set).length) await this.tx.updateTable('common.suppliers').set(set).where('id', '=', id).execute();
-    const after = await this.recompute(id);
+    await this.recompute(id);
+    const after = await this.get(id);
     await this.record('supplier.updated', 'supplier', id, { supplierId: id, fields: Object.keys(patch) }, supplierDto(after), supplierDto(before));
     return supplierDto(after);
   }
 
-  /** PUT /suppliers/{id}/bank-details — ciphertext + last4; the number never leaves the service or reaches audit. */
+  /**
+   * PUT /suppliers/{id}/bank-details — ciphertext + last4; the number never leaves the service or reaches audit.
+   * A supplier's first details apply at once; a change of existing details waits for a second approver.
+   */
   async setBankDetails(id: string, input: { bsb: string; accountNo: string; accountName: string }) {
     const before = await this.get(id);
+    this.assertStaff('Only staff can change payee bank details');
     const plain = JSON.stringify({ bsb: input.bsb, accountNo: input.accountNo, accountName: input.accountName });
+    const tail = last4(input.accountNo);
+    if (!before.bank_account_enc) {
+      await this.applyBankDetails(id, plain, tail, null, null);
+      return supplierDto(await this.get(id));
+    }
+    if (before.pending_bank_change) throw new AppError(409, 'BANK_CHANGE_PENDING', { detail: 'This supplier already has a bank details change waiting for approval' });
+    // A change whose approval expired no longer counts as pending; close it so a new one can be requested.
+    await sql`
+      UPDATE common.supplier_bank_changes c SET status = 'expired', decided_at = now()
+      WHERE c.supplier_id = ${id} AND c.status = 'pending'
+        AND NOT EXISTS (SELECT 1 FROM common.approval_requests a WHERE a.id = c.approval_id AND a.status = 'pending')`.execute(this.tx);
+
+    const changeId = randomUUID();
+    await this.tx
+      .insertInto('common.supplier_bank_changes')
+      .values({
+        id: changeId,
+        tenant_id: this.tenantId,
+        supplier_id: id,
+        account_enc: this.crypto.encrypt(plain, `common.supplier_bank_changes:${this.tenantId}:${changeId}`),
+        account_last4: tail,
+        requested_by: currentContext()?.principal?.actorId ?? null,
+        requested_at: this.clock.now(),
+      })
+      .execute();
+    const approval = await this.approvals.request({
+      subjectType: 'supplier_bank_change',
+      subjectId: changeId,
+      amountCents: 0,
+      title: `Bank details change for ${before.name as string} (account ending ${tail})`,
+      approverScope: { roles: BANK_CHANGE_APPROVER_ROLES, scopeType: 'tenant' },
+      context: { supplierId: id, last4: tail, previousLast4: before.bank_account_last4 ?? null },
+    });
+    await this.tx.updateTable('common.supplier_bank_changes').set({ approval_id: approval.id }).where('id', '=', changeId).execute();
+    await this.record('supplier.bank_change_requested', 'supplier', id, { supplierId: id, changeId, approvalId: approval.id, last4: tail }, { pendingLast4: tail }, { last4: before.bank_account_last4 });
+    return supplierDto(await this.get(id));
+  }
+
+  /** Approval handler (supplier_bank_change): approve swaps the account and starts the payment hold; reject keeps it. */
+  private async decideBankChange(changeId: string, decision: 'approve' | 'reject') {
+    const change = await this.tx.selectFrom('common.supplier_bank_changes').selectAll().where('id', '=', changeId).executeTakeFirst();
+    if (!change || change.status !== 'pending') throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: 'This bank details change is no longer pending' });
+    const decidedBy = currentContext()?.principal?.actorId ?? null;
+    const now = this.clock.now();
+    if (decision === 'reject') {
+      await this.tx.updateTable('common.supplier_bank_changes').set({ status: 'rejected', decided_by: decidedBy, decided_at: now }).where('id', '=', changeId).execute();
+      await this.record('supplier.bank_change_rejected', 'supplier', change.supplier_id as string, { supplierId: change.supplier_id, changeId, last4: String(change.account_last4).trim() });
+      return;
+    }
+    const supplier = await this.tx.selectFrom('common.suppliers').select(['id', 'bank_account_last4']).where('id', '=', change.supplier_id).executeTakeFirstOrThrow();
+    const plain = this.crypto.decrypt(change.account_enc as Buffer, `common.supplier_bank_changes:${this.tenantId}:${changeId}`);
+    await this.tx.updateTable('common.supplier_bank_changes').set({ status: 'approved', decided_by: decidedBy, decided_at: now }).where('id', '=', changeId).execute();
+    await this.applyBankDetails(supplier.id as string, plain, String(change.account_last4).trim(), (supplier.bank_account_last4 as string | null) ?? null, new Date(now.getTime() + BANK_CHANGE_HOLD_MS));
+  }
+
+  /** Stores the account on the supplier and records supplier.bank_details_changed (which notifies the supplier). */
+  private async applyBankDetails(id: string, plain: string, tail: string, previousLast4: string | null, holdUntil: Date | null) {
     const row = await this.tx
       .updateTable('common.suppliers')
-      .set({ bank_account_enc: this.crypto.encrypt(plain, `common.suppliers:${this.tenantId}:${id}`), bank_account_last4: last4(input.accountNo), bank_details_changed_at: new Date() })
+      .set({ bank_account_enc: this.crypto.encrypt(plain, `common.suppliers:${this.tenantId}:${id}`), bank_account_last4: tail, bank_details_changed_at: this.clock.now(), bank_payment_hold_until: holdUntil })
       .where('id', '=', id)
       .returningAll()
       .executeTakeFirstOrThrow();
-    await this.record('supplier.bank_details_changed', 'supplier', id, { supplierId: id, last4: row.bank_account_last4 }, { last4: row.bank_account_last4 }, { last4: before.bank_account_last4 });
-    return supplierDto(row);
+    await this.record(
+      'supplier.bank_details_changed',
+      'supplier',
+      id,
+      { supplierId: id, supplierName: row.name, last4: row.bank_account_last4, previousLast4, paymentHoldUntil: holdUntil?.toISOString() ?? null },
+      { last4: row.bank_account_last4 },
+      { last4: previousLast4 },
+    );
   }
 
   // ---------------------------------------------------------------- compliance records

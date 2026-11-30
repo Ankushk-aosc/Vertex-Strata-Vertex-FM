@@ -53,4 +53,15 @@ export class KeycloakAdmin {
     }).catch(() => undefined);
     if (!res?.ok) throw this.unavailable('Could not update the active tenant');
   }
+
+  /** Revokes all active sessions / refresh tokens for the user in Keycloak (GAP-02 logout). */
+  async logoutUser(subject: string): Promise<boolean> {
+    if (!this.config.KEYCLOAK_ADMIN_CLIENT_SECRET) return false;
+    const auth = { authorization: `Bearer ${await this.accessToken()}` };
+    const url = `${this.adminBase}/users/${encodeURIComponent(subject)}/logout`;
+    const res = await fetch(url, { method: 'POST', headers: auth, signal: AbortSignal.timeout(5_000) }).catch(() => undefined);
+    if (res?.status === 404) return false;
+    if (!res?.ok) throw this.unavailable('Could not revoke sessions in the identity provider');
+    return true;
+  }
 }

@@ -7,11 +7,11 @@ import type { ReactNode } from 'react';
 export type StatusFamily = 'draft' | 'active' | 'warning' | 'done' | 'error';
 
 const FAMILY_CLASS: Record<StatusFamily, string> = {
-  draft: 'bg-slate-100 text-slate-800 border-slate-300',
-  active: 'bg-blue-50 text-blue-900 border-blue-300',
-  warning: 'bg-amber-50 text-amber-900 border-amber-400',
-  done: 'bg-green-50 text-green-900 border-green-400',
-  error: 'bg-red-50 text-red-900 border-red-400',
+  draft: 'bg-slate-100 text-slate-700 border-slate-200',
+  active: 'bg-info-light text-[#0B5670] border-info-border',
+  warning: 'bg-warning-light text-[#7A4807] border-warning-border',
+  done: 'bg-success-light text-[#005C42] border-success-border',
+  error: 'bg-error-light text-[#8A2820] border-error-border',
 };
 
 /** Default family for statuses used across the state machines (STATE_MACHINES.md); unknown statuses are "draft". */
@@ -29,7 +29,7 @@ const label = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUppe
 export function StatusBadge({ status, family, children }: { status: string; family?: StatusFamily; children?: ReactNode }) {
   const f = family ?? statusFamily(status);
   return (
-    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${FAMILY_CLASS[f]}`} data-family={f}>
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${FAMILY_CLASS[f]}`} data-family={f}>
       {children ?? label(status)}
     </span>
   );
@@ -42,17 +42,17 @@ export interface KeyFact {
 
 export function EntityHeader({ title, status, facts = [], actions }: { title: string; status?: string; facts?: KeyFact[]; actions?: ReactNode }) {
   return (
-    <header className="mb-4 flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+    <header className="vx-card mb-4 flex flex-wrap items-start justify-between gap-4 p-5">
       <div>
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold">{title}</h1>
+          <h1 className="text-2xl font-bold text-heading">{title}</h1>
           {status && <StatusBadge status={status} />}
         </div>
         {facts.length > 0 && (
           <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
             {facts.map((f) => (
               <div key={f.label} className="flex gap-1">
-                <dt className="text-slate-600">{f.label}:</dt>
+                <dt className="text-muted">{f.label}:</dt>
                 <dd>{f.value}</dd>
               </div>
             ))}

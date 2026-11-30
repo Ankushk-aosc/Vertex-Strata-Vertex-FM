@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { sql } from 'kysely';
+import { can } from '../../auth/rbac/rbac';
+import { scopeOf, scopeWhere } from '../../auth/rbac/scope';
+import { csvCell, csvQuoted } from '../../core/csv';
 import { TenantTransaction } from '../../core/database';
 import { AppError, Errors } from '../../core/errors';
-import { type Tx } from '../../core/request-context';
+import { type Tx, currentContext } from '../../core/request-context';
 import { ChangeRecorder } from '../../events/outbox.service';
 import { type Condition, type LifecycleAsset, PLAN_HORIZON_YEARS, planLines } from '../domain/lifecycle';
 
@@ -30,7 +34,8 @@ const clampCriticality = (v: unknown): 1 | 2 | 3 | 4 | 5 => {
   return Math.round(n) as 1 | 2 | 3 | 4 | 5;
 };
 
-export const assetPlanDto = (r: Row) => ({
+/** `currency` is the tenant's (ISO 4217): every cost on the plan is in it (BACKEND_AUDIT C6). */
+export const assetPlanDto = (r: Row, currency: string) => ({
   id: r.id,
   name: r.name,
   scope: r.scope,
@@ -38,6 +43,7 @@ export const assetPlanDto = (r: Row) => ({
   horizonYears: Number(r.horizon_years),
   escalationPct: Number(r.escalation_pct),
   status: r.status,
+  currency,
 });
 
 @Injectable()
@@ -55,12 +61,51 @@ export class LifecycleService {
     return this.tenantTx.currentTenantId();
   }
 
+  /** The tenant's currency; plan costs (cost_cents) are stored in it. */
+  private async currency(): Promise<string> {
+    const t = await this.tx.selectFrom('platform.tenants').select('currency').where('id', '=', this.tenantId).executeTakeFirstOrThrow();
+    return String(t.currency).trim();
+  }
+
+  /**
+   * Asset plans the caller reaches for fm.assetplan.manage (docs/14-traceability/BACKEND_AUDIT.md S3): a plan for one
+   * property needs that property in scope; a tenant-wide plan needs tenant scope. Read-only grants (fm_client:
+   * "read, published") see published plans only. Out of reach is absent, so by-id loads 404.
+   */
+  private plansInReach() {
+    const principal = currentContext()?.principal;
+    const scope = scopeOf(principal, 'fm.assetplan.manage');
+    const publishedOnly = principal !== undefined && can(principal, 'fm.assetplan.manage').access === 'read';
+    let q = this.tx
+      .selectFrom('fm.asset_plans as ap')
+      .leftJoin('fm.properties as pp', (j) => j.on(sql<boolean>`pp.id = (ap.scope->>'propertyId')::uuid`))
+      .where((eb) => scopeWhere(eb, scope, { property: 'pp.id', region: 'pp.region_id', client: 'pp.client_id' }));
+    if (publishedOnly) q = q.where('ap.status', '=', 'published');
+    return q;
+  }
+
   async listPlans() {
-    const rows = await this.tx.selectFrom('fm.asset_plans').selectAll().orderBy('start_year', 'desc').execute();
-    return { items: rows.map(assetPlanDto) };
+    const rows = await this.plansInReach().selectAll('ap').orderBy('ap.start_year', 'desc').execute();
+    const currency = await this.currency();
+    return { items: rows.map((r) => assetPlanDto(r, currency)) };
   }
 
   async createPlan(input: CreateAssetPlanInput) {
+    // BRD SF-07: a property plan needs that property in fm.assetplan.manage reach (404); a tenant-wide plan covers every
+    // asset, so it needs tenant scope (403, INFERRED: the documented rule names no status for this case).
+    const reach = scopeOf(currentContext()?.principal, 'fm.assetplan.manage');
+    if (input.propertyId) {
+      const prop = await this.tx
+        .selectFrom('fm.properties')
+        .select('id')
+        .where('id', '=', input.propertyId)
+        .where('deleted_at', 'is', null)
+        .where((eb) => scopeWhere(eb, reach, { property: 'id', region: 'region_id', client: 'client_id' }))
+        .executeTakeFirst();
+      if (!prop) throw Errors.notFound('Property not found');
+    } else if (!reach.all) {
+      throw Errors.forbidden('A tenant-wide asset plan needs tenant-wide access; give a propertyId');
+    }
     const escalationPct = input.escalationPct ?? 3.0;
     const escalationBps = Math.round(escalationPct * 100);
     let q = this.tx
@@ -130,7 +175,7 @@ export class LifecycleService {
 
     await this.changes.record(
       this.tx,
-      { action: 'fm.asset_plan.create', entityType: 'asset_plan', entityId: id, after: { ...assetPlanDto(plan), lineCount: lines.length } },
+      { action: 'fm.asset_plan.create', entityType: 'asset_plan', entityId: id, after: { ...assetPlanDto(plan, await this.currency()), lineCount: lines.length } },
       { type: 'fm.asset_plan.created', subject: { type: 'asset_plan', id }, data: { planId: id, lineCount: lines.length } },
     );
 
@@ -138,7 +183,7 @@ export class LifecycleService {
   }
 
   async getPlan(id: string) {
-    const plan = await this.tx.selectFrom('fm.asset_plans').selectAll().where('id', '=', id).executeTakeFirst();
+    const plan = await this.plansInReach().selectAll('ap').where('ap.id', '=', id).executeTakeFirst();
     if (!plan) throw Errors.notFound('Asset plan not found');
 
     const lines = await this.tx
@@ -155,7 +200,7 @@ export class LifecycleService {
     for (const l of lines) yearlyTotals.set(Number(l.year), (yearlyTotals.get(Number(l.year)) ?? 0) + Number(l.cost_cents));
 
     return {
-      ...assetPlanDto(plan),
+      ...assetPlanDto(plan, await this.currency()),
       yearlyCapex: [...yearlyTotals.entries()].map(([year, totalCents]) => ({ year, totalCents })),
       lines: lines.map((l) => ({
         id: l.id,
@@ -171,7 +216,7 @@ export class LifecycleService {
   }
 
   async publishPlan(id: string) {
-    const plan = await this.tx.selectFrom('fm.asset_plans').selectAll().where('id', '=', id).executeTakeFirst();
+    const plan = await this.plansInReach().selectAll('ap').where('ap.id', '=', id).executeTakeFirst();
     if (!plan) throw Errors.notFound('Asset plan not found');
     if (plan.status !== 'draft') throw new AppError(409, 'INVALID_STATE', { detail: `plan is ${plan.status}` });
 
@@ -186,8 +231,10 @@ export class LifecycleService {
 
   async exportCsv(id: string): Promise<string> {
     const plan = await this.getPlan(id);
-    const header = 'year,asset_id,asset_code,asset_name,action,cost_cents,priority';
-    const rows = plan.lines.map((l) => [l.year, l.assetId, l.assetCode ?? '', `"${(l.assetName ?? '').replace(/"/g, '""')}"`, l.action, l.costCents, l.priority].join(','));
+    // currency last, so readers of the earlier columns are unaffected; cost_cents is in that currency (C6).
+    const header = 'year,asset_id,asset_code,asset_name,action,cost_cents,priority,currency';
+    // Asset code and name are typed by users: neutralised against spreadsheet formula injection (QA-337).
+    const rows = plan.lines.map((l) => [l.year, l.assetId, csvCell(l.assetCode), csvQuoted(l.assetName), csvCell(l.action), l.costCents, csvCell(l.priority), plan.currency].join(','));
     return [header, ...rows].join('\n');
   }
 }

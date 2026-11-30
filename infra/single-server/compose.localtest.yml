@@ -1,0 +1,21 @@
+# LOCAL TEST ONLY (DEP-02): runs the single-server stack on a developer machine before it goes to a real server.
+# Adds a local S3 stand-in (SeaweedFS, dev keys from infra/seaweedfs/s3.json) and is used with TLS_MODE=internal
+# (Caddy's own CA; the API trusts it through EXTRA_CA_FILE). Never used on the real server.
+#   COMPOSE_FILE=compose.yml:compose.localtest.yml DOMAIN=vertex-demo.test TLS_MODE=internal ... ./setup.sh
+services:
+  objectstore:
+    image: chrislusf/seaweedfs:3.80
+    command: ["server", "-dir=/data", "-ip.bind=0.0.0.0", "-master.volumeSizeLimitMB=64", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
+    volumes: ["./s3.json:/etc/seaweedfs/s3.json:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status"]
+      interval: 5s
+      retries: 30
+  objectstore-init:
+    image: chrislusf/seaweedfs:3.80
+    depends_on: { objectstore: { condition: service_healthy } }
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["sleep 5; printf 's3.bucket.create -name vertex-quarantine\\ns3.bucket.create -name vertex-docs\\n' | weed shell -master=objectstore:9333"]
+    restart: "no"
+  api:
+    depends_on: { objectstore-init: { condition: service_completed_successfully } }

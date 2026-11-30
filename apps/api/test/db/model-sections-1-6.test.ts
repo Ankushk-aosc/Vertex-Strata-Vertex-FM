@@ -133,6 +133,10 @@ describe('VX-011 Global Search', () => {
     // Unauthenticated & validation
     expect((await h.app.inject({ method: 'GET', url: '/api/v1/search?q=Harbourview' })).statusCode).toBe(401);
     expect((await h.call('GET', '/search?q=', { role: 'strata_manager' })).statusCode).toBe(422);
+    // QA-D14: q is 2..100 characters (OPENAPI).
+    expect((await h.call('GET', '/search?q=a', { role: 'strata_manager' })).statusCode).toBe(422);
+    expect((await h.call('GET', `/search?q=${'b'.repeat(101)}`, { role: 'strata_manager' })).statusCode).toBe(422);
+    expect((await h.call('GET', `/search?q=${'b'.repeat(100)}`, { role: 'strata_manager' })).statusCode).toBe(200);
   });
 });
 
@@ -165,7 +169,7 @@ describe('VX-025 Strata Arrears Engine', () => {
     expect(holdRes.statusCode).toBe(201);
     expect(holdRes.json().status).toBe('on_hold');
 
-    const referWhileHeld = await h.call('POST', `/strata/arrears-cases/${c.id}/refer`, { role: 'strata_manager' });
+    const referWhileHeld = await h.call('POST', `/strata/arrears-cases/${c.id}/refer`, { role: 'strata_manager', headers: { 'idempotency-key': randomUUID() } });
     expect(referWhileHeld.statusCode).toBe(409);
 
     const releaseRes = await h.call('POST', `/strata/arrears-cases/${c.id}/release`, { role: 'strata_manager' });
