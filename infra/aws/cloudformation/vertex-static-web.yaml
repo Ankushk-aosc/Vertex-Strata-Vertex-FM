@@ -1,0 +1,186 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  One Vertex product web app (Vertex Strata or Vertex FM) as static files on S3 behind CloudFront (deployment option
+  B, docs/13-devops/FRONTEND_DEPLOYMENT.md). The bucket is private and reachable only through this distribution
+  (Origin Access Control). Client-side routes are rewritten to /index.html by a CloudFront Function. Security headers
+  match the nginx web image (infra/web/nginx.conf.template). The files, including the runtime /config.js, are
+  uploaded by infra/aws/static-web-deploy.sh. The API, Keycloak and the database are not part of this stack.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    why: Static hosting alternative to the ECS web stack (vertex-web.yaml); one stack per product and environment.
+
+Parameters:
+  EnvName:
+    Type: String
+    AllowedPattern: '^[a-z][a-z0-9-]{1,19}$'
+    Description: Environment name (e.g. staging, prod).
+  Product:
+    Type: String
+    AllowedValues: [strata, fm]
+    Description: Which product web app this stack serves.
+  ApiOrigin:
+    Type: String
+    AllowedPattern: '^https://[A-Za-z0-9.-]+(:[0-9]+)?$'
+    Description: Origin of the shared API (e.g. https://api.example.com). Allowed in the CSP connect-src.
+  AuthOrigin:
+    Type: String
+    AllowedPattern: '^https://[A-Za-z0-9.-]+(:[0-9]+)?$'
+    Description: Origin of Keycloak (e.g. https://auth.example.com). Allowed in connect-src, frame-src and form-action.
+  StorageOrigin:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(https://[A-Za-z0-9.-]+(:[0-9]+)?)?$'
+    Description: Optional object-storage origin for presigned document uploads (e.g. https://s3.ap-southeast-2.amazonaws.com).
+  DomainName:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([a-z0-9.-]+)?$'
+    Description: Optional custom host name (e.g. strata.example.com). Empty uses the cloudfront.net name.
+  CertificateArn:
+    Type: String
+    AllowedPattern: '^(none|arn:aws[a-zA-Z-]*:acm:us-east-1:[0-9]{12}:certificate/.+)$'
+    Description: ACM certificate in us-east-1 for DomainName, or "none" when DomainName is empty (cloudfront.net name).
+
+Conditions:
+  HasDomain: !Not [!Equals [!Ref DomainName, '']]
+
+Resources:
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Holds the built static files only; no customer data. Versioned so a bad upload can be rolled back.
+    Properties:
+      BucketName: !Sub 'vertex-${EnvName}-${Product}-web-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      VersioningConfiguration: { Status: Enabled }
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: CloudFrontReadOnly
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub '${SiteBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt SiteBucket.Arn, !Sub '${SiteBucket.Arn}/*']
+            Condition:
+              Bool: { aws:SecureTransport: 'false' }
+
+  OriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub 'vertex-${EnvName}-${Product}-web'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SpaRouting:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub 'vertex-${EnvName}-${Product}-spa-routing'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Serves /index.html for client-side routes (paths without a file extension).
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var last = request.uri.split('/').pop();
+          if (last.indexOf('.') === -1) request.uri = '/index.html';
+          return request;
+        }
+
+  SecurityHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub 'vertex-${EnvName}-${Product}-web-headers'
+        SecurityHeadersConfig:
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: !Sub "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ${ApiOrigin} ${AuthOrigin} ${StorageOrigin}; frame-src ${AuthOrigin}; form-action 'self' ${AuthOrigin}; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+          StrictTransportSecurity: { Override: true, AccessControlMaxAgeSec: 31536000, IncludeSubdomains: true, Preload: false }
+          FrameOptions: { Override: true, FrameOption: DENY }
+          ContentTypeOptions: { Override: true }
+          ReferrerPolicy: { Override: true, ReferrerPolicy: strict-origin-when-cross-origin }
+        CustomHeadersConfig:
+          Items:
+            - { Header: Permissions-Policy, Value: 'camera=(self), geolocation=(self), microphone=()', Override: true }
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: !Sub 'Vertex ${Product} web (${EnvName})'
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_100
+        DefaultRootObject: index.html
+        Aliases: !If [HasDomain, [!Ref DomainName], !Ref 'AWS::NoValue']
+        ViewerCertificate: !If
+          - HasDomain
+          - { AcmCertificateArn: !Ref CertificateArn, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021 }
+          - { CloudFrontDefaultCertificate: true }
+        Origins:
+          - Id: site
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt OriginAccessControl.Id
+            S3OriginConfig: { OriginAccessIdentity: '' }
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          # Managed CachingOptimized. index.html and config.js are uploaded with Cache-Control: no-store and are
+          # invalidated on every deploy; hashed /assets/* are immutable.
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref SecurityHeaders
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SpaRouting.FunctionMetadata.FunctionARN
+
+Outputs:
+  BucketName:
+    Value: !Ref SiteBucket
+    Export: { Name: !Sub '${AWS::StackName}-BucketName' }
+  DistributionId:
+    Value: !Ref Distribution
+    Export: { Name: !Sub '${AWS::StackName}-DistributionId' }
+  DistributionDomainName:
+    Description: Point the custom domain's DNS (CNAME or Route 53 alias) here.
+    Value: !GetAtt Distribution.DomainName
+  SiteUrl:
+    Value: !If [HasDomain, !Sub 'https://${DomainName}', !Sub 'https://${Distribution.DomainName}']

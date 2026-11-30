@@ -124,6 +124,9 @@ out() { aws cloudformation describe-stacks --stack-name "$1" --query "Stacks[0].
    docker build -f infra/web/Dockerfile --build-arg APP=vertex-fm --build-arg PKG=@vertex/fm-app -t $REG/vertex-$ENV/vertex-fm-web:$TAG .
    for i in vertex-api vertex-mocks vertex-strata-web vertex-fm-web; do docker push $REG/vertex-$ENV/$i:$TAG; done
    ```
+   To ship the supplied frontends (`apps/strata-frontend`, `apps/fm-frontend`) instead, build the two web images
+   with `APP=strata-frontend PKG=@vertex/strata-frontend` / `APP=fm-frontend PKG=@vertex/fm-frontend`
+   (FRONTEND_DEPLOYMENT.md, which also covers Amplify and S3 + CloudFront for the frontends).
 4. **Network** (VPC, NAT, security groups):
    `aws cloudformation deploy --stack-name $P-network --template-file $CFN/vertex-network.yaml --parameter-overrides EnvName=$ENV AlbIngressCidr=$INGRESS_CIDR`
 5. **Data** (RDS takes about 10–20 minutes):

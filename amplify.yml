@@ -1,0 +1,42 @@
+# AWS Amplify Hosting build spec (deployment option A, docs/13-devops/FRONTEND_DEPLOYMENT.md) for the two product
+# web apps in this monorepo. Create one Amplify app per product, connected to this repository, with:
+#   AMPLIFY_MONOREPO_APP_ROOT = apps/strata-frontend   (or apps/fm-frontend)
+#   STRATA_APP_URL, FM_APP_URL, API_BASE_URL, AUTH_BASE_URL   (https; the deployed origins)
+#   OIDC_CLIENT_ID = vertex-strata   (or vertex-fm)
+# The build writes dist/config.js from those variables (infra/web/write-config.mjs), so the bundle has no domain in
+# it. The SPA rewrite rule and the security headers are set on the Amplify app (see the runbook): the CSP needs the
+# API and Keycloak origins of each environment.
+version: 1
+applications:
+  - appRoot: apps/strata-frontend
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - corepack enable
+            - cd ../.. && pnpm install --frozen-lockfile --filter "@vertex/strata-frontend..."
+        build:
+          commands:
+            - cd ../.. && pnpm --filter @vertex/strata-frontend run build
+            - cd ../.. && rm -f apps/strata-frontend/dist/config.js && node infra/web/write-config.mjs apps/strata-frontend/dist
+      artifacts:
+        baseDirectory: dist
+        files: ['**/*']
+      cache:
+        paths: ['../../node_modules/.pnpm/**/*']
+  - appRoot: apps/fm-frontend
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - corepack enable
+            - cd ../.. && pnpm install --frozen-lockfile --filter "@vertex/fm-frontend..."
+        build:
+          commands:
+            - cd ../.. && pnpm --filter @vertex/fm-frontend run build
+            - cd ../.. && rm -f apps/fm-frontend/dist/config.js && node infra/web/write-config.mjs apps/fm-frontend/dist
+      artifacts:
+        baseDirectory: dist
+        files: ['**/*']
+      cache:
+        paths: ['../../node_modules/.pnpm/**/*']

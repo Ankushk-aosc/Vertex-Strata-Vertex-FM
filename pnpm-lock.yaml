@@ -114,6 +114,9 @@ importers:
 
   apps/fm-frontend:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: 5.1.1
+        version: 5.1.1
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -200,6 +203,9 @@ importers:
 
   apps/strata-frontend:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: 5.1.1
+        version: 5.1.1
       clsx:
         specifier: ^2.1.1
         version: 2.1.1

@@ -1,0 +1,93 @@
+# Whole local stack in containers: the shared API plus the two frontends from the supplied ZIPs
+# (apps/strata-frontend, apps/fm-frontend), on top of the base services in compose.yaml
+# (db, redis, keycloak, mailpit, clamav, objectstore). Run from the repo root:
+#
+#   docker compose -f compose.yaml -f infra/docker-compose.stack.yml up -d --build
+#   docker compose -f compose.yaml -f infra/docker-compose.stack.yml run --rm migrate      # fresh database only
+#   docker compose -f compose.yaml -f infra/docker-compose.stack.yml run --rm seed         # demo data (optional)
+#
+#   Strata  http://localhost:5173     FM  http://localhost:5174     API  http://localhost:3000/api/v1
+#
+# The frontends use the same ports and Keycloak clients (vertex-strata, vertex-fm) as `pnpm dev`, so stop any dev
+# server on 5173/5174/3000 first. Sign-in users: seed/identity.json, password SEED_USER_PASSWORD in .env.example.
+#
+# LOCAL ONLY. The API runs with NODE_ENV=development and the dev-only defaults of apps/api/src/config.ts (dummy
+# secrets, mock providers). Production configuration: docs/13-devops/FRONTEND_DEPLOYMENT.md and infra/aws.
+#
+# Known local limits: Keycloak's issuer is http://localhost:8080 (what the browser sees). The API verifies tokens
+# with the keys from http://keycloak:8080 (OIDC_JWKS_URL), but its Keycloak admin calls (inviting users, member
+# admin) go to the issuer host, which a container cannot reach. Document upload/download links point at
+# objectstore:8333, which the browser cannot reach. Both work with `pnpm dev` on the host.
+
+x-api-env: &api-env
+  NODE_ENV: development
+  PORT: "3000"
+  LOG_LEVEL: info
+  DATABASE_URL: postgres://app_user:dev-only-app-password@db:5432/vertex
+  REDIS_URL: redis://redis:6379
+  S3_ENDPOINT: http://objectstore:8333
+  OIDC_ISSUER: http://localhost:8080/realms/vertex
+  OIDC_JWKS_URL: http://keycloak:8080/realms/vertex/protocol/openid-connect/certs
+  STRATA_APP_URL: http://localhost:5173
+  FM_APP_URL: http://localhost:5174
+  SMTP_URL: smtp://mailpit:1025
+  CLAMAV_HOST: clamav:3310
+  # "required" by default. A Keycloak container imported before commit a92598f puts no `otp` in tokens; recreate it
+  # (docker compose up -d --force-recreate keycloak) or set MFA_ENFORCEMENT=off for a local look around.
+  MFA_ENFORCEMENT: ${MFA_ENFORCEMENT:-required}
+
+x-web-env: &web-env
+  STRATA_APP_URL: http://localhost:5173
+  FM_APP_URL: http://localhost:5174
+  API_BASE_URL: http://localhost:3000/api/v1
+  AUTH_BASE_URL: http://localhost:8080
+  OIDC_REALM: vertex
+
+services:
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    image: vertex-api:local
+    environment: { <<: *api-env, ROLE: api }
+    ports: ["3000:3000"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+
+  strata-frontend:
+    build:
+      context: .
+      dockerfile: infra/web/Dockerfile
+      args: { APP: strata-frontend, PKG: "@vertex/strata-frontend" }
+    image: vertex-strata-frontend:local
+    environment: { <<: *web-env, OIDC_CLIENT_ID: vertex-strata }
+    ports: ["5173:80"]
+
+  fm-frontend:
+    build:
+      context: .
+      dockerfile: infra/web/Dockerfile
+      args: { APP: fm-frontend, PKG: "@vertex/fm-frontend" }
+    image: vertex-fm-frontend:local
+    environment: { <<: *web-env, OIDC_CLIENT_ID: vertex-fm }
+    ports: ["5174:80"]
+
+  # One-off jobs (`run --rm <name>`); not started by `up`.
+  migrate:
+    image: vertex-api:local
+    profiles: [ops]
+    command: ["node", "scripts/migrate.mjs", "up"]
+    environment:
+      NODE_ENV: development
+      DATABASE_MIGRATOR_URL: postgres://migrator:dev-only-migrator-password@db:5432/vertex
+    depends_on: { db: { condition: service_healthy } }
+
+  seed:
+    image: vertex-api:local
+    profiles: [ops]
+    # Synthetic DEMO data only (seed/*.json): tenants Northshore and Riverbend, schemes, lots, FM clients and jobs.
+    entrypoint: ["sh", "-c"]
+    command: ["node scripts/seed-identity.mjs && node dist/seed/strata.seed.js && node dist/seed/fm.seed.js"]
+    environment: { <<: *api-env, ROLE: api }
+    volumes: ["./seed:/seed:ro"]
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }

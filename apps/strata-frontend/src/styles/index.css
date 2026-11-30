@@ -1,3 +1,5 @@
+/* Inter is bundled (self-hosted): the web image's CSP allows fonts from 'self' only, so no Google Fonts. */
+@import '@fontsource-variable/inter';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
