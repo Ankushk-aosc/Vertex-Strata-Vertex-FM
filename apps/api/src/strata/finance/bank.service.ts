@@ -268,6 +268,13 @@ export class BankService {
     return this.recDto(row as Row, { bankMovementCents: bankMovement, openLines: n(bank.open), excludedCents: n(bank.ex), differenceCents: difference });
   }
 
+  /** API-01: GET /strata/bank-accounts/{id}/reconciliations — the account's reconciliations, latest period first (read-only). */
+  async reconciliations(bankAccountId: string) {
+    await this.account(bankAccountId);
+    const rows = await this.tx.selectFrom('strata.reconciliations').selectAll().where('bank_account_id', '=', bankAccountId).orderBy('period', 'desc').execute();
+    return rows.map((r) => this.recDto(r as Row, null));
+  }
+
   private recDto(r: Row, detail: { bankMovementCents: number; openLines: number; excludedCents: number; differenceCents: number } | null) {
     return { id: r.id, bankAccountId: r.bank_account_id, period: isoDate(r.period), status: r.status, statementBalanceCents: n(r.statement_balance_cents), ledgerMovementCents: n(r.ledger_balance_cents), outstandingDepositsCents: n(r.outstanding_deposits_cents), lockedAt: r.locked_at, ...(detail ?? {}) };
   }
