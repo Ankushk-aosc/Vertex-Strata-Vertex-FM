@@ -117,7 +117,17 @@ describe('FIN-10: Aged Debtors totals equal the ledger', () => {
     expect(r.grandTotal.totalCents).toBe(ledger.Levy.totalCents + ledger.Sundry.totalCents);
     // The data really spans the groups and several buckets, including the penalty in Levy and the part payment.
     expect(ledger.Levy.days91plus).toBeGreaterThan(0);
-    expect(ledger.Levy.days61to90).toBe(4_321);
+    // The penalty (due 70 days before today) is always 61-90 days old. The levy runs have fixed due dates, so which
+    // bucket they fall in depends on the day the test runs (2026-10-01 is 61 days old on 2026-12-01): check the
+    // penalty on its own rather than the whole bucket.
+    const penaltyRows = await q<{ bucket: keyof Totals; cents: string }>(
+      `SELECT ${bucketSql} AS bucket, SUM(l.debit_cents - l.credit_cents) AS cents
+         FROM strata.ledger_lines l JOIN strata.gl_accounts a ON a.id = l.account_id JOIN strata.charges c ON c.id = l.charge_id
+        WHERE l.scheme_id = $1 AND a.code = '1200' AND c.type = 'penalty' AND c.due_date < $2::date GROUP BY 1`,
+      [main.schemeId, today],
+    );
+    expect(penaltyRows.map((x) => [x.bucket, Number(x.cents)])).toEqual([['days61to90', 4_321]]);
+    expect(ledger.Levy.days61to90).toBeGreaterThanOrEqual(4_321);
     expect(ledger.Sundry.days1to30).toBe(12_345);
     expect(ledger.Sundry.totalCents).toBe(12_345); // the future-dated sundry charge is not overdue
 
