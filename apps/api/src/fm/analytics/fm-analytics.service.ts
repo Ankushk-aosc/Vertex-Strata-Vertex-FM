@@ -110,7 +110,7 @@ export class FmAnalyticsService {
 
   /** DB-FM-02 FM analytics (KPI-FM-02/03/05/06/08/09/10). */
   async analytics(filters: AnalyticsFilters = {}) {
-    const tenant = await this.tx.selectFrom('platform.tenants').select(['currency']).where('id', '=', this.tenantTx.currentTenantId()).executeTakeFirst();
+    const tenant = await this.tx.selectFrom('platform.tenants').select(['currency', 'timezone']).where('id', '=', this.tenantTx.currentTenantId()).executeTakeFirst();
     const currency = ((tenant?.currency as string) ?? 'AUD').trim();
 
     // Only work orders in the caller's fm.analytics.read reach.
@@ -121,8 +121,10 @@ export class FmAnalyticsService {
     const wos = await woQ.execute();
 
     const completed = wos.filter((w) => w.completed_at);
-    const completionMet = completed.filter((w) => {
-      if (!w.complete_due_at) return true;
+    // KPI-FM-02: only work orders with a completion target count. One with no target (e.g. a planned job) used to
+    // count as met, which inflated the SLA %.
+    const withTarget = completed.filter((w) => w.complete_due_at);
+    const completionMet = withTarget.filter((w) => {
       // complete_due_at already excludes on_hold pauses (WorkOrdersService.recomputeDue, BR-FM-02); adding
       // sla_paused_minutes again would count paused time twice and overstate the SLA %.
       return new Date(w.completed_at!).getTime() <= new Date(w.complete_due_at).getTime();
@@ -130,7 +132,7 @@ export class FmAnalyticsService {
     const responded = wos.filter((w) => w.responded_at);
     const responseMet = responded.filter((w) => !w.response_due_at || new Date(w.responded_at!).getTime() <= new Date(w.response_due_at).getTime());
 
-    const slaCompletionPct = completed.length ? Number(((completionMet.length / completed.length) * 100).toFixed(1)) : 100;
+    const slaCompletionPct = withTarget.length ? Number(((completionMet.length / withTarget.length) * 100).toFixed(1)) : 100;
     const responseSlaPct = responded.length ? Number(((responseMet.length / responded.length) * 100).toFixed(1)) : 100;
 
     const avgHours = completed.length
@@ -151,8 +153,11 @@ export class FmAnalyticsService {
       costMap.set(pid, cur);
     }
 
+    // KPI-FM-05: schedules due in the period (default: due up to today); future occurrences are not yet due.
     let schedQ = this.schedulesQuery('fm.analytics.read').select(['s.status', 'swo.status as wo_status']);
     if (filters.propertyId) schedQ = schedQ.where('p.property_id', '=', filters.propertyId);
+    schedQ = schedQ.where('s.due_date', '<=', filters.to ?? localDate(this.clock.now(), (tenant?.timezone as string | undefined) ?? 'Australia/Brisbane'));
+    if (filters.from) schedQ = schedQ.where('s.due_date', '>=', filters.from);
     const scheds = await schedQ.execute();
     const ppmCompleted = scheds.filter((s) => FmAnalyticsService.scheduleDone(s)).length;
     const ppmCompliancePct = scheds.length ? Number(((ppmCompleted / scheds.length) * 100).toFixed(1)) : 100;

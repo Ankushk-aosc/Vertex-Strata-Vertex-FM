@@ -19,12 +19,12 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { localDate } from '@vertex/domain-kit';
 import { sql } from 'kysely';
 import { CLOCK, type Clock } from '../../core/clock';
-import { TenantTransaction } from '../../core/database';
+import { DB, TenantTransaction } from '../../core/database';
 import { mapUnique } from '../../core/db-errors';
 import { AppError, Errors } from '../../core/errors';
 import { FieldCrypto, last4 } from '../../core/field-crypto';
 import { currentContext } from '../../core/request-context';
-import type { Tx } from '../../core/request-context';
+import type { Db, Tx } from '../../core/request-context';
 import { ChangeRecorder } from '../../events/outbox.service';
 import { ApprovalsService } from '../approvals/approvals.service';
 import { type ComplianceContext, type ComplianceTypeDef, DEFAULT_COMPLIANCE_TYPES, evaluateCompliance } from './compliance';
@@ -379,5 +379,26 @@ export class SuppliersService implements OnModuleInit {
       throw new AppError(422, 'SUPPLIER_NON_COMPLIANT', { detail: `The contractor is not compliant on ${scheduledDate} for this property (BR-FM-07)`, extensions: { missing: r.missing } });
     }
     return r;
+  }
+}
+
+export const COMPLIANCE_EXPIRY_JOB = 'compliance-expiry';
+
+/** Daily: marks verified compliance records past their expiry date as expired and recomputes each supplier's stored
+ * status (SM-20, BR-SUP-01), for every active tenant (suppliers are shared by Strata and FM). */
+@Injectable()
+export class ComplianceExpiryJob {
+  readonly name = COMPLIANCE_EXPIRY_JOB;
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly tenantTx: TenantTransaction,
+    private readonly suppliers: SuppliersService,
+  ) {}
+
+  async run() {
+    const tenants = await this.db.selectFrom('platform.tenants').select('id').where('status', '=', 'active').execute();
+    let expired = 0;
+    for (const t of tenants) expired += (await this.tenantTx.run(() => this.suppliers.expireAndRecompute(), { tenantId: t.id as string })).expired;
+    return { tenants: tenants.length, expired };
   }
 }
