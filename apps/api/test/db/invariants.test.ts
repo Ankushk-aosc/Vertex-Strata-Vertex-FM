@@ -26,7 +26,8 @@ beforeAll(async () => {
     role: 'strata_manager',
     body: {
       name: 'Invariants Tower',
-      registrationNo: `INV-${randomUUID().slice(0, 6)}`,
+      // Must contain a digit (payment reference); 6 random hex characters are all letters about 0.3 % of the time.
+      registrationNo: `INV-1${randomUUID().slice(0, 6)}`,
       jurisdiction: 'AU-QLD',
       address: {},
       levyFrequency: 'quarterly',

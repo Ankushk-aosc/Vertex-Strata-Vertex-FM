@@ -5010,7 +5010,8 @@ paths:
                         action: {type: string}
                         costCents: {type: integer}
                         priority: {type: integer}
-                      required: [id, assetId, assetName, assetCode, year, action, costCents, priority]
+                        assumedInputs: {type: array, description: 'Inputs with no recorded value, replaced by a default (FIX-08, D-11)', items: {type: string, enum: [installYear, usefulLife, replacementCost, condition, criticality]}}
+                      required: [id, assetId, assetName, assetCode, year, action, costCents, priority, assumedInputs]
                   currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code of the tenant; every amount here is in it}
                 required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines, currency]
       requestBody:
@@ -5046,7 +5047,7 @@ paths:
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
         '200':
-          description: Plan with yearlyCapex [{year, totalCents}] and lines [{id, assetId, assetName, assetCode, year, action, costCents, priority}]
+          description: Plan with yearlyCapex [{year, totalCents}] and lines [{id, assetId, assetName, assetCode, year, action, costCents, priority, assumedInputs}]
           content:
             application/json:
               schema:
@@ -5078,7 +5079,8 @@ paths:
                         action: {type: string}
                         costCents: {type: integer}
                         priority: {type: integer}
-                      required: [id, assetId, assetName, assetCode, year, action, costCents, priority]
+                        assumedInputs: {type: array, description: 'Inputs with no recorded value, replaced by a default (FIX-08, D-11)', items: {type: string, enum: [installYear, usefulLife, replacementCost, condition, criticality]}}
+                      required: [id, assetId, assetName, assetCode, year, action, costCents, priority, assumedInputs]
                   currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code of the tenant; every amount here is in it}
                 required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines, currency]
         '404': {$ref: '#/components/responses/NotFound'}
@@ -5121,7 +5123,8 @@ paths:
                         action: {type: string}
                         costCents: {type: integer}
                         priority: {type: integer}
-                      required: [id, assetId, assetName, assetCode, year, action, costCents, priority]
+                        assumedInputs: {type: array, description: 'Inputs with no recorded value, replaced by a default (FIX-08, D-11)', items: {type: string, enum: [installYear, usefulLife, replacementCost, condition, criticality]}}
+                      required: [id, assetId, assetName, assetCode, year, action, costCents, priority, assumedInputs]
                   currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code of the tenant; every amount here is in it}
                 required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines, currency]
         '409': {description: INVALID_STATE (plan is not draft)}
@@ -5167,7 +5170,8 @@ paths:
                         action: {type: string}
                         costCents: {type: integer}
                         priority: {type: integer}
-                      required: [id, assetId, assetName, assetCode, year, action, costCents, priority]
+                        assumedInputs: {type: array, description: 'Inputs with no recorded value, replaced by a default (FIX-08, D-11)', items: {type: string, enum: [installYear, usefulLife, replacementCost, condition, criticality]}}
+                      required: [id, assetId, assetName, assetCode, year, action, costCents, priority, assumedInputs]
                   currency: {type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 code of the tenant; every amount here is in it}
                 required: [id, name, scope, startYear, horizonYears, escalationPct, status, yearlyCapex, lines, currency]
             text/csv: {schema: {type: string}}
