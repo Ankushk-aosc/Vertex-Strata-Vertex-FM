@@ -3,10 +3,12 @@
  * period close (strata.period.close), GL accounts, lot ledger (strata.ledger.read) and the trial balance (RPT-ST-04).
  */
 import { randomUUID } from 'node:crypto';
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { StepUpMfa } from '../../auth/mfa';
 import { Permission } from '../../auth/rbac/rbac';
+import type { AppConfig } from '../../config';
+import { APP_CONFIG } from '../../core/config.module';
 import { TenantTransaction } from '../../core/database';
 import { mapUnique } from '../../core/db-errors';
 import { Idempotent } from '../../core/idempotency';
@@ -41,7 +43,15 @@ export class LedgerController {
   constructor(
     private readonly tenantTx: TenantTransaction,
     private readonly ledger: LedgerService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /** API-01: the scheme's journal entries, newest first, paged (read-only; posting stays POST /strata/journals). */
+  @Get('schemes/:id/journals')
+  @Permission('strata.ledger.read')
+  journals(@Param('id', ParseUUIDPipe) id: string, @Query() query: Record<string, unknown>) {
+    return this.tenantTx.run(() => this.ledger.journals(id, query, this.config.CURSOR_SECRET));
+  }
 
   @Post('journals')
   @Permission('strata.journal.post')
