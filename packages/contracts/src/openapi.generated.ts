@@ -7524,6 +7524,9 @@ export interface paths {
                                 pendingInvoicesCount: number;
                                 pendingInvoicesCents: number;
                                 unreconciledBankCount: number;
+                                /** @description Distinct current owner contacts of the lots in reach (FE-06) */
+                                totalOwners: number;
+                                totalSchemes: number;
                             };
                             topSchemesByArrears: {
                                 /** Format: uuid */
@@ -7531,6 +7534,33 @@ export interface paths {
                                 name: string;
                                 registrationNo: string;
                                 arrearsCents: number;
+                            }[];
+                            /** @description Every scheme in reach with its health (FE-06; share of lots with an overdue charge, up to 5 % healthy, up to 15 % attention, above critical; default used, not signed off) */
+                            schemes: {
+                                /** Format: uuid */
+                                schemeId: string;
+                                name: string;
+                                registrationNo: string;
+                                suburb: string | null;
+                                totalLots: number;
+                                occupiedLots: number;
+                                lotsInArrears: number;
+                                outstandingCents: number;
+                                arrearsCents: number;
+                                /** @enum {string} */
+                                health: "healthy" | "attention" | "critical";
+                            }[];
+                            health: {
+                                healthy: number;
+                                attention: number;
+                                critical: number;
+                            };
+                            /** @description Last 24 calendar months, oldest first. chargedCents = charges due in the month (not void); collectedCents = receipts received in the month that stand (succeeded or reconciled) */
+                            monthly: {
+                                /** @example 2026-12 */
+                                month: string;
+                                chargedCents: number;
+                                collectedCents: number;
                             }[];
                         };
                     };
@@ -12371,6 +12401,103 @@ export interface paths {
                                 }[];
                             } | null;
                         };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fm/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FM Dashboard figures in the caller's reach (FE-06) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Asset and spend figures are null for callers without fm.asset.read / fm.analytics.read */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            asAt: string;
+                            currency: string;
+                            kpis: {
+                                properties: number;
+                                assets: number | null;
+                                openWorkOrders: number;
+                                openP1: number;
+                                spendLast12MonthsCents: number | null;
+                            };
+                            /** @description Condition rating 1-2 good, 3 fair, 4-5 poor, none unrated */
+                            assetCondition: {
+                                good: number;
+                                fair: number;
+                                poor: number;
+                                unrated: number;
+                            } | null;
+                            /** @description Last 12 calendar months, oldest first */
+                            monthly: {
+                                month: string;
+                                created: number;
+                                completed: number;
+                            }[];
+                            properties: {
+                                /** Format: uuid */
+                                propertyId: string;
+                                name: string;
+                                suburb: string | null;
+                                openWorkOrders: number;
+                                assets: number | null;
+                            }[];
+                            recentWorkOrders: {
+                                /** Format: uuid */
+                                id: string;
+                                number: string;
+                                description: string;
+                                priority: string;
+                                status: string;
+                                propertyName: string | null;
+                            }[];
+                            upcomingMaintenance: {
+                                /** Format: uuid */
+                                scheduleId: string;
+                                planName: string;
+                                propertyName: string;
+                                /** Format: date */
+                                dueDate: string;
+                                trade: string | null;
+                                statutory: boolean;
+                            }[];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
             };

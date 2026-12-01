@@ -142,7 +142,7 @@ export const OpsCentre: React.FC = () => {
             title="Today's Planned Jobs"
             value={liveOps ? `${liveOps.todayPlanned.done}/${liveOps.todayPlanned.total} PPM` : '—'}
             subtitle={
-              liveOps
+              liveOps?.complianceAlerts
                 ? `${liveOps.complianceAlerts.activeSuppliers} Active Contractors • ${liveOps.complianceAlerts.nonCompliantCount} Non-compliant`
                 : undefined
             }
