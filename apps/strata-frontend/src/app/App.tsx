@@ -10,7 +10,7 @@ import { AppShell } from './layouts/AppShell';
 // Strata Core Modules
 import { StrataDashboard } from '../features/dashboard/StrataDashboard';
 import { AgedDebtorsPage } from '../features/reports/AgedDebtors';
-import { PropertyManagement } from '../features/properties/PropertyManagement';
+import { StrataPropertyLive } from '../features/properties/StrataPropertyLive';
 import { FinancialManagement } from '../features/finance/FinancialManagement';
 import { StrataFinanceLive } from '../features/finance/StrataFinanceLive';
 import { OperationsManagement } from '../features/meetings/OperationsManagement';
@@ -24,7 +24,7 @@ import { HomeLanding } from '../features/dashboard/HomeLanding';
 import { DocumentsLibrary } from '../features/documents/DocumentsLibrary';
 import { TasksBoard } from '../features/tasks/TasksBoard';
 import { TermDeposits } from '../features/finance/TermDeposits';
-import { LotDetailLedger } from '../features/properties/LotDetailLedger';
+import { LotLedgerLive } from '../features/properties/LotLedgerLive';
 import { DraftReplyReview } from '../features/ai/DraftReplyReview';
 import { InvoiceExtractionReview } from '../features/ai/InvoiceExtractionReview';
 
@@ -63,11 +63,11 @@ export const App: React.FC = () => {
 
                 {/* 2. Property Management */}
                 <Route path="property" element={<Navigate to="/app/property/schemes" replace />} />
-                <Route path="property/schemes" element={<PropertyManagement key="property-schemes" initialTab="schemes" />} />
-                <Route path="property/roll" element={<PropertyManagement key="property-roll" initialTab="roll" />} />
-                <Route path="property/lots/:id/ledger" element={<LotDetailLedger />} />
-                <Route path="property/lot-ledger" element={<LotDetailLedger />} />
-                <Route path="property/compliance" element={<PropertyManagement key="property-compliance" initialTab="compliance" />} />
+                <Route path="property/schemes" element={<StrataPropertyLive key="property-schemes" tab="schemes" />} />
+                <Route path="property/roll" element={<StrataPropertyLive key="property-roll" tab="roll" />} />
+                <Route path="property/lots/:id/ledger" element={<LotLedgerLive />} />
+                <Route path="property/lot-ledger" element={<LotLedgerLive />} />
+                <Route path="property/compliance" element={<StrataPropertyLive key="property-compliance" tab="compliance" />} />
                 {/* Backward compatibility aliases */}
                 <Route path="fm/properties" element={<Navigate to="/app/property/schemes" replace />} />
                 <Route path="fm/assets" element={<Navigate to="/app/property/roll" replace />} />

@@ -40,17 +40,16 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
   },
   {
     id: 'property-management',
-    name: 'Demo - Property Management',
-    sidebarLabel: 'Demo · Properties',
+    name: 'Property Management',
+    sidebarLabel: 'Properties',
     defaultTo: '/app/property/schemes',
     icon: Building2,
     description: 'Manage schemes, statutory strata roll, lot entitlements, and building insurance compliance.',
-    isDemo: true,
     subModules: [
-      { name: 'Demo · Schemes', to: '/app/property/schemes', icon: Building2, isDemo: true },
-      { name: 'Demo · Strata Roll & Lots', to: '/app/property/roll', icon: Layers, isDemo: true },
-      { name: 'Lot Detail & Ledger', to: '/app/property/lot-ledger', icon: FileText, isDemo: true },
-      { name: 'Demo · Insurance & Compliance', to: '/app/property/compliance', icon: ShieldCheck, isDemo: true },
+      { name: 'Schemes', to: '/app/property/schemes', icon: Building2 },
+      { name: 'Strata Roll & Lots', to: '/app/property/roll', icon: Layers },
+      { name: 'Lot Detail & Ledger', to: '/app/property/lot-ledger', icon: FileText },
+      { name: 'Insurance & Compliance', to: '/app/property/compliance', icon: ShieldCheck },
     ],
   },
   {
