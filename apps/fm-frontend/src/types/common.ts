@@ -30,7 +30,8 @@ export interface Supplier {
   address: string;
   complianceStatus: 'compliant' | 'warning' | 'non_compliant';
   expiringNext?: string;
-  openWOsCount: number;
+  /** null when the source does not report it (the suppliers API has no work-order count). */
+  openWOsCount: number | null;
 }
 
 export interface ComplianceRecord {

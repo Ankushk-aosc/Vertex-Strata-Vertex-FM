@@ -1,15 +1,30 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { RRuleBuilder } from '../../components/ui/RRuleBuilder';
 import { STATUS_STYLES, CATEGORY_STYLES } from '../../components/ui/StatusBadge';
 import { CalendarDays, Plus, CheckCircle, Clock, Wrench, ShieldCheck, Play, Pause, Filter, Calendar, Info, X, ClipboardList, CalendarRange, Repeat } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { mockMaintenancePlans } from '../../lib/mockData';
+import { problemText } from '../../lib/apiClient';
+import { fetchPropertyOptions } from '../../lib/fmApi';
+import { tradeLabel } from '../../lib/fmRegistersApi';
+import { type ApiPlan, fetchPlanner, fetchPlans, generatePlan, nextDatesByPlan, type Planner52 } from '../../lib/fmPpmApi';
 import { type MaintenancePlan } from '../../types/fm';
 import { CreatePPMPlanModal } from './modals/CreatePPMPlanModal';
 import { AnnualWorkloadHeatmap } from './AnnualWorkloadHeatmap';
 
+const TARGET_TEXT: Record<string, string> = {
+  asset: 'One asset',
+  asset_type_at_property: 'Asset type at property',
+  location: 'Location',
+};
+
 export const PPMPlans: React.FC = () => {
-  const [plans, setPlans] = useState<MaintenancePlan[]>(mockMaintenancePlans);
+  const [apiPlans, setApiPlans] = useState<ApiPlan[]>([]);
+  const [planner, setPlanner] = useState<Planner52 | null>(null);
+  const [propertyNames, setPropertyNames] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [plannerError, setPlannerError] = useState<string | null>(null);
+  const [dispatchingId, setDispatchingId] = useState<string | null>(null);
   const [dispatchedPlanIds, setDispatchedPlanIds] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<'plans' | 'planner52' | 'builder'>('plans');
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -22,61 +37,89 @@ export const PPMPlans: React.FC = () => {
   } | null>(null);
   const [generationToast, setGenerationToast] = useState<string | null>(null);
 
-  const handleCreatePlan = (newPlanData: Partial<MaintenancePlan>) => {
-    const newPlan: MaintenancePlan = {
-      id: newPlanData.id || `ppm-${Date.now().toString().slice(-4)}`,
-      propertyId: newPlanData.propertyId || 'prop-01',
-      propertyName: newPlanData.propertyName || 'The Pacific Heights Complex',
-      name: newPlanData.name || 'Preventative Maintenance Service',
-      targetAssetType: newPlanData.targetAssetType || 'HVAC',
-      rrule: newPlanData.rrule || 'FREQ=MONTHLY;BYMONTHDAY=1',
-      leadDays: newPlanData.leadDays || 7,
-      durationHours: newPlanData.durationHours || 2.5,
-      trade: newPlanData.trade || 'HVAC & Mechanical',
-      assigneeName: newPlanData.assigneeName || 'Airflow Systems Australia',
-      priority: newPlanData.priority || 'P2',
-      statutory: newPlanData.statutory || false,
-      next5Dates: newPlanData.next5Dates || ['2026-12-01', '2027-01-01', '2027-02-01'],
-      status: 'active',
-    };
-    setPlans([newPlan, ...plans]);
-    setGenerationToast(`Maintenance Plan "${newPlan.name}" activated.`);
-    setTimeout(() => setGenerationToast(null), 4000);
-  };
+  const loadPlanner = useCallback(async () => {
+    try {
+      setPlanner(await fetchPlanner());
+      setPlannerError(null);
+    } catch (e) {
+      setPlannerError(problemText(e, 'The 52-week planner could not be loaded.'));
+    }
+  }, []);
 
-  const handleTogglePlanStatus = (id: string) => {
-    setPlans((prev) =>
-      prev.map((p) =>
-        p.id === id ? { ...p, status: p.status === 'active' ? 'paused' : 'active' } : p
-      )
-    );
-  };
-
-  const handleToggleDispatch = (plan: MaintenancePlan) => {
-    setDispatchedPlanIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(plan.id)) {
-        next.delete(plan.id);
-        setGenerationToast(`Dispatch reset for "${plan.name}". Ready to dispatch.`);
-      } else {
-        next.add(plan.id);
-        setGenerationToast(
-          `Dispatched work order generated for "${plan.name}" with ${plan.leadDays}-day advance notice.`
-        );
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [props, list] = await Promise.all([fetchPropertyOptions().catch(() => []), fetchPlans()]);
+        if (!active) return;
+        setPropertyNames(Object.fromEntries(props.map((p) => [p.id, p.name])));
+        setApiPlans(list);
+      } catch (e) {
+        if (active) setLoadError(problemText(e, 'Maintenance plans could not be loaded.'));
+      } finally {
+        if (active) setLoading(false);
       }
-      setTimeout(() => setGenerationToast(null), 4000);
-      return next;
-    });
+    })();
+    void loadPlanner();
+    return () => {
+      active = false;
+    };
+  }, [loadPlanner]);
+
+  const nextDates = nextDatesByPlan(planner);
+  const plans: MaintenancePlan[] = apiPlans.map((p) => ({
+    id: p.id,
+    propertyId: p.propertyId,
+    propertyName: propertyNames[p.propertyId] ?? 'Property not in your list',
+    name: p.name,
+    targetAssetType: TARGET_TEXT[p.targetType] ?? p.targetType,
+    rrule: p.rrule,
+    leadDays: p.leadDays,
+    durationHours: Math.round((p.durationMinutes / 60) * 100) / 100,
+    trade: p.trade ? tradeLabel(p.trade) : 'No trade set',
+    assigneeName: p.defaultAssignee ? 'Default technician set' : 'Unassigned',
+    priority: (['P1', 'P2', 'P3', 'P4'].includes(p.priority) ? p.priority : 'P3') as MaintenancePlan['priority'],
+    statutory: p.isStatutory,
+    next5Dates: (nextDates[p.id] ?? []).slice(0, 5),
+    status: p.active ? 'active' : 'paused',
+  }));
+  const plannedHours = planner ? planner.weeks.reduce((n, w) => n + w.totalMinutes, 0) / 60 : null;
+  const tradeChoices = [...new Set(plans.map((p) => p.trade))].sort();
+
+  const handleCreatePlan = (created: ApiPlan) => {
+    setApiPlans((prev) => [created, ...prev]);
+    setGenerationToast(`Maintenance Plan "${created.name}" saved.`);
+    setTimeout(() => setGenerationToast(null), 4000);
+    void loadPlanner();
+  };
+
+  const handleToggleDispatch = async (plan: MaintenancePlan) => {
+    setDispatchingId(plan.id);
+    try {
+      const r = await generatePlan(plan.id);
+      setDispatchedPlanIds((prev) => new Set(prev).add(plan.id));
+      setGenerationToast(
+        r.workOrdersCreated > 0
+          ? `"${plan.name}": ${r.workOrdersCreated} work order${r.workOrdersCreated === 1 ? '' : 's'} created${r.skipped ? `, ${r.skipped} skipped (earlier job still open)` : ''}.`
+          : `"${plan.name}": nothing due within its ${plan.leadDays}-day lead time${r.skipped ? ` (${r.skipped} skipped)` : ''}.`,
+      );
+      void loadPlanner();
+    } catch (e) {
+      setGenerationToast(problemText(e, 'Work orders could not be generated.'));
+    } finally {
+      setDispatchingId(null);
+      setTimeout(() => setGenerationToast(null), 5000);
+    }
   };
 
   const handleInstantDispatch = (plan: MaintenancePlan) => {
-    handleToggleDispatch(plan);
+    void handleToggleDispatch(plan);
   };
 
   const filteredPlans =
     selectedTradeFilter === 'all'
       ? plans
-      : plans.filter((p) => p.trade.toLowerCase().includes(selectedTradeFilter.toLowerCase()));
+      : plans.filter((p) => p.trade === selectedTradeFilter);
 
   return (
     <div className="space-y-5">
@@ -198,9 +241,9 @@ export const PPMPlans: React.FC = () => {
 
         <div className="bg-[#F9FBFE] border border-[#E5EEF5] rounded-xl p-3.5 flex items-center justify-between shadow-2xs">
           <div>
-            <span className="text-[13px] text-[#008F87] font-bold">Annual Planned Hours</span>
+            <span className="text-[13px] text-[#008F87] font-bold" title="Occurrences in the next 52 weeks x plan duration">Annual Planned Hours</span>
             <p className="text-lg font-bold text-[#102747] mt-0.5">
-              {plans.reduce((acc, p) => acc + (p.durationHours || 2.5) * 4, 0).toFixed(0)} hrs
+              {plannedHours === null ? '—' : `${plannedHours.toFixed(0)} hrs`}
             </p>
           </div>
           <div className="w-8 h-8 rounded-lg bg-[#FEF7EC] text-[#D97706] flex items-center justify-center">
@@ -221,6 +264,22 @@ export const PPMPlans: React.FC = () => {
         </div>
       </div>
 
+      {(loadError || plannerError) && (
+        <p role="alert" className="p-3 rounded-xl border border-red-200 bg-red-50 text-xs text-red-700 font-medium">
+          {loadError || plannerError}
+        </p>
+      )}
+      {loading && (
+        <p role="status" className="text-xs text-[#334B68] font-medium">
+          Loading maintenance plans…
+        </p>
+      )}
+      {!loading && !loadError && plans.length === 0 && (
+        <p role="status" className="text-xs text-[#334B68] font-medium">
+          No maintenance plans yet. Use Create PPM Plan to add the first one.
+        </p>
+      )}
+
       {/* Tab 1: PPM Registry Table */}
       {activeTab === 'plans' && (
         <div className="bg-white rounded-xl border border-[#E5EEF5] shadow-2xs overflow-hidden">
@@ -235,10 +294,11 @@ export const PPMPlans: React.FC = () => {
                 className="px-2.5 py-1 bg-white border border-[#E5EEF5] rounded-md text-xs font-semibold text-[#102747] focus:outline-none focus:ring-1 focus:ring-[#00B5A4]"
               >
                 <option value="all">All Trades</option>
-                <option value="vertical">Vertical Transport</option>
-                <option value="hvac">HVAC & Mechanical</option>
-                <option value="fire">Fire Safety</option>
-                <option value="hydraulic">Hydraulics & Plumbing</option>
+                {tradeChoices.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -278,7 +338,7 @@ export const PPMPlans: React.FC = () => {
                             {plan.name}
                           </span>
                           <span className="font-sans font-normal text-[11px] text-[#71849A]">
-                            {plan.id.toUpperCase()} • {plan.targetAssetType}
+                            {plan.targetAssetType}
                           </span>
                         </div>
                       </div>
@@ -306,7 +366,7 @@ export const PPMPlans: React.FC = () => {
                           {plan.rrule}
                         </div>
                         <span className="font-sans font-normal text-[11px] text-[#71849A] mt-0.5 block">
-                          Est: {plan.durationHours || 2.5} hrs
+                          Est: {plan.durationHours} hrs
                         </span>
                       </div>
                     </td>
@@ -320,7 +380,7 @@ export const PPMPlans: React.FC = () => {
                     <td className="py-3 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5 font-bold text-[#102747] text-xs">
                         <Calendar className="w-3.5 h-3.5 text-[#00B5A4] shrink-0" />
-                        <span>{plan.next5Dates?.[0] || 'Scheduled'}</span>
+                        <span>{plan.next5Dates?.[0] || (planner ? 'None in 52 weeks' : '—')}</span>
                       </div>
                       {plan.next5Dates && plan.next5Dates.length > 1 && (
                         <span className="font-sans font-normal text-[11px] text-[#71849A] block">
@@ -361,13 +421,11 @@ export const PPMPlans: React.FC = () => {
                     <td className="py-3 px-4 text-left">
                       <div className="flex items-center justify-start gap-1.5">
                         <button
-                          onClick={() => handleToggleDispatch(plan)}
-                          title={
-                            dispatchedPlanIds.has(plan.id)
-                              ? 'Status: Dispatched. Click to reset or re-dispatch.'
-                              : 'Click to Dispatch Work Order immediately'
-                          }
-                          className={`px-2.5 py-1 rounded text-[11px] font-bold transition flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 ${dispatchedPlanIds.has(plan.id)
+                          onClick={() => void handleToggleDispatch(plan)}
+                          disabled={dispatchingId === plan.id || plan.status !== 'active'}
+                          title="Create the work orders that are due within this plan's lead time"
+
+                          className={`px-2.5 py-1 rounded text-[11px] font-bold transition flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${dispatchedPlanIds.has(plan.id)
                             ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
                             : 'bg-[#08294A] hover:bg-[#0D4775] text-[#27C6B8] border border-transparent'
                             }`}
@@ -385,9 +443,9 @@ export const PPMPlans: React.FC = () => {
                           )}
                         </button>
                         <button
-                          onClick={() => handleTogglePlanStatus(plan.id)}
-                          title={plan.status === 'active' ? 'Pause Regime' : 'Resume Regime'}
-                          className="p-1 text-[#71849A] hover:text-[#102747] rounded border border-[#E5EEF5] bg-white hover:bg-[#F4F8FC] transition shadow-2xs cursor-pointer"
+                          disabled
+                          title="Pausing or resuming a plan is not available yet: the Vertex API has no plan update"
+                          className="p-1 text-[#71849A] rounded border border-[#E5EEF5] bg-white shadow-2xs opacity-50 cursor-not-allowed"
                         >
                           {plan.status === 'active' ? (
                             <Pause className="w-3.5 h-3.5" />
@@ -407,7 +465,7 @@ export const PPMPlans: React.FC = () => {
 
       {/* Tab 2: Annual Trade Discipline Workload Heatmap Dashboard */}
       {activeTab === 'planner52' && (
-        <AnnualWorkloadHeatmap plans={plans} />
+        <AnnualWorkloadHeatmap planner={planner} />
       )}
 
       {/* Tab 3: Interactive RRULE Builder */}
@@ -462,19 +520,19 @@ export const PPMPlans: React.FC = () => {
                 <div className="flex items-center justify-between text-slate-500 text-[11px] pt-1">
                   <span>Assigned Contractor:</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {selectedCellOccurrence.plans[0]?.assigneeName || 'Primary Vendor'}
+                    {selectedCellOccurrence.plans[0]?.assigneeName || '—'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-500 text-[11px]">
                   <span>Estimated Duration:</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {selectedCellOccurrence.hours ? `${selectedCellOccurrence.hours} Hours` : `${selectedCellOccurrence.plans[0]?.durationHours || 3.5} Hours`}
+                    {selectedCellOccurrence.hours ? `${selectedCellOccurrence.hours} Hours` : `${selectedCellOccurrence.plans[0]?.durationHours ?? '—'} Hours`}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-slate-500 text-[11px]">
                   <span>Lead-time Notice:</span>
                   <span className="font-semibold text-[#008F87]">
-                    {selectedCellOccurrence.plans[0]?.leadDays || 7} Days Prior
+                    {selectedCellOccurrence.plans[0]?.leadDays ?? '—'} Days Prior
                   </span>
                 </div>
               </div>
@@ -488,7 +546,8 @@ export const PPMPlans: React.FC = () => {
                 </button>
                 <button
                   onClick={() => {
-                    handleInstantDispatch(selectedCellOccurrence.plans[0]);
+                    const first = selectedCellOccurrence.plans[0];
+                    if (first) handleInstantDispatch(first);
                     setSelectedCellOccurrence(null);
                   }}
                   className="px-3 py-1.5 bg-[#00B5A4] hover:bg-[#009e8f] text-[#08294A] font-bold text-xs rounded-lg transition"

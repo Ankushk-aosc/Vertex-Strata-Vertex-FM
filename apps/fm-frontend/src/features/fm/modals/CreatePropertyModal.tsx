@@ -1,45 +1,66 @@
 import React, { useState } from 'react';
-import { X, Building2, ShieldAlert } from 'lucide-react';
-import { type Property } from '../../../types/fm';
+import { Building2, X, ShieldAlert } from 'lucide-react';
+import { problemText } from '../../../lib/apiClient';
+import { type ApiProperty, createProperty, type NamedRef, type PropertyFlag } from '../../../lib/fmPropertiesApi';
 
 interface CreatePropertyModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (prop: Partial<Property>) => void;
+  /** Called with the property the API created. */
+  onSubmit: (prop: ApiProperty) => void;
+  regions: NamedRef[];
+  clients: NamedRef[];
 }
 
-export const CreatePropertyModal: React.FC<CreatePropertyModalProps> = ({
-  isOpen,
-  onClose,
-  onSubmit,
-}) => {
-  const [code, setCode] = useState('PR-NEW');
+const field = 'w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100';
+
+export const CreatePropertyModal: React.FC<CreatePropertyModalProps> = ({ isOpen, onClose, onSubmit, regions, clients }) => {
+  const [code, setCode] = useState('');
   const [name, setName] = useState('');
-  const [address, setAddress] = useState('');
-  const [region, setRegion] = useState('Sydney CBD');
-  const [client, setClient] = useState('Asset Management Trust');
+  const [line1, setLine1] = useState('');
+  const [suburb, setSuburb] = useState('');
+  const [state, setState] = useState('');
+  const [postcode, setPostcode] = useState('');
+  const [regionId, setRegionId] = useState('');
+  const [clientId, setClientId] = useState('');
   const [childSafeFlag, setChildSafeFlag] = useState(false);
   const [agedCareFlag, setAgedCareFlag] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !address.trim()) return;
-
-    const newProp: Partial<Property> = {
-      id: `prop-${Date.now().toString().slice(-4)}`,
-      code,
-      name,
-      address,
-      region,
-      client,
-      totalAssets: 0,
-      activeWOs: 0,
-    };
-
-    onSubmit(newProp);
-    onClose();
+    if (!name.trim()) return;
+    const address = Object.fromEntries(
+      Object.entries({ line1, suburb, state, postcode }).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v !== ''),
+    );
+    const flags: PropertyFlag[] = [...(childSafeFlag ? (['child_safe'] as const) : []), ...(agedCareFlag ? (['aged_care'] as const) : [])];
+    setSaving(true);
+    setError(null);
+    try {
+      const created = await createProperty({
+        name: name.trim(),
+        ...(code.trim() ? { code: code.trim() } : {}),
+        ...(regionId ? { regionId } : {}),
+        ...(clientId ? { clientId } : {}),
+        ...(Object.keys(address).length ? { address } : {}),
+        ...(flags.length ? { flags } : {}),
+      });
+      onSubmit(created);
+      setCode('');
+      setName('');
+      setLine1('');
+      setSuburb('');
+      setState('');
+      setPostcode('');
+      onClose();
+    } catch (err) {
+      setError(problemText(err, 'The property could not be added.'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -63,76 +84,64 @@ export const CreatePropertyModal: React.FC<CreatePropertyModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Site Code *
-              </label>
+              <label htmlFor="prop-code" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Site Code</label>
               <input
+                id="prop-code"
                 type="text"
                 value={code}
+                maxLength={30}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="e.g. PR-NORTH"
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 font-mono font-bold"
-                required
+                className={`${field} font-mono font-bold`}
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Region *
-              </label>
-              <select
-                value={region}
-                onChange={(e) => setRegion(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              >
-                <option value="Sydney CBD">Sydney CBD</option>
-                <option value="Sydney Northern Beaches">Sydney Northern Beaches</option>
-                <option value="Melbourne Metro">Melbourne Metro</option>
-                <option value="Brisbane Central">Brisbane Central</option>
-                <option value="Perth Metro">Perth Metro</option>
+              <label htmlFor="prop-region" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Region</label>
+              <select id="prop-region" value={regionId} onChange={(e) => setRegionId(e.target.value)} className={field}>
+                <option value="">No region</option>
+                {regions.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Property / Facility Name *
-            </label>
+            <label htmlFor="prop-name" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Property / Facility Name *</label>
             <input
+              id="prop-name"
               type="text"
               value={name}
+              maxLength={200}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Sydney Tech Central Campus"
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
+              className={field}
               required
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Full Physical Street Address *
-            </label>
-            <input
-              type="text"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="e.g. 100 George St, Sydney NSW 2000"
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              required
-            />
+            <label htmlFor="prop-line1" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Street Address</label>
+            <input id="prop-line1" type="text" value={line1} maxLength={200} onChange={(e) => setLine1(e.target.value)} placeholder="e.g. 100 George St" className={field} />
+            <div className="grid grid-cols-3 gap-2 mt-2">
+              <input aria-label="Suburb" type="text" value={suburb} maxLength={200} onChange={(e) => setSuburb(e.target.value)} placeholder="Suburb" className={field} />
+              <input aria-label="State" type="text" value={state} maxLength={200} onChange={(e) => setState(e.target.value)} placeholder="State" className={field} />
+              <input aria-label="Postcode" type="text" value={postcode} maxLength={200} onChange={(e) => setPostcode(e.target.value)} placeholder="Postcode" className={field} />
+            </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Client Organisation / Owner Entity *
-            </label>
-            <input
-              type="text"
-              value={client}
-              onChange={(e) => setClient(e.target.value)}
-              placeholder="e.g. Tech Central Asset Holdings Pty Ltd"
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              required
-            />
+            <label htmlFor="prop-client" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Client Organisation / Owner Entity</label>
+            <select id="prop-client" value={clientId} onChange={(e) => setClientId(e.target.value)} className={field}>
+              <option value="">No client</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Statutory Compliance Flags (BR-FM-07) */}
@@ -143,29 +152,21 @@ export const CreatePropertyModal: React.FC<CreatePropertyModalProps> = ({
             </div>
             <div className="space-y-1 text-[11px]">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={childSafeFlag}
-                  onChange={(e) => setChildSafeFlag(e.target.checked)}
-                  className="rounded text-[#00B5A4]"
-                />
-                <span className="text-slate-700 dark:text-slate-300">
-                  Child Safe Site (Requires Working With Children / WWCC verified contractors)
-                </span>
+                <input type="checkbox" checked={childSafeFlag} onChange={(e) => setChildSafeFlag(e.target.checked)} className="rounded text-[#00B5A4]" />
+                <span className="text-slate-700 dark:text-slate-300">Child Safe Site (Requires Working With Children / WWCC verified contractors)</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={agedCareFlag}
-                  onChange={(e) => setAgedCareFlag(e.target.checked)}
-                  className="rounded text-[#00B5A4]"
-                />
-                <span className="text-slate-700 dark:text-slate-300">
-                  Aged Care / Health Facility (Requires infection control & emergency protocol induction)
-                </span>
+                <input type="checkbox" checked={agedCareFlag} onChange={(e) => setAgedCareFlag(e.target.checked)} className="rounded text-[#00B5A4]" />
+                <span className="text-slate-700 dark:text-slate-300">Aged Care / Health Facility (Requires infection control & emergency protocol induction)</span>
               </label>
             </div>
           </div>
+
+          {error && (
+            <p role="alert" className="p-2.5 rounded-lg border border-red-200 bg-red-50 text-[11px] text-red-700 font-medium">
+              {error}
+            </p>
+          )}
 
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
             <button
@@ -177,9 +178,10 @@ export const CreatePropertyModal: React.FC<CreatePropertyModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-[#00B5A4] hover:bg-[#008F87] text-white rounded-lg font-bold shadow-soft transition"
+              disabled={saving}
+              className="px-5 py-2 bg-[#00B5A4] hover:bg-[#008F87] disabled:opacity-50 text-white rounded-lg font-bold shadow-soft transition"
             >
-              Onboard Property
+              {saving ? 'Saving…' : 'Onboard Property'}
             </button>
           </div>
         </form>

@@ -1,229 +1,192 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, ChevronRight, ChevronDown, FolderTree, Plus, Search, CheckCircle, Layers, Wrench, X, Compass } from 'lucide-react';
-import { type Property } from '../../types/fm';
-import { mockProperties } from '../../lib/mockData';
-import { CreatePropertyModal } from './modals/CreatePropertyModal';
 import { useNavigate } from 'react-router-dom';
+import { problemText } from '../../lib/apiClient';
+import { fetchWorkOrders, type ApiWorkOrder } from '../../lib/fmApi';
+import { type ApiAsset, fetchAssets } from '../../lib/fmRegistersApi';
+import {
+  addressText,
+  type ApiLocation,
+  type ApiProperty,
+  countsByProperty,
+  createLocation,
+  fetchAllPages,
+  fetchClients,
+  fetchLocations,
+  fetchProperties,
+  fetchRegions,
+  FLAG_TEXT,
+  type LocationTreeNode,
+  locationTree,
+  type NamedRef,
+} from '../../lib/fmPropertiesApi';
+import { CreatePropertyModal } from './modals/CreatePropertyModal';
 
-interface LocationNode {
-  id: string;
-  name: string;
-  type: 'building' | 'floor' | 'space' | 'asset';
-  code: string;
-  assetCount?: number;
-  activeWOs?: number;
-  children?: LocationNode[];
-  expanded?: boolean;
-}
+const LOCATION_TYPES = [
+  { value: 'building', label: 'Building / Wing' },
+  { value: 'floor', label: 'Floor / Level' },
+  { value: 'room', label: 'Room / Plant Room / Zone' },
+];
 
 export const PropertiesList: React.FC = () => {
   const navigate = useNavigate();
-  const [properties, setProperties] = useState<Property[]>(mockProperties);
-  const [selectedPropertyId, setSelectedPropertyId] = useState<string>(mockProperties[0]?.id || 'prop-01');
+  const [properties, setProperties] = useState<ApiProperty[]>([]);
+  const [regions, setRegions] = useState<NamedRef[]>([]);
+  const [clients, setClients] = useState<NamedRef[]>([]);
+  const [assets, setAssets] = useState<ApiAsset[]>([]);
+  const [workOrders, setWorkOrders] = useState<ApiWorkOrder[]>([]);
+  const [countsComplete, setCountsComplete] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedPropertyId, setSelectedPropertyId] = useState<string>('');
   const [isAddPropertyOpen, setIsAddPropertyOpen] = useState(false);
   const [isAddSpaceOpen, setIsAddSpaceOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRegion, setSelectedRegion] = useState('all');
-  const [inspectingProperty, setInspectingProperty] = useState<Property | null>(null);
+  const [inspectingProperty, setInspectingProperty] = useState<ApiProperty | null>(null);
+
+  // Location tree of the selected property
+  const [locations, setLocations] = useState<ApiLocation[]>([]);
+  const [locationsError, setLocationsError] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   // Space addition form state
   const [newSpaceName, setNewSpaceName] = useState('');
-  const [newSpaceType, setNewSpaceType] = useState<'building' | 'floor' | 'space'>('space');
-  const [newSpaceCode, setNewSpaceCode] = useState('');
+  const [newSpaceType, setNewSpaceType] = useState('room');
+  const [newSpaceParent, setNewSpaceParent] = useState('');
+  const [spaceError, setSpaceError] = useState<string | null>(null);
+  const [savingSpace, setSavingSpace] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Dynamic tree structure for selected property
-  const [treeData, setTreeData] = useState<{ [propId: string]: LocationNode[] }>({
-    'prop-01': [
-      {
-        id: 'node-bld-1',
-        name: 'North Tower',
-        type: 'building',
-        code: 'BLD-NT',
-        expanded: true,
-        children: [
-          {
-            id: 'node-lvl-1',
-            name: 'Level 1 (Commercial Suites 101–108)',
-            type: 'floor',
-            code: 'FLR-01',
-            assetCount: 12,
-            activeWOs: 1,
-            expanded: true,
-            children: [
-              { id: 'node-spc-1', name: 'Suite 102 Distribution Board', type: 'space', code: 'SPC-DB1', assetCount: 2, activeWOs: 0 },
-              { id: 'node-spc-2', name: 'Level 1 Fan Coil Unit A', type: 'space', code: 'SPC-FCU1', assetCount: 1, activeWOs: 1 },
-            ],
-          },
-          {
-            id: 'node-lvl-2',
-            name: 'Level 2 (Executive Suites 201–208)',
-            type: 'floor',
-            code: 'FLR-02',
-            assetCount: 14,
-            activeWOs: 0,
-            expanded: false,
-            children: [
-              { id: 'node-spc-3', name: 'Suite 205 Server Room', type: 'space', code: 'SPC-SRV2', assetCount: 4, activeWOs: 0 },
-            ],
-          },
-          {
-            id: 'node-lft-1',
-            name: 'Lift Shaft A (Vertical Transport)',
-            type: 'space',
-            code: 'SPC-LFT-A',
-            assetCount: 3,
-            activeWOs: 1,
-            expanded: false,
-          },
-        ],
-      },
-      {
-        id: 'node-bld-2',
-        name: 'Basement & Mechanical Plant',
-        type: 'building',
-        code: 'BLD-BSM',
-        expanded: true,
-        children: [
-          {
-            id: 'node-plnt-1',
-            name: 'Plant Room B2 (Hydraulics & Fire)',
-            type: 'space',
-            code: 'SPC-PLT-B2',
-            assetCount: 8,
-            activeWOs: 1,
-            expanded: true,
-            children: [
-              { id: 'node-ast-1', name: 'Booster Pump Station 1 (AST-PMP-002)', type: 'asset', code: 'AST-PMP-002', activeWOs: 1 },
-              { id: 'node-ast-2', name: 'Fire Main Backflow Preventer', type: 'asset', code: 'AST-BFP-001', activeWOs: 0 },
-            ],
-          },
-        ],
-      },
-    ],
-    'prop-02': [
-      {
-        id: 'node-aria-1',
-        name: 'Main Residential Podium',
-        type: 'building',
-        code: 'BLD-POD',
-        expanded: true,
-        children: [
-          { id: 'node-aria-lvl1', name: 'Basement Carpark B2', type: 'floor', code: 'CP-B2', assetCount: 16, activeWOs: 2 },
-          { id: 'node-aria-lvl2', name: 'Level 4 Central Plant Zone', type: 'space', code: 'PLT-L4', assetCount: 22, activeWOs: 1 },
-        ],
-      },
-    ],
-  });
-
-  const selectedProperty = properties.find((p) => p.id === selectedPropertyId) || properties[0];
-
-  const handleAddProperty = (newPropData: Partial<Property>) => {
-    const newProp: Property = {
-      id: newPropData.id || `prop-${Date.now().toString().slice(-4)}`,
-      code: newPropData.code || 'PR-SITE',
-      name: newPropData.name || 'New Property Site',
-      address: newPropData.address || 'Address',
-      region: newPropData.region || 'Sydney CBD',
-      client: newPropData.client || 'Commercial Trust',
-      totalAssets: 0,
-      activeWOs: 0,
-    };
-    setProperties([newProp, ...properties]);
-    setSelectedPropertyId(newProp.id);
-    setToastMessage(`Property "${newProp.name}" added successfully.`);
+  const toast = (m: string) => {
+    setToastMessage(m);
     setTimeout(() => setToastMessage(null), 4000);
   };
 
-  const handleAddSpaceSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [props, regs, cls, assetPages, woPages] = await Promise.all([
+          fetchAllPages(fetchProperties, 500),
+          fetchRegions().catch(() => []),
+          fetchClients().catch(() => []),
+          fetchAllPages((cursor) => fetchAssets({ limit: 100, cursor }), 2000).catch(() => ({ rows: [] as ApiAsset[], complete: false })),
+          fetchAllPages((cursor) => fetchWorkOrders({ limit: 100, cursor }), 2000).catch(() => ({ rows: [] as ApiWorkOrder[], complete: false })),
+        ]);
+        if (!active) return;
+        setProperties(props.rows);
+        setRegions(regs);
+        setClients(cls);
+        setAssets(assetPages.rows);
+        setWorkOrders(woPages.rows);
+        setCountsComplete(assetPages.complete && woPages.complete);
+        setSelectedPropertyId((cur) => cur || props.rows[0]?.id || '');
+      } catch (e) {
+        if (active) setLoadError(problemText(e, 'Properties could not be loaded.'));
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const loadLocations = useCallback(async (propertyId: string) => {
+    if (!propertyId) return;
+    try {
+      setLocations(await fetchLocations(propertyId));
+      setLocationsError(null);
+    } catch (e) {
+      setLocations([]);
+      setLocationsError(problemText(e, 'Locations could not be loaded.'));
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadLocations(selectedPropertyId);
+  }, [selectedPropertyId, loadLocations]);
+
+  const regionName = (id: string | null) => (id ? regions.find((r) => r.id === id)?.name ?? '—' : '—');
+  const clientName = (id: string | null) => (id ? clients.find((c) => c.id === id)?.name ?? '—' : '—');
+  const counts = useMemo(() => countsByProperty(assets, workOrders), [assets, workOrders]);
+  const countText = (n: number) => (countsComplete ? String(n) : `${n}+`);
+
+  const selectedProperty = properties.find((p) => p.id === selectedPropertyId) ?? properties[0];
+  const currentTreeNodes = useMemo(
+    () => locationTree(locations, assets.filter((a) => a.propertyId === selectedPropertyId)),
+    [locations, assets, selectedPropertyId],
+  );
+
+  const handleAddProperty = (created: ApiProperty) => {
+    setProperties((prev) => [created, ...prev]);
+    setSelectedPropertyId(created.id);
+    toast(`Property "${created.name}" added.`);
+  };
+
+  const handleAddSpaceSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newSpaceName.trim()) return;
-
-    const newNode: LocationNode = {
-      id: `node-${Date.now().toString().slice(-4)}`,
-      name: newSpaceName,
-      type: newSpaceType,
-      code: newSpaceCode || `LOC-${newSpaceType.toUpperCase().slice(0, 3)}`,
-      assetCount: 0,
-      activeWOs: 0,
-      children: [],
-      expanded: false,
-    };
-
-    const currentNodes = treeData[selectedPropertyId] || [];
-    setTreeData({
-      ...treeData,
-      [selectedPropertyId]: [...currentNodes, newNode],
-    });
-
-    setIsAddSpaceOpen(false);
-    setNewSpaceName('');
-    setNewSpaceCode('');
-    setToastMessage(`Space "${newNode.name}" added to location hierarchy.`);
-    setTimeout(() => setToastMessage(null), 4000);
-  };
-
-  const toggleNodeExpanded = (nodeId: string, nodes: LocationNode[]): LocationNode[] => {
-    return nodes.map((node) => {
-      if (node.id === nodeId) {
-        return { ...node, expanded: !node.expanded };
-      }
-      if (node.children) {
-        return { ...node, children: toggleNodeExpanded(nodeId, node.children) };
-      }
-      return node;
-    });
+    if (!newSpaceName.trim() || !selectedProperty) return;
+    setSavingSpace(true);
+    setSpaceError(null);
+    try {
+      const created = await createLocation(selectedProperty.id, {
+        name: newSpaceName.trim(),
+        type: newSpaceType,
+        ...(newSpaceParent ? { parentId: newSpaceParent } : {}),
+      });
+      setLocations((prev) => [...prev, created]);
+      setIsAddSpaceOpen(false);
+      setNewSpaceName('');
+      setNewSpaceParent('');
+      toast(`Location "${created.name}" added to ${selectedProperty.name}.`);
+    } catch (err) {
+      setSpaceError(problemText(err, 'The location could not be added.'));
+    } finally {
+      setSavingSpace(false);
+    }
   };
 
   const handleToggleNode = (nodeId: string) => {
-    const currentNodes = treeData[selectedPropertyId] || [];
-    setTreeData({
-      ...treeData,
-      [selectedPropertyId]: toggleNodeExpanded(nodeId, currentNodes),
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeId)) next.delete(nodeId);
+      else next.add(nodeId);
+      return next;
     });
   };
 
   const filteredProperties = properties.filter((p) => {
+    const q = searchQuery.toLowerCase();
     const matchSearch =
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.address.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchRegion = selectedRegion === 'all' || p.region.toLowerCase().includes(selectedRegion.toLowerCase());
+      p.name.toLowerCase().includes(q) || (p.code ?? '').toLowerCase().includes(q) || addressText(p.address).toLowerCase().includes(q);
+    const matchRegion = selectedRegion === 'all' || p.regionId === selectedRegion;
     return matchSearch && matchRegion;
   });
 
-  const currentTreeNodes = treeData[selectedPropertyId] || [];
+  const totalAssets = properties.reduce((n, p) => n + (counts[p.id]?.assets ?? 0), 0);
+  const totalOpenWOs = properties.reduce((n, p) => n + (counts[p.id]?.openWorkOrders ?? 0), 0);
 
-  const renderTreeNodes = (nodes: LocationNode[], depth = 0) => {
+  const renderTreeNodes = (nodes: LocationTreeNode[], depth = 0) => {
     return (
       <div className={`space-y-1.5 ${depth > 0 ? 'pl-4 border-l border-slate-200 dark:border-slate-800' : ''}`}>
         {nodes.map((node) => {
-          const hasChildren = node.children && node.children.length > 0;
+          const hasChildren = node.children.length > 0;
+          const expanded = !collapsed.has(node.id);
           return (
             <div key={node.id} className="space-y-1">
               <div
-                className={`flex items-center justify-between p-1.5 rounded-lg text-xs cursor-pointer transition ${node.type === 'asset'
-                  ? 'hover:bg-teal-50 dark:hover:bg-teal-950/30 text-teal-950 dark:text-teal-200'
-                  : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
-                  }`}
+                className="flex items-center justify-between p-1.5 rounded-lg text-xs cursor-pointer transition hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200"
                 onClick={() => hasChildren && handleToggleNode(node.id)}
               >
                 <div className="flex items-center gap-1.5 truncate">
                   {hasChildren ? (
-                    <button
-                      type="button"
-                      className="p-0.5 text-slate-400 hover:text-slate-600 rounded"
-                    >
-                      {node.expanded ? (
-                        <ChevronDown className="w-3.5 h-3.5" />
-                      ) : (
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      )}
+                    <button type="button" aria-label={expanded ? 'Collapse' : 'Expand'} className="p-0.5 text-slate-400 hover:text-slate-600 rounded">
+                      {expanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                     </button>
                   ) : (
-                    <span className="w-3.5 h-3.5 flex items-center justify-center text-slate-400 font-mono text-[10px]">
-                      •
-                    </span>
+                    <span className="w-3.5 h-3.5 flex items-center justify-center text-slate-400 font-mono text-[10px]">•</span>
                   )}
 
                   <span
@@ -231,9 +194,7 @@ export const PropertiesList: React.FC = () => {
                       ? 'bg-blue-100 text-blue-800'
                       : node.type === 'floor'
                         ? 'bg-purple-100 text-purple-800'
-                        : node.type === 'asset'
-                          ? 'bg-teal-100 text-teal-800'
-                          : 'bg-slate-200 text-slate-800'
+                        : 'bg-slate-200 text-slate-800'
                       }`}
                   >
                     {node.type}
@@ -243,20 +204,11 @@ export const PropertiesList: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  {node.assetCount !== undefined && node.assetCount > 0 && (
-                    <span className="text-[10px] text-slate-500 font-medium">
-                      {node.assetCount} assets
-                    </span>
-                  )}
-                  {node.activeWOs !== undefined && node.activeWOs > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-800">
-                      {node.activeWOs} WOs
-                    </span>
-                  )}
+                  {node.assetCount > 0 && <span className="text-[10px] text-slate-500 font-medium">{node.assetCount} assets</span>}
                 </div>
               </div>
 
-              {hasChildren && node.expanded && renderTreeNodes(node.children!, depth + 1)}
+              {hasChildren && expanded && renderTreeNodes(node.children, depth + 1)}
             </div>
           );
         })}
@@ -277,9 +229,7 @@ export const PropertiesList: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[#F0F5FA]">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#102747] font-sans">
-            Properties Directory
-          </h1>
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#102747] font-sans">Properties Directory</h1>
           <p className="text-xs text-[#71849A] mt-0.5 font-medium">
             Multi-site real estate register, building spatial nodes, plant rooms, and asset location mapping
           </p>
@@ -294,14 +244,28 @@ export const PropertiesList: React.FC = () => {
         </button>
       </div>
 
+      {loadError && (
+        <p role="alert" className="p-3 rounded-xl border border-red-200 bg-red-50 text-xs text-red-700 font-medium">
+          {loadError}
+        </p>
+      )}
+      {loading && (
+        <p role="status" className="text-xs text-[#334B68] font-medium">
+          Loading properties…
+        </p>
+      )}
+      {!loading && !loadError && properties.length === 0 && (
+        <p role="status" className="text-xs text-[#334B68] font-medium">
+          No properties in your reach yet. Use Add Property to onboard the first site.
+        </p>
+      )}
+
       {/* KPI Stats Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
         <div className="bg-[#F9FBFE] border border-[#E5EEF5] rounded-xl p-3.5 flex items-center justify-between shadow-2xs">
           <div>
             <span className="text-[13px] text-[#008F87] font-bold">Managed Sites</span>
-            <p className="text-lg font-bold text-[#102747] mt-0.5">
-              {properties.length}
-            </p>
+            <p className="text-lg font-bold text-[#102747] mt-0.5">{properties.length}</p>
           </div>
           <div className="w-8 h-8 rounded-lg bg-[#E6F8F6] text-[#00B5A4] flex items-center justify-center">
             <Building2 className="w-4 h-4" />
@@ -311,8 +275,8 @@ export const PropertiesList: React.FC = () => {
         <div className="bg-[#F9FBFE] border border-[#E5EEF5] rounded-xl p-3.5 flex items-center justify-between shadow-2xs">
           <div>
             <span className="text-[13px] text-[#008F87] font-bold">Mapped Spaces</span>
-            <p className="text-lg font-bold text-[#102747] mt-0.5">
-              24 Nodes
+            <p className="text-lg font-bold text-[#102747] mt-0.5" title="Locations of the selected property">
+              {locations.length} Nodes
             </p>
           </div>
           <div className="w-8 h-8 rounded-lg bg-[#F4F8FC] text-[#0D4775] flex items-center justify-center">
@@ -323,9 +287,7 @@ export const PropertiesList: React.FC = () => {
         <div className="bg-[#F9FBFE] border border-[#E5EEF5] rounded-xl p-3.5 flex items-center justify-between shadow-2xs">
           <div>
             <span className="text-[13px] text-[#008F87] font-bold">Total Registered Assets</span>
-            <p className="text-lg font-bold text-[#102747] mt-0.5">
-              {properties.reduce((acc, p) => acc + p.totalAssets, 0)}
-            </p>
+            <p className="text-lg font-bold text-[#102747] mt-0.5">{countText(totalAssets)}</p>
           </div>
           <div className="w-8 h-8 rounded-lg bg-[#EAF3F8] text-[#0D4775] flex items-center justify-center">
             <Layers className="w-4 h-4" />
@@ -335,9 +297,7 @@ export const PropertiesList: React.FC = () => {
         <div className="bg-[#F9FBFE] border border-[#E5EEF5] rounded-xl p-3.5 flex items-center justify-between shadow-2xs">
           <div>
             <span className="text-[13px] text-[#008F87] font-bold">Active Maintenance WOs</span>
-            <p className="text-lg font-bold text-[#102747] mt-0.5">
-              {properties.reduce((acc, p) => acc + p.activeWOs, 0)}
-            </p>
+            <p className="text-lg font-bold text-[#102747] mt-0.5">{countText(totalOpenWOs)}</p>
           </div>
           <div className="w-8 h-8 rounded-lg bg-[#FEF7EC] text-[#D97706] flex items-center justify-center">
             <Wrench className="w-4 h-4" />
@@ -370,9 +330,11 @@ export const PropertiesList: React.FC = () => {
                 className="px-2.5 py-1.5 bg-white border border-[#E5EEF5] rounded-lg text-xs font-semibold text-[#102747] focus:outline-none focus:ring-1 focus:ring-[#00B5A4]"
               >
                 <option value="all">All Regions</option>
-                <option value="sydney">Sydney Metro</option>
-                <option value="melbourne">Melbourne Metro</option>
-                <option value="brisbane">Brisbane CBD</option>
+                {regions.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -394,14 +356,12 @@ export const PropertiesList: React.FC = () => {
                 <tbody className="divide-y divide-[#F0F5FA]">
                   {filteredProperties.map((prop) => {
                     const isSelected = prop.id === selectedPropertyId;
+                    const addr = addressText(prop.address) || '—';
                     return (
                       <tr
                         key={prop.id}
                         onClick={() => setSelectedPropertyId(prop.id)}
-                        className={`cursor-pointer transition ${isSelected
-                          ? 'bg-[#E6F8F6]/50 border-l-4 border-[#00B5A4]'
-                          : 'hover:bg-[#F4F8FC]'
-                          }`}
+                        className={`cursor-pointer transition ${isSelected ? 'bg-[#E6F8F6]/50 border-l-4 border-[#00B5A4]' : 'hover:bg-[#F4F8FC]'}`}
                       >
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-2">
@@ -414,43 +374,31 @@ export const PropertiesList: React.FC = () => {
                               <Building2 className="w-3.5 h-3.5" />
                             </div>
                             <div>
-                              <span className="font-sans font-bold text-[#102747] text-xs block">
-                                {prop.name}
-                              </span>
-                              <span className="font-sans font-normal text-[11px] text-[#71849A]">
-                                {prop.code}
-                              </span>
+                              <span className="font-sans font-bold text-[#102747] text-xs block">{prop.name}</span>
+                              <span className="font-sans font-normal text-[11px] text-[#71849A]">{prop.code ?? '—'}</span>
                             </div>
                           </div>
                         </td>
 
                         <td className="py-3 px-3">
                           <div className="relative group/addr max-w-[200px]">
-                            <span className="font-sans font-bold text-[#102747] text-xs block truncate cursor-default">
-                              {prop.address}
-                            </span>
+                            <span className="font-sans font-bold text-[#102747] text-xs block truncate cursor-default">{addr}</span>
                             <div className="hidden group-hover/addr:block absolute left-0 bottom-full mb-1.5 z-50 w-64 p-2 bg-[#08294A] text-white text-xs font-normal rounded-lg shadow-xl border border-[#0D3866] pointer-events-none whitespace-normal">
-                              {prop.address}
+                              {addr}
                             </div>
                           </div>
                         </td>
 
                         <td className="py-3 px-3">
-                          <span className="font-sans font-bold text-[#102747] text-xs">
-                            {prop.region}
-                          </span>
+                          <span className="font-sans font-bold text-[#102747] text-xs">{regionName(prop.regionId)}</span>
                         </td>
 
                         <td className="py-3 px-3 text-left">
-                          <span className="font-sans font-bold text-[#102747] text-xs">
-                            {prop.totalAssets}
-                          </span>
+                          <span className="font-sans font-bold text-[#102747] text-xs">{counts[prop.id]?.assets ?? 0}</span>
                         </td>
 
                         <td className="py-3 px-3 text-left">
-                          <span className="font-sans font-bold text-[#102747] text-xs">
-                            {prop.activeWOs}
-                          </span>
+                          <span className="font-sans font-bold text-[#102747] text-xs">{counts[prop.id]?.openWorkOrders ?? 0}</span>
                         </td>
 
                         <td className="py-3 px-4 text-left">
@@ -477,6 +425,9 @@ export const PropertiesList: React.FC = () => {
               </table>
             </div>
           </div>
+          {!countsComplete && (
+            <p className="text-[11px] text-[#71849A]">Asset and work order counts stop at 2,000 records each; totals marked “+” are at least that many.</p>
+          )}
         </div>
 
         {/* Location Tree Structure - lg:col-span-1 */}
@@ -485,19 +436,16 @@ export const PropertiesList: React.FC = () => {
             <div className="flex items-center gap-2">
               <FolderTree className="w-4 h-4 text-[#00B5A4]" />
               <div>
-                <h3 className="font-bold text-[#102747]">
-                  Location Hierarchy
-                </h3>
-                <span className="text-[10px] text-[#71849A] block truncate max-w-[180px] font-medium">
-                  {selectedProperty?.name}
-                </span>
+                <h3 className="font-bold text-[#102747]">Location Hierarchy</h3>
+                <span className="text-[10px] text-[#71849A] block truncate max-w-[180px] font-medium">{selectedProperty?.name ?? '—'}</span>
               </div>
             </div>
 
             <button
               onClick={() => setIsAddSpaceOpen(true)}
-              className="px-2.5 py-1 text-[#08294A] hover:bg-white rounded-lg transition flex items-center gap-1 text-[11px] font-bold border border-[#E5EEF5] bg-white/70 shadow-2xs"
-              title="Add Building, Floor, or Space"
+              disabled={!selectedProperty}
+              className="px-2.5 py-1 text-[#08294A] hover:bg-white rounded-lg transition flex items-center gap-1 text-[11px] font-bold border border-[#E5EEF5] bg-white/70 shadow-2xs disabled:opacity-50"
+              title="Add Building, Floor, or Room"
             >
               <Plus className="w-3.5 h-3.5 text-[#00B5A4]" />
               <span>Add Space</span>
@@ -506,25 +454,28 @@ export const PropertiesList: React.FC = () => {
 
           {/* Tree View Content */}
           <div className="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[300px]">
-            {currentTreeNodes.length > 0 ? (
+            {locationsError ? (
+              <p role="alert" className="p-2.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 font-medium">
+                {locationsError}
+              </p>
+            ) : currentTreeNodes.length > 0 ? (
               renderTreeNodes(currentTreeNodes)
             ) : (
               <div className="text-center py-8 text-slate-400 space-y-2">
                 <Compass className="w-8 h-8 mx-auto text-slate-300" />
                 <p>No location nodes mapped for this property yet.</p>
-                <button
-                  onClick={() => setIsAddSpaceOpen(true)}
-                  className="px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded text-xs text-slate-700 font-semibold"
-                >
-                  Create First Building Node
-                </button>
+                {selectedProperty && (
+                  <button onClick={() => setIsAddSpaceOpen(true)} className="px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded text-xs text-slate-700 font-semibold">
+                    Create First Building Node
+                  </button>
+                )}
               </div>
             )}
           </div>
 
           {/* Tree Footer Actions */}
           <div className="pt-3 border-t border-[#E5EEF5] flex items-center justify-between text-[11px]">
-            <span className="font-sans font-normal text-[11px] text-[#71849A]">Selected: {selectedProperty?.code}</span>
+            <span className="font-sans font-normal text-[11px] text-[#71849A]">Selected: {selectedProperty?.code ?? selectedProperty?.name ?? '—'}</span>
             <button
               onClick={() => navigate('/app/fm/assets')}
               className="font-bold text-[#00B5A4] hover:text-[#008F87] hover:underline flex items-center gap-1"
@@ -541,83 +492,91 @@ export const PropertiesList: React.FC = () => {
         isOpen={isAddPropertyOpen}
         onClose={() => setIsAddPropertyOpen(false)}
         onSubmit={handleAddProperty}
+        regions={regions}
+        clients={clients}
       />
 
       {/* Add Space / Node Modal Dialog */}
-      {isAddSpaceOpen && (
+      {isAddSpaceOpen && selectedProperty && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#08294A]/60 backdrop-blur-sm p-4 animate-in fade-in">
           <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4">
             <div className="flex items-center justify-between border-b pb-3 border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <FolderTree className="w-4 h-4 text-[#00B5A4]" />
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Add Location Node to {selectedProperty?.code}
-                </h3>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Add Location Node to {selectedProperty.code ?? selectedProperty.name}</h3>
               </div>
-              <button
-                onClick={() => setIsAddSpaceOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded"
-              >
+              <button onClick={() => setIsAddSpaceOpen(false)} className="text-slate-400 hover:text-slate-600 p-1 rounded">
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleAddSpaceSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Node Type
-                </label>
+                <label htmlFor="loc-type" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Node Type</label>
                 <select
+                  id="loc-type"
                   value={newSpaceType}
-                  onChange={(e) => setNewSpaceType(e.target.value as typeof newSpaceType)}
+                  onChange={(e) => setNewSpaceType(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
                 >
-                  <option value="building">Building / Wing</option>
-                  <option value="floor">Floor / Level</option>
-                  <option value="space">Space / Plant Room / Zone</option>
+                  {LOCATION_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Space Name *
-                </label>
+                <label htmlFor="loc-parent" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Inside</label>
+                <select
+                  id="loc-parent"
+                  value={newSpaceParent}
+                  onChange={(e) => setNewSpaceParent(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
+                >
+                  <option value="">Top level of the property</option>
+                  {[...locations]
+                    .sort((a, b) => a.path.localeCompare(b.path))
+                    .map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {'— '.repeat(Math.max(0, l.depth - Math.min(...locations.map((x) => x.depth))))}
+                        {l.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="loc-name" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Space Name *</label>
                 <input
+                  id="loc-name"
                   type="text"
                   placeholder="e.g. Roof Plant Room B, Level 3 North"
                   value={newSpaceName}
+                  maxLength={100}
                   onChange={(e) => setNewSpaceName(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs"
                   required
                 />
               </div>
 
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Space / Node Code
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. LOC-PLT-RF"
-                  value={newSpaceCode}
-                  onChange={(e) => setNewSpaceCode(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono"
-                />
-              </div>
+              {spaceError && (
+                <p role="alert" className="p-2.5 rounded-lg border border-red-200 bg-red-50 text-[11px] text-red-700 font-medium">
+                  {spaceError}
+                </p>
+              )}
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setIsAddSpaceOpen(false)}
-                  className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-800"
-                >
+                <button type="button" onClick={() => setIsAddSpaceOpen(false)} className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-800">
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 bg-[#00B5A4] hover:bg-[#009e8f] text-[#08294A] font-bold text-xs rounded-lg transition"
+                  disabled={savingSpace}
+                  className="px-4 py-1.5 bg-[#00B5A4] hover:bg-[#009e8f] disabled:opacity-50 text-[#08294A] font-bold text-xs rounded-lg transition"
                 >
-                  Add Node
+                  {savingSpace ? 'Adding…' : 'Add Node'}
                 </button>
               </div>
             </form>
@@ -636,13 +595,12 @@ export const PropertiesList: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="font-bold text-sm text-white">{inspectingProperty.name}</h3>
-                  <span className="text-[11px] text-[#27C6B8] font-mono">{inspectingProperty.code} • {inspectingProperty.region}</span>
+                  <span className="text-[11px] text-[#27C6B8] font-mono">
+                    {inspectingProperty.code ?? '—'} • {regionName(inspectingProperty.regionId)}
+                  </span>
                 </div>
               </div>
-              <button
-                onClick={() => setInspectingProperty(null)}
-                className="text-white/70 hover:text-white p-1 rounded hover:bg-white/10"
-              >
+              <button onClick={() => setInspectingProperty(null)} className="text-white/70 hover:text-white p-1 rounded hover:bg-white/10">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -651,38 +609,46 @@ export const PropertiesList: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="bg-[#F8FAFC] border border-[#E5EEF5] p-3 rounded-xl">
                   <span className="text-[#71849A] block text-[10px] uppercase font-bold">Registered Assets</span>
-                  <span className="text-base font-black text-[#102747]">{inspectingProperty.totalAssets}</span>
+                  <span className="text-base font-black text-[#102747]">{counts[inspectingProperty.id]?.assets ?? 0}</span>
                   <span className="text-[10px] text-[#008F87] block font-semibold mt-0.5">Asset Registry Linked</span>
                 </div>
                 <div className="bg-[#F8FAFC] border border-[#E5EEF5] p-3 rounded-xl">
                   <span className="text-[#71849A] block text-[10px] uppercase font-bold">Active WOs</span>
-                  <span className="text-base font-black text-[#102747]">{inspectingProperty.activeWOs}</span>
+                  <span className="text-base font-black text-[#102747]">{counts[inspectingProperty.id]?.openWorkOrders ?? 0}</span>
                   <span className="text-[10px] text-amber-600 block font-semibold mt-0.5">Open Maintenance</span>
                 </div>
                 <div className="bg-[#F8FAFC] border border-[#E5EEF5] p-3 rounded-xl">
-                  <span className="text-[#71849A] block text-[10px] uppercase font-bold">Compliance Status</span>
-                  <span className="text-base font-black text-emerald-600">Compliant</span>
-                  <span className="text-[10px] text-emerald-700 block font-semibold mt-0.5">AFSS Up-to-Date</span>
+                  <span className="text-[#71849A] block text-[10px] uppercase font-bold">Site Requirements</span>
+                  {inspectingProperty.flags.length === 0 ? (
+                    <span className="text-xs font-bold text-[#102747]">None set</span>
+                  ) : (
+                    inspectingProperty.flags.map((f) => (
+                      <span key={f} className="text-[11px] font-bold text-amber-700 block">
+                        {FLAG_TEXT[f] ?? f}
+                      </span>
+                    ))
+                  )}
                 </div>
               </div>
 
               <div className="space-y-1.5 p-3 rounded-xl bg-[#F8FAFC] border border-[#E5EEF5]">
                 <div className="flex justify-between py-1 border-b border-[#E5EEF5]">
                   <span className="text-[#71849A] font-semibold">Street Address:</span>
-                  <span className="text-[#102747] font-bold">{inspectingProperty.address}</span>
+                  <span className="text-[#102747] font-bold">{addressText(inspectingProperty.address) || '—'}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-[#E5EEF5]">
                   <span className="text-[#71849A] font-semibold">Managing Client:</span>
-                  <span className="text-[#102747] font-bold">{inspectingProperty.client}</span>
+                  <span className="text-[#102747] font-bold">{clientName(inspectingProperty.clientId)}</span>
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-[#71849A] font-semibold">Spatial Hierarchy Nodes:</span>
-                  <span className="text-[#102747] font-bold">24 active location nodes</span>
+                  <span className="text-[#102747] font-bold">
+                    {inspectingProperty.id === selectedPropertyId ? `${locations.length} location nodes` : '—'}
+                  </span>
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-[#E5EEF5] flex items-center justify-between">
-                <span className="text-[11px] text-[#71849A]">Location tree updated for active inspection</span>
+              <div className="pt-2 border-t border-[#E5EEF5] flex items-center justify-end">
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => {
@@ -691,7 +657,7 @@ export const PropertiesList: React.FC = () => {
                     }}
                     className="px-3 py-1.5 border border-[#CBD5E1] text-[#334B68] rounded-lg font-bold text-xs hover:bg-[#F4F8FC]"
                   >
-                    View Scheme Assets
+                    View Site Assets
                   </button>
                   <button
                     onClick={() => setInspectingProperty(null)}
