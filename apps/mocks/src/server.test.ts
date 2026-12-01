@@ -92,6 +92,21 @@ describe('mock-bank (SEED_DATA.md: 20 matchable, 3 suggested, 2 unknown)', () =>
     expect(camt.body).toContain('camt.053.001.02');
     expect(camt.body.match(/<Ntry>/g)).toHaveLength(25);
   });
+
+  it('payables: a repeat with the same Idempotency-Key returns the first payment; TIMEOUT loses only the first answer', async () => {
+    const pay = (key: string, reference: string) => app.inject({ method: 'POST', url: '/bank/payments', headers: { 'idempotency-key': key }, payload: { amountCents: 1000, bsb: '064-000', accountNo: '12345678', reference } });
+    const first = await pay('k-1', 'INV-1');
+    expect(first.statusCode).toBe(201);
+    const again = await pay('k-1', 'INV-1');
+    expect([again.statusCode, again.json().id]).toEqual([200, first.json().id]);
+    expect((await pay('k-2', 'INV-1')).json().id).not.toBe(first.json().id);
+
+    const lost = await pay('k-3', 'INV-TIMEOUT');
+    expect(lost.statusCode).toBe(503);
+    const asked = await pay('k-3', 'INV-TIMEOUT');
+    expect([asked.statusCode, asked.json().status]).toEqual([200, 'accepted']);
+    expect((await app.inject({ method: 'GET', url: `/bank/payments/${asked.json().id}` })).json().amountCents).toBe(1000);
+  });
 });
 
 describe('mock-collections', () => {

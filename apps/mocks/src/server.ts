@@ -162,8 +162,19 @@ export function buildServer(opts: MockOptions = {}): FastifyInstance & { state: 
   app.post('/bank/payments', async (req, reply) => {
     const b = (req.body ?? {}) as { amountCents?: number; bsb?: string; accountNo?: string; reference?: string };
     if (!Number.isSafeInteger(b.amountCents) || !b.bsb || !b.accountNo) return reply.code(422).send({ error: 'amountCents, bsb and accountNo are required' });
+    // Idempotency-Key: a repeat with the same key returns the payment already made (never a second one).
+    const key = req.headers['idempotency-key'];
+    const keyed = typeof key === 'string' && key ? state.bankPaymentKeys.get(key) : undefined;
+    if (keyed) return reply.code(200).send(state.bankPayments.get(keyed));
     const id = `bp_${randomUUID().slice(0, 8)}`;
     state.bankPayments.set(id, { id, status: b.reference?.includes('FAIL') ? 'rejected' : 'accepted', amountCents: b.amountCents! });
+    if (typeof key === 'string' && key) state.bankPaymentKeys.set(key, id);
+    // Scenario: a reference containing TIMEOUT makes the payment but loses the first answer (503), as a bank timeout
+    // would; asking again with the same key returns the payment.
+    if (b.reference?.includes('TIMEOUT') && typeof key === 'string' && key && !state.bankTimedOut.has(key)) {
+      state.bankTimedOut.add(key);
+      return reply.code(503).send({ error: 'upstream timeout' });
+    }
     return reply.code(201).send(state.bankPayments.get(id));
   });
   app.get('/bank/payments/:id', async (req, reply) => state.bankPayments.get((req.params as { id: string }).id) ?? reply.code(404).send({ error: 'not found' }));
@@ -278,6 +289,8 @@ function createState() {
     webhooks: [] as Array<{ kind: string; event: Record<string, unknown>; at: string }>,
     payIns: [] as PayIn[],
     bankPayments: new Map<string, { id: string; status: string; amountCents: number }>(),
+    bankPaymentKeys: new Map<string, string>(),
+    bankTimedOut: new Set<string>(),
     referrals: new Map<string, { id: string; reference: string; amountCents: number; metadata: Record<string, unknown>; createdAt: number; status: string }>(),
     timeline: [] as Array<{ at: string; externalId: string; event: string; status: string }>,
     sms: [] as Array<{ id: string; to: string; body: string; status: string; at: string }>,

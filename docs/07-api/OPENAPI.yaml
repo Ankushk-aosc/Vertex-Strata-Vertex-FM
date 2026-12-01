@@ -1688,7 +1688,7 @@ paths:
       description: Line-level detail. The committee's "scheme summary" grant and lot/own scope do not reach it (404, QA-D13).
       parameters:
         - {$ref: '#/components/parameters/Id'}
-        - {name: status, in: query, schema: {type: string, enum: [pending, succeeded, failed, reconciled, refunded]}}
+        - {name: status, in: query, schema: {type: string, enum: [pending, succeeded, failed, reconciled, refunded, reversed]}}
         - {name: method, in: query, schema: {type: string, enum: [pay_link, bank_transfer, bpay_like, manual, direct_debit]}}
         - {name: lotId, in: query, schema: {type: string, format: uuid}}
         - {name: sort, in: query, schema: {type: string, enum: [receivedAt, -receivedAt]}}
@@ -1881,7 +1881,8 @@ paths:
       tags: [Strata]
       x-permission: strata.bank.reconcile
       parameters: [{$ref: '#/components/parameters/Id'}]
-      requestBody: {content: {application/json: {schema: {type: object, properties: {lotId: {type: string, format: uuid}}}}}}
+      summary: 'Match a credit line. paymentId: to a receipt already booked (same scheme and amount, not yet seen on the bank); nothing new is recorded. lotId (or a suggestion): to the receipt already booked for that lot if there is one (FIX-09), otherwise a new receipt for that lot. Give one of them, not both.'
+      requestBody: {content: {application/json: {schema: {type: object, properties: {lotId: {type: string, format: uuid}, paymentId: {type: string, format: uuid}}}}}}
       responses:
         '200':
           description: Matched
@@ -2404,7 +2405,7 @@ paths:
       parameters:
         - name: status
           in: query
-          schema: {type: string, enum: [draft, submitted, processed, partially_failed, failed, cancelled]}
+          schema: {type: string, enum: [draft, submitted, unconfirmed, processed, partially_failed, failed, cancelled]}
       responses:
         '200':
           description: OK
@@ -2433,7 +2434,7 @@ paths:
     post:
       tags: [Strata]
       x-permission: strata.payment_batch.submit
-      summary: 'Approve a draft and send it to the bank: one payment per supplier per scheme; accepted ⇒ items processed, invoices paid, DR 2000 / CR 1000; rejected ⇒ items failed, invoices back to approved (INT-T-04). BR-ST-16 is checked again. 403 SECOND_APPROVER_REQUIRED when the drafter approves and the tenant requires a second approver; 409 INVALID_STATE unless draft.'
+      summary: 'Approve a draft and send it to the bank: one payment per supplier per scheme; accepted ⇒ items processed, invoices paid, DR 2000 / CR 1000; rejected ⇒ items failed, invoices back to approved (INT-T-04); no answer (timeout, network error, 408/429/5xx) ⇒ items unconfirmed, invoices stay scheduled, batch unconfirmed (FIX-09). Each bank payment carries a stable Idempotency-Key. BR-ST-16 is checked again. 403 SECOND_APPROVER_REQUIRED when the drafter approves and the tenant requires a second approver; 409 INVALID_STATE unless draft.'
       parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentBatch'}}}}
@@ -2443,6 +2444,19 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/InvalidState'}
         '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/payment-batches/{id}/confirm:
+    post:
+      tags: [Strata]
+      x-permission: strata.payment_batch.submit
+      summary: 'FIX-09: ask the bank again about the unconfirmed payments of an unconfirmed batch. Each is re-sent with its original Idempotency-Key, so the bank returns the payment it already made and never pays twice; then as approve. Payments still unanswered stay unconfirmed. Step-up MFA. 409 INVALID_STATE unless unconfirmed.'
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentBatch'}}}}
+        '400': {description: Idempotency-Key missing}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: No strata.payment_batch.submit, or step-up MFA needed}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/InvalidState'}
   /strata/payment-batches/{id}/cancel:
     post:
       tags: [Strata]
@@ -3790,7 +3804,7 @@ paths:
     post:
       tags: [Strata]
       x-permission: strata.journal.post
-      summary: Post a balanced manual journal
+      summary: 'Post a balanced manual journal. FIX-09: lines on the lot receivable accounts 1200/1210 are refused (422 RECEIVABLE_ACCOUNT); receivables move only with charges, receipts, owner credit and reversals.'
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {schemeId: {type: string, format: uuid}, entryDate: {type: string, format: date}, memo: {type: string, minLength: 1, maxLength: 500}, lines: {type: array, items: {type: object, properties: {accountCode: {type: string, pattern: '^\d{4}$'}, fund: {type: string, enum: [admin, capital_works]}, lotId: {type: string, format: uuid}, debtorContactId: {type: string, format: uuid}, supplierId: {type: string, format: uuid}, debitCents: {type: integer, exclusiveMinimum: 0, maximum: 9007199254740991}, creditCents: {type: integer, exclusiveMinimum: 0, maximum: 9007199254740991}}, required: [accountCode], additionalProperties: false}, minItems: 2, maxItems: 200}}, required: [schemeId, entryDate, memo, lines], additionalProperties: false}}}}
@@ -3805,7 +3819,7 @@ paths:
     post:
       tags: [Strata]
       x-permission: strata.journal.post
-      summary: Reverse a posted journal
+      summary: 'Reverse a posted journal. FIX-09: charges on reversed 1200/1210 lines get the amount back on (or off) their outstanding balance, and an issuing entry (levy, penalty, sundry, fee) voids its charges; 409 CHARGE_HAS_ALLOCATIONS when a charge would go below zero (reverse its receipts first). A reversed receipt becomes reversed and its bank line unmatched (409 PERIOD_CLOSED if that bank line is in a closed month). Supplier invoice and payment entries: 409 REVERSE_AT_SOURCE.'
       parameters:
         - {$ref: '#/components/parameters/Id'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -3821,6 +3835,7 @@ paths:
                 required: [id, reversalOf]
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: 'Already reversed, CHARGE_HAS_ALLOCATIONS, REVERSE_AT_SOURCE or PERIOD_CLOSED'}
         '422': {$ref: '#/components/responses/ValidationError'}
   /strata/invoices/{id}/code:
     post:
@@ -7278,7 +7293,7 @@ components:
         method: {type: string, enum: [pay_link, bank_transfer, bpay_like, manual, direct_debit]}
         provider: {type: [string, 'null']}
         providerRef: {type: [string, 'null']}
-        status: {type: string, enum: [pending, succeeded, failed, reconciled, refunded]}
+        status: {type: string, enum: [pending, succeeded, failed, reconciled, refunded, reversed]}
         receivedAt: {type: string, format: date-time}
         createdAt: {type: string, format: date-time}
     JournalEntrySummary:
@@ -8062,7 +8077,7 @@ components:
         schemeArrears: *a31
     PaymentBatch:
       type: object
-      description: 'Supplier payment batch (SM-11): draft → submitted → processed | partially_failed | failed, or draft → cancelled. A draft holds its invoices (scheduled) and sends nothing; approval sends one bank payment per supplier per scheme. requiresSecondApprover: the approver must be another user than the drafter (tenant settings.payments.requireSecondApprover, default true: default used, not signed off). canApprove is for the caller.'
+      description: 'Supplier payment batch (SM-11): draft → submitted → processed | partially_failed | failed | unconfirmed, or draft → cancelled; unconfirmed → processed | partially_failed | failed once the bank answers (FIX-09). An unconfirmed item is one whose bank answer is unknown (timeout, network error, 408/429/5xx): its invoice stays scheduled and cannot be paid again. A draft holds its invoices (scheduled) and sends nothing; approval sends one bank payment per supplier per scheme. requiresSecondApprover: the approver must be another user than the drafter (tenant settings.payments.requireSecondApprover, default true: default used, not signed off). canApprove is for the caller.'
       required:
         - id
         - status
@@ -8080,7 +8095,7 @@ components:
         - items
       properties:
         id: &a37 {type: string, format: uuid}
-        status: {type: string, enum: [draft, submitted, processed, partially_failed, failed, cancelled]}
+        status: {type: string, enum: [draft, submitted, unconfirmed, processed, partially_failed, failed, cancelled]}
         totalCents: {type: integer}
         currency: {type: string}
         count: {type: integer}
@@ -8115,7 +8130,7 @@ components:
               schemeId: *a37
               schemeName: {type: string}
               amountCents: {type: integer}
-              status: {type: string, enum: [pending, submitted, processed, failed, cancelled]}
+              status: {type: string, enum: [pending, submitted, unconfirmed, processed, failed, cancelled]}
               bankPaymentId: {type: [string, 'null']}
               failureReason: {type: [string, 'null']}
     StrataReport:
