@@ -58,7 +58,7 @@ const HEAD: Record<LiveFinanceTab, { title: string; description: string; action:
 };
 
 /** Entries corrected through their own workflow (supplier invoice and payment batch), not by a journal reversal. */
-const NOT_REVERSIBLE = new Set(['supplier_invoice', 'supplier_payment', 'reversal']);
+const NOT_REVERSIBLE = new Set(['supplier_invoice', 'supplier_payment', 'term_deposit', 'reversal']);
 
 const RECEIPT_FAMILY: Record<string, StatusFamily> = { succeeded: 'done', reconciled: 'done', pending: 'warning', failed: 'error', refunded: 'info', reversed: 'warning' };
 const REC_FAMILY: Record<string, StatusFamily> = { locked: 'done', balanced: 'active', draft: 'draft' };

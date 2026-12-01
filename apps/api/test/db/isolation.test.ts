@@ -5,6 +5,7 @@
  *  RBAC-N01 an owner asking for another lot's ledger in the same scheme gets 404.
  *  Scope: scheme-scoped staff, client-scoped fm_client. RBAC-N04 (work orders) is covered in work-orders.test.ts (VX-043).
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GRANTS } from '../../src/auth/rbac/catalog.generated';
 import { listRoutes } from '../../src/auth/rbac/route-coverage';
@@ -22,11 +23,23 @@ beforeAll(async () => {
   await seedFixtures(h, 1, B, 'T2'); // look-alike names on purpose (SEED_DATA.md: T2 has a "Harbour View")
   // SEC-19: GET /identity/members/:membershipId. Any membership of tenant B (the fixtures' users).
   B.membership = (await asTenant(h.db, h.tenants[1]!, 'SELECT id FROM platform.memberships ORDER BY created_at LIMIT 1')).rows[0]!.id as string;
+  // FX-07 and TD-01: one inspection and one term deposit of tenant B, made through the API.
+  const asB = (role: string, method: 'POST', url: string, body: unknown) => h.call(method, url, { role, tenant: 1, body, headers: { 'idempotency-key': randomUUID() } });
+  const tpl = await asB('fm_manager', 'POST', '/fm/inspection-templates', { name: 'T2 check', items: [{ label: 'Item' }] });
+  const ins = await asB('fm_manager', 'POST', '/fm/inspections', { propertyId: B.property, templateId: tpl.json().id });
+  expect(ins.statusCode, ins.body).toBe(201);
+  B.inspection = ins.json().id as string;
+  const day = new Date().toISOString().slice(0, 10);
+  const receipt = await asB('strata_accountant', 'POST', '/strata/payments', { schemeId: B.scheme, lotId: B.lot, amount: { amountCents: 100_000 }, receivedAt: day });
+  expect(receipt.statusCode, receipt.body).toBe(201);
+  const td = await asB('strata_accountant', 'POST', `/strata/schemes/${B.scheme}/term-deposits`, { fund: 'admin', bank: 'NAB', accountRef: 'T2-TD', principal: { amountCents: 50_000 }, rateBps: 400, placedOn: day, maturesOn: new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10) });
+  expect(td.statusCode, td.body).toBe(201);
+  B.termDeposit = td.json().id as string;
 });
 afterAll(async () => h?.close());
 
 /** The resource an :id belongs to, from the path segment before it. Unknown segments fail the coverage check. */
-const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', 'maintenance-plans': 'maintenancePlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', requests: 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'quote-requests': 'quoteRequest', meetings: 'meeting', motions: 'motion', campaigns: 'campaign', 'insurance-policies': 'insurancePolicy', 'compliance-items': 'complianceItem', 'payment-batches': 'paymentBatch', technicians: 'technician', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation', members: 'membership', 'sla-policies': 'slaPolicy' };
+const SEGMENT: Record<string, string> = { schemes: 'scheme', lots: 'lot', contacts: 'contact', properties: 'property', locations: 'location', assets: 'asset', 'asset-plans': 'assetPlan', 'maintenance-plans': 'maintenancePlan', suppliers: 'supplier', documents: 'document', ownerships: 'ownership', 'work-orders': 'workOrder', 'service-requests': 'request', requests: 'request', notifications: 'notification', tasks: 'task', approvals: 'approval', budgets: 'budget', 'quote-requests': 'quoteRequest', meetings: 'meeting', motions: 'motion', campaigns: 'campaign', 'insurance-policies': 'insurancePolicy', 'compliance-items': 'complianceItem', 'payment-batches': 'paymentBatch', technicians: 'technician', 'levy-runs': 'levyRun', 'levy-notices': 'levyNotice', 'bank-accounts': 'bankAccount', conversations: 'conversation', members: 'membership', 'sla-policies': 'slaPolicy', inspections: 'inspection', 'term-deposits': 'termDeposit' };
 /** A role holding the route's permission with full access, so a 404 proves isolation rather than a missing permission. */
 function roleFor(permission?: string): string {
   const roles = Object.entries(GRANTS as Record<string, Record<string, { access: string }>>);

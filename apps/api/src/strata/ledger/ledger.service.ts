@@ -38,7 +38,7 @@ const JOURNAL_LIST: ListSpec = {
 };
 const dateOnly = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : d == null ? null : String(d).slice(0, 10));
 
-export type SourceType = 'levy' | 'penalty' | 'sundry' | 'fee' | 'discount' | 'receipt' | 'supplier_invoice' | 'supplier_payment' | 'bank_fee' | 'manual' | 'reversal';
+export type SourceType = 'levy' | 'penalty' | 'sundry' | 'fee' | 'discount' | 'receipt' | 'supplier_invoice' | 'supplier_payment' | 'bank_fee' | 'term_deposit' | 'manual' | 'reversal';
 
 export interface LineInput {
   accountCode: string;
@@ -68,7 +68,7 @@ export const RECEIVABLE_ACCOUNTS = ['1200', '1210'];
 /** Entries that issue a charge: reversing one voids that charge. */
 const CHARGE_SOURCES = new Set(['levy', 'penalty', 'sundry', 'fee']);
 /** Entries reversed through their own workflow (invoice and payment batch), never by a journal reversal. */
-const WORKFLOW_SOURCES = new Set(['supplier_invoice', 'supplier_payment']);
+const WORKFLOW_SOURCES = new Set(['supplier_invoice', 'supplier_payment', 'term_deposit']);
 
 export const periodOf = (date: string) => `${date.slice(0, 7)}-01`;
 
