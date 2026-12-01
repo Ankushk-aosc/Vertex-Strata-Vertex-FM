@@ -5,6 +5,8 @@
  *  - FT-ST-15: a lot on hold gets no escalation and no penalty (BR-ST-11).
  *  - FT-ST-14: an L3 case is referred to the mock collections provider; its signed status webhooks update the referral.
  * Plus: a configured fee is a sundry charge posted DR 1210 / CR 4200; scheme-scoped staff cannot reach other schemes.
+ *  - FIX-09: hold/release only from open/on_hold (a referred case cannot be released and re-referred); a payment plan
+ *    breaks on a missed instalment (escalation resumes) and completes when paid; one active plan per lot.
  */
 import { createHmac, randomUUID } from 'node:crypto';
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
@@ -192,6 +194,14 @@ describe('FT-ST-14: referral to collections with status webhooks', () => {
     expect(referralsReceived.at(-1)).toMatchObject({ reference: c.id, amountCents: 80_000, metadata: { tenantId: t0, caseId: c.id } });
     expect((await caseOf(s.lotId)).status).toBe('referred');
     expect((await mgr('POST', `/strata/arrears-cases/${c.id}/refer`)).statusCode).toBe(409); // already referred
+    // FIX-09: a referred case cannot be released back to open (and so referred a second time), nor held.
+    for (const action of ['release', 'hold']) {
+      const r = await mgr('POST', `/strata/arrears-cases/${c.id}/${action}`, {});
+      expect(r.statusCode).toBe(409);
+      expect(r.json().code).toBe('INVALID_STATE');
+    }
+    expect((await caseOf(s.lotId)).status).toBe('referred');
+    expect(referralsReceived.filter((r) => r.reference === c.id)).toHaveLength(1);
 
     for (const [i, to] of ['acknowledged', 'in_progress', 'settled'].entries()) {
       const res = await webhook({ id: `evt_${randomUUID().slice(0, 8)}_${i}`, type: 'referral.status_changed', created: new Date().toISOString(), data: { referralId: externalId, reference: c.id, to, metadata: { tenantId: t0 } } });
@@ -207,6 +217,81 @@ describe('FT-ST-14: referral to collections with status webhooks', () => {
     const forged = await h.app.inject({ method: 'POST', url: '/api/v1/integrations/collections/mock/webhook', headers: { 'content-type': 'application/json', 'x-signature-timestamp': String(Math.floor(Date.now() / 1000)), 'x-signature': 'v1=00' }, payload: body });
     expect(forged.statusCode).toBe(401);
     expect((await q('SELECT status FROM strata.debt_referrals WHERE external_id = $1', [externalId])).rows[0].status).toBe('settled');
+  });
+});
+
+describe('FIX-09: hold and release guards', () => {
+  it('holds only an open case and releases only a held one', async () => {
+    const s = await schemeWithOwner('Guard Grove');
+    await levy(s, addDays(today, -20), 50_000);
+    await evaluate(s.schemeId);
+    const c = await caseOf(s.lotId);
+    expect((await mgr('POST', `/strata/arrears-cases/${c.id}/release`)).statusCode).toBe(409); // open: nothing to release
+    expect((await mgr('POST', `/strata/arrears-cases/${c.id}/hold`, {})).statusCode).toBe(201);
+    expect((await mgr('POST', `/strata/arrears-cases/${c.id}/hold`, {})).statusCode).toBe(409); // already held
+    expect((await mgr('POST', `/strata/arrears-cases/${c.id}/release`)).json().status).toBe('open');
+    await q("UPDATE strata.arrears_cases SET status = 'resolved' WHERE id = $1", [c.id]);
+    expect((await mgr('POST', `/strata/arrears-cases/${c.id}/hold`, {})).statusCode).toBe(409);
+  });
+});
+
+describe('FIX-09: payment plans end', () => {
+  const plan = (lotId: string, instalments: Array<{ dueDate: string; amountCents: number }>) => mgr('POST', `/strata/lots/${lotId}/payment-plans`, { instalments });
+  const pay = (s: { schemeId: string; lotId: string }, cents: number) => h.call('POST', '/strata/payments', { role: 'strata_accountant', headers: { 'idempotency-key': randomUUID() }, body: { schemeId: s.schemeId, lotId: s.lotId, amount: { amountCents: cents }, receivedAt: today } });
+  const planRow = async (id: string) => (await q('SELECT status, end_reason, ended_at FROM strata.payment_plans WHERE id = $1', [id])).rows[0];
+
+  it('refuses a second active plan, a past instalment and instalments out of order', async () => {
+    const s = await schemeWithOwner('Plan Rules');
+    const ok = await plan(s.lotId, [{ dueDate: addDays(today, 7), amountCents: 1_000 }]);
+    expect(ok.statusCode, ok.body).toBe(201);
+    const second = await plan(s.lotId, [{ dueDate: addDays(today, 7), amountCents: 1_000 }]);
+    expect([second.statusCode, second.json().code]).toEqual([409, 'PLAN_ALREADY_ACTIVE']);
+    await q("UPDATE strata.payment_plans SET status = 'cancelled' WHERE id = $1", [ok.json().id]);
+    expect((await plan(s.lotId, [{ dueDate: addDays(today, -1), amountCents: 1_000 }])).json().errors[0].code).toBe('IN_THE_PAST');
+    expect((await plan(s.lotId, [{ dueDate: addDays(today, 9), amountCents: 1_000 }, { dueDate: addDays(today, 8), amountCents: 1_000 }])).json().errors[0].code).toBe('NOT_IN_ORDER');
+  });
+
+  it('a missed instalment breaks the plan and escalation resumes; a paid instalment keeps it active', async () => {
+    const s = await schemeWithOwner('Plan Breaks');
+    const levyId = await levy(s, addDays(today, -20), 60_000);
+    await evaluate(s.schemeId);
+    expect(Number((await caseOf(s.lotId)).level)).toBe(1);
+    const created = await plan(s.lotId, [{ dueDate: addDays(today, 10), amountCents: 30_000 }, { dueDate: addDays(today, 40), amountCents: 30_000 }]);
+    const id = created.json().id as string;
+
+    // While the plan is kept the lot is not escalated, even at 40 days.
+    await q('UPDATE strata.charges SET due_date = $2 WHERE id = $1', [levyId, addDays(today, -40)]);
+    expect((await evaluate(s.schemeId)).json()).toMatchObject({ escalated: 0 });
+    expect((await planRow(id)).status).toBe('active');
+
+    // The first instalment falls due and is paid: still active.
+    expect((await pay(s, 30_000)).statusCode).toBe(201);
+    await q('UPDATE strata.payment_plans SET instalments = $2 WHERE id = $1', [id, JSON.stringify([{ dueDate: addDays(today, -1), amountCents: 30_000 }, { dueDate: addDays(today, 30), amountCents: 30_000 }])]);
+    expect((await evaluate(s.schemeId)).json()).toMatchObject({ escalated: 0 });
+    expect((await planRow(id)).status).toBe('active');
+
+    // The second falls due unpaid: broken, and the lot escalates to L2 on the same run.
+    await q('UPDATE strata.payment_plans SET instalments = $2 WHERE id = $1', [id, JSON.stringify([{ dueDate: addDays(today, -31), amountCents: 30_000 }, { dueDate: addDays(today, -1), amountCents: 30_000 }])]);
+    expect((await evaluate(s.schemeId)).json()).toMatchObject({ escalated: 1 });
+    const row = await planRow(id);
+    expect(row.status).toBe('broken');
+    expect(row.end_reason).toContain('missed');
+    expect(row.ended_at).not.toBeNull();
+    expect(Number((await caseOf(s.lotId)).level)).toBe(2);
+    expect((await q("SELECT count(*)::int AS n FROM platform.audit_events WHERE entity_id = $1 AND action = 'strata.payment_plan.broken'", [id])).rows[0].n).toBe(1);
+    // A new plan can now be agreed.
+    expect((await plan(s.lotId, [{ dueDate: addDays(today, 14), amountCents: 30_000 }])).statusCode).toBe(201);
+  });
+
+  it('completes when the lot pays what it owes, and the nightly job does not touch it again', async () => {
+    const s = await schemeWithOwner('Plan Completes');
+    await levy(s, addDays(today, -20), 40_000);
+    const id = (await plan(s.lotId, [{ dueDate: addDays(today, 10), amountCents: 20_000 }, { dueDate: addDays(today, 40), amountCents: 20_000 }])).json().id as string;
+    expect((await pay(s, 40_000)).statusCode).toBe(201);
+    await h.app.get(ArrearsEscalationJob).run();
+    expect((await planRow(id)).status).toBe('completed');
+    await h.app.get(ArrearsEscalationJob).run();
+    expect((await q("SELECT count(*)::int AS n FROM platform.audit_events WHERE entity_id = $1 AND action LIKE 'strata.payment_plan.%'", [id])).rows[0].n).toBe(2); // created, completed
   });
 });
 
