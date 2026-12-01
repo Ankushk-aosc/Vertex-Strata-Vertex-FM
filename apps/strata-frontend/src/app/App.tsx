@@ -16,7 +16,7 @@ import { StrataFinanceLive } from '../features/finance/StrataFinanceLive';
 import { OperationsManagement } from '../features/meetings/OperationsManagement';
 import { CommunicationEngagement } from '../features/owners/CommunicationEngagement';
 import { ReportsAdministration } from '../features/reports/ReportsAdministration';
-import { OwnerPortal } from '../features/owners/OwnerPortal';
+import { OwnerPortalLive } from '../features/owners/OwnerPortalLive';
 import { PayLinkPage } from '../features/owners/PayLinkPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { AuthCallback, MfaPage, RequireSignIn } from '../features/auth/SignInGate';
@@ -142,9 +142,17 @@ export const App: React.FC = () => {
 
               {/* Portals & Standalone Routes */}
               <Route path="/field" element={<CommunicationEngagement initialTab="comms" />} />
-              <Route path="/owner-portal" element={<OwnerPortal initialRole="owner" />} />
-              <Route path="/fm-portal" element={<OwnerPortal initialRole="owner" />} />
-              <Route path="/portal" element={<OwnerPortal initialRole="owner" />} />
+              {/* FE-05: the owner portal reads the signed-in owner's own data from the API. */}
+              <Route
+                path="/portal"
+                element={
+                  <RequireSignIn>
+                    <OwnerPortalLive />
+                  </RequireSignIn>
+                }
+              />
+              <Route path="/owner-portal" element={<Navigate to="/portal" replace />} />
+              <Route path="/fm-portal" element={<Navigate to="/portal" replace />} />
               <Route path="/pay/:token" element={<PayLinkPage />} />
 
               {/* Fallback 404 */}
