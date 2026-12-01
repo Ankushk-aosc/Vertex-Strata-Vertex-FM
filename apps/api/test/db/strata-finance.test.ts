@@ -5,6 +5,8 @@
  *  FT-ST-08 a $50 overpayment becomes credit and auto-applies to the next levy · INT-T-06 duplicate webhook → one payment ·
  *  SEC-18 a pay link for lot A cannot pay lot B · FT-ST-10 statement auto-match (CRN / fee / suggestion / unmatched) ·
  *  FT-ST-11 a reconciliation locks only at difference 0, then the period rejects postings.
+ *  FIX-09 a bank credit for a receipt already booked matches that receipt (no second receipt); a line needs a unique
+ *  Transaction Id (422, not 500).
  * Email is spied (no mail leaves the test); the payments provider is stubbed.
  */
 import { createHmac, randomUUID } from 'node:crypto';
@@ -246,5 +248,73 @@ describe('BACKEND_AUDIT M1: money-moving POSTs need an Idempotency-Key and run o
   it('an arrears referral without a key is refused before anything is sent', async () => {
     const res = await h.call('POST', `/strata/arrears-cases/${randomUUID()}/refer`, { role: 'strata_manager' });
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('FIX-09: a bank credit for a receipt already booked does not record it twice', () => {
+  const money = (c: number) => `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100)}.${String(Math.abs(c) % 100).padStart(2, '0')}`;
+  const csvOf = (rows: Array<[string, string, number, string]>, opening = 500_000) => {
+    let bal = opening;
+    return ['Date,Description,Reference,Amount,Balance,Transaction Id', ...rows.map(([d, r, a, id]) => `${today},${d},${r},${money(a)},${money((bal += a))},${id}`)].join('\n');
+  };
+
+  it('matches the booked receipt, records only the unbooked deposit, and matches a named receipt by hand', async () => {
+    const s = (await h.call('POST', '/strata/schemes', { role: 'tenant_admin', body: { name: 'Dup Receipt Check', registrationNo: 'CTS 77001', jurisdiction: 'AU-QLD', address: {}, levyFrequency: 'quarterly', firstDueDate: firstDue } })).json();
+    const lot = (await h.call('POST', `/strata/schemes/${s.id}/lots`, { role: 'tenant_admin', body: { lotNumber: '1', entitlement: 10 } })).json();
+    const account = (await acc('GET', `/strata/schemes/${s.id}/bank-accounts`)).json().data[0].id as string;
+    const payments = async () => (await asTenant(h.db, h.tenants[0]!, 'SELECT id, amount_cents::int AS amount, status FROM strata.payments WHERE lot_id = $1 ORDER BY created_at', [lot.id])).rows;
+
+    // Staff booked the owner's cheque and an EFT before the statement arrived.
+    const cheque = await acc('POST', '/strata/payments', { schemeId: s.id, lotId: lot.id, amount: { amountCents: 25_000 }, receivedAt: today });
+    expect(cheque.statusCode, cheque.body).toBe(201);
+    const eft = await acc('POST', '/strata/payments', { schemeId: s.id, lotId: lot.id, amount: { amountCents: 9_999 }, receivedAt: today, method: 'bank_transfer' });
+    expect(eft.statusCode).toBe(201);
+
+    const res = await acc('POST', `/strata/bank-accounts/${account}/statements`, {
+      format: 'csv',
+      content: csvOf([
+        ['BPAY Owner', lot.crn, 25_000, 'DUP-1'], // the cheque: already booked
+        ['BPAY Owner again', lot.crn, 25_000, 'DUP-2'], // a second payment, not booked
+        ['DIRECT CREDIT', 'NO REF', 9_999, 'DUP-3'], // the EFT, unknown reference
+      ]),
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(res.json()).toMatchObject({ lines: 3, matched: 2, unmatched: 1 });
+    const txns = (await acc('GET', `/strata/bank-accounts/${account}/transactions`)).json().data as Array<{ id: string; bankRef: string; matchRule: string; matchedId: string }>;
+    const byRef = Object.fromEntries(txns.map((t) => [t.bankRef, t]));
+    expect(byRef['DUP-1']).toMatchObject({ matchRule: 'existing_receipt', matchedId: cheque.json().id });
+    expect(byRef['DUP-2']!.matchRule).toBe('crn');
+    let rows = await payments();
+    expect(rows.map((r) => r.amount)).toEqual([25_000, 9_999, 25_000]); // one new receipt, not two
+    expect(rows[0]!.status).toBe('reconciled');
+
+    // By hand: the wrong amount is refused; the booked EFT is matched and nothing new is recorded.
+    const wrong = await acc('POST', `/strata/bank-transactions/${byRef['DUP-3']!.id}/match`, { paymentId: cheque.json().id });
+    expect(wrong.statusCode).toBe(422);
+    expect(wrong.json().errors[0].code).toBe('NOT_OPEN'); // the cheque is already reconciled
+    const both = await acc('POST', `/strata/bank-transactions/${byRef['DUP-3']!.id}/match`, { paymentId: eft.json().id, lotId: lot.id });
+    expect(both.statusCode).toBe(422);
+    const ok = await acc('POST', `/strata/bank-transactions/${byRef['DUP-3']!.id}/match`, { paymentId: eft.json().id });
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json()).toMatchObject({ status: 'matched', matchRule: 'manual_receipt', matchedId: eft.json().id });
+    rows = await payments();
+    expect(rows).toHaveLength(3);
+    expect(rows.every((r) => r.status === 'reconciled')).toBe(true);
+
+    // The month reconciles: bank 59,999 c = ledger 59,999 c, nothing outstanding.
+    const rec = (await acc('POST', `/strata/bank-accounts/${account}/reconciliations`, { period: today.slice(0, 7) })).json();
+    expect(rec).toMatchObject({ status: 'balanced', differenceCents: 0, openLines: 0, ledgerMovementCents: 59_999, outstandingDepositsCents: 0 });
+  });
+
+  it('a line without a Transaction Id, or with one repeated in the file, is a 422 and nothing is imported', async () => {
+    const account = (await acc('GET', `/strata/schemes/${scheme.id}/bank-accounts`)).json().data[0].id as string;
+    const before = (await acc('GET', `/strata/bank-accounts/${account}/transactions`)).json().data.length;
+    const empty = await acc('POST', `/strata/bank-accounts/${account}/statements`, { format: 'csv', content: csvOf([['A', 'x', 100, 'E-1'], ['B', 'y', 200, '']]) });
+    expect(empty.statusCode).toBe(422);
+    expect(empty.json().errors[0]).toMatchObject({ code: 'REQUIRED', path: '/content/3/transactionId' });
+    const twice = await acc('POST', `/strata/bank-accounts/${account}/statements`, { format: 'csv', content: csvOf([['A', 'x', 100, 'E-2'], ['B', 'y', 200, 'E-2']]) });
+    expect(twice.statusCode).toBe(422);
+    expect(twice.json().errors[0].code).toBe('DUPLICATE_IN_FILE');
+    expect((await acc('GET', `/strata/bank-accounts/${account}/transactions`)).json().data).toHaveLength(before);
   });
 });
