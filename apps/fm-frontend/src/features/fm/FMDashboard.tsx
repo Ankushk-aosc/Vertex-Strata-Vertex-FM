@@ -1,4 +1,5 @@
 import React from 'react';
+import { DemoDataBanner } from '../../components/ui/DemoData';
 import { HeroBanner } from './dashboard/HeroBanner';
 import { KPISection } from './dashboard/KPISection';
 import { AssetHealth } from './dashboard/AssetHealth';
@@ -10,6 +11,11 @@ import { ManagedProperties } from './dashboard/ManagedProperties';
 export const FMDashboard: React.FC = () => {
   return (
     <div className="max-w-[1440px] mx-auto space-y-3.5 font-sans select-none pb-4 pt-1">
+      <DemoDataBanner>
+        This dashboard is not connected to the Vertex API yet. Every figure, chart and list on it is sample data, not your
+        portfolio. Live figures are on the Ops Centre, Work Orders and FM Analytics screens.
+      </DemoDataBanner>
+
       {/* Section 1: Dashboard Header (Hero Banner) */}
       <HeroBanner />
 

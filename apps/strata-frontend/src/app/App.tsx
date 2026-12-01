@@ -17,6 +17,7 @@ import { OperationsManagement } from '../features/meetings/OperationsManagement'
 import { CommunicationEngagement } from '../features/owners/CommunicationEngagement';
 import { ReportsAdministration } from '../features/reports/ReportsAdministration';
 import { OwnerPortal } from '../features/owners/OwnerPortal';
+import { PayLinkPage } from '../features/owners/PayLinkPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { AuthCallback, MfaPage, RequireSignIn } from '../features/auth/SignInGate';
 import { HomeLanding } from '../features/dashboard/HomeLanding';
@@ -144,7 +145,7 @@ export const App: React.FC = () => {
               <Route path="/owner-portal" element={<OwnerPortal initialRole="owner" />} />
               <Route path="/fm-portal" element={<OwnerPortal initialRole="owner" />} />
               <Route path="/portal" element={<OwnerPortal initialRole="owner" />} />
-              <Route path="/pay/:token" element={<OwnerPortal initialRole="owner" />} />
+              <Route path="/pay/:token" element={<PayLinkPage />} />
 
               {/* Fallback 404 */}
               <Route

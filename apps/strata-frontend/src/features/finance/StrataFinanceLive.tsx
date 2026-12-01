@@ -4,6 +4,7 @@ import { MoneyText } from '../../components/common/MoneyText';
 import { StatusBadge, type StatusFamily } from '../../components/common/StatusBadge';
 import { apiErrorMessage, apiWriteErrorMessage, fetchSchemes, type ApiSchemeItem } from '../../services/api/vertexApi';
 import { lockReconciliation } from '../../services/api/strataFinanceWrites';
+import { useCan } from '../../services/api/myPermissions';
 import { BankLinesPanel, ImportStatementModal, PostJournalModal, RecordReceiptModal, ReverseJournalModal, RunLevyModal } from './StrataFinanceActions';
 import {
   accountText,
@@ -28,26 +29,31 @@ import {
 
 export type LiveFinanceTab = 'receipts' | 'levies' | 'bank-rec' | 'gl';
 
-const HEAD: Record<LiveFinanceTab, { title: string; description: string; action: string }> = {
+/** `permission` is what the API checks for the tab's main action (docs/04-shared-platform/RBAC.md); without it the button is hidden. */
+const HEAD: Record<LiveFinanceTab, { title: string; description: string; action: string; permission: string }> = {
   receipts: {
     title: 'Receipts & Payments Register',
     description: 'Owner payments received for the scheme, how much of each is allocated to levy charges, and any owner credit left over.',
     action: 'Record Receipt',
+    permission: 'strata.payment.create',
   },
   levies: {
     title: 'Levy Schedules & Assessment Runs',
     description: 'Levy runs raised from the approved budget: charges, amount charged and still outstanding, and the notice issued to each lot.',
     action: 'Run Levy',
+    permission: 'strata.levy.issue',
   },
   'bank-rec': {
     title: 'Trust Bank Reconciliation',
     description: 'Import statements, match each line to a receipt or lot, reconcile the month and lock it once it balances.',
     action: 'Import Statement',
+    permission: 'strata.bank.reconcile',
   },
   gl: {
     title: 'Trust General Ledger & Double-Entry Journals',
     description: 'Posted journals of the scheme (levies, receipts, invoices, manual entries) and the trial balance.',
     action: 'Post General Journal',
+    permission: 'strata.journal.post',
   },
 };
 
@@ -94,6 +100,7 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
   const [recsTick, setRecsTick] = useState(0);
   const [lockError, setLockError] = useState<string | null>(null);
   const [locking, setLocking] = useState<string | null>(null);
+  const { can, loaded: permsLoaded } = useCan();
 
   useEffect(() => {
     let active = true;
@@ -223,6 +230,7 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
   const count = tab === 'receipts' ? shownReceipts.length : tab === 'gl' ? shownJournals.length : tab === 'levies' ? shownRuns.length : shownRecs.length;
 
   const head = HEAD[tab];
+  const canAct = can(head.permission);
   const scheme = schemes.find((s) => s.id === schemeId);
 
   return (
@@ -233,15 +241,23 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
             <h2 className="text-base sm:text-lg font-bold text-[#102747] font-sans">{head.title}</h2>
             <p className="text-xs text-[#71849A] font-medium mt-0.5 font-sans">{head.description}</p>
           </div>
-          <button
-            type="button"
-            disabled={!schemeId || (tab === 'bank-rec' && !accountId)}
-            onClick={() => setModal('action')}
-            className="bg-[#00B5A4] hover:bg-[#009B8C] text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs flex items-center gap-2 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{head.action}</span>
-          </button>
+          {canAct ? (
+            <button
+              type="button"
+              disabled={!schemeId || (tab === 'bank-rec' && !accountId)}
+              onClick={() => setModal('action')}
+              className="bg-[#00B5A4] hover:bg-[#009B8C] text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs flex items-center gap-2 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{head.action}</span>
+            </button>
+          ) : (
+            permsLoaded && (
+              <p role="note" className="text-[11px] text-[#71849A] font-medium sm:text-right sm:max-w-[16rem]">
+                View only: your role cannot make changes here.
+              </p>
+            )
+          )}
         </div>
 
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-3 pb-3">
@@ -397,7 +413,7 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
                       )}
                     </td>
                     <td className={td}>
-                      {!j.reversed && !j.reversalOf && !NOT_REVERSIBLE.has(j.sourceType) && (
+                      {can('strata.journal.post') && !j.reversed && !j.reversalOf && !NOT_REVERSIBLE.has(j.sourceType) && (
                         <button type="button" onClick={() => setReversing(j)} className="px-2 py-1 rounded-lg border border-[#D5E5F2] bg-white hover:bg-[#F4F8FC] text-[#102747] font-bold text-[11px]">
                           Reverse
                         </button>
@@ -521,7 +537,7 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
                       <StatusBadge status={r.status} family={REC_FAMILY[r.status] ?? 'info'} />
                     </td>
                     <td className={td}>
-                      {r.status === 'balanced' && (
+                      {r.status === 'balanced' && can('strata.bank.reconcile') && (
                         <button type="button" disabled={locking === r.id} onClick={() => void lock(r.id)} className="px-2 py-1 rounded-lg border border-[#D5E5F2] bg-white hover:bg-[#F4F8FC] text-[#102747] font-bold text-[11px] disabled:opacity-50">
                           Lock
                         </button>
@@ -563,7 +579,7 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
         )}
       </div>
 
-      {tab === 'bank-rec' && schemeId && accountId && <BankLinesPanel schemeId={schemeId} accountId={accountId} reloadToken={bankReload} onChanged={() => setRecsTick((n) => n + 1)} />}
+      {tab === 'bank-rec' && schemeId && accountId && <BankLinesPanel schemeId={schemeId} accountId={accountId} canEdit={can('strata.bank.reconcile')} reloadToken={bankReload} onChanged={() => setRecsTick((n) => n + 1)} />}
 
       {modal && schemeId && tab === 'receipts' && <RecordReceiptModal schemeId={schemeId} onClose={() => setModal(null)} onDone={afterWrite} />}
       {modal && schemeId && tab === 'levies' && <RunLevyModal schemeId={schemeId} ranDates={levyRuns.map((r) => r.periodDueDate)} onClose={() => setModal(null)} onDone={afterWrite} />}
