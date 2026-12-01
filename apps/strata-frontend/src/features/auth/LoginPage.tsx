@@ -2,12 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { getAccessToken, safeReturnTo, signIn } from '../../services/auth/oidc';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Building2,
   Lock,
   Mail,
   ShieldCheck,
   ArrowRight,
-  Users,
   BookOpen,
   HelpCircle,
   Shield,
@@ -95,30 +93,6 @@ export const LoginPage: React.FC = () => {
               52-week PPM planning, SLA tracking, contractor compliance, and AI copilot.
             </p>
 
-            {/* Two Glassmorphic KPI Stat Cards */}
-            <div className="grid grid-cols-2 gap-4 max-w-[460px] pt-2">
-              <div className="bg-[#0A2E52]/70 border border-white/20 backdrop-blur-md rounded-xl p-4 sm:p-5 flex items-center gap-3.5 shadow-lg">
-                <div className="w-10 h-10 rounded-lg bg-[#00D4C0]/15 border border-[#00D4C0]/30 flex items-center justify-center shrink-0">
-                  <Building2 className="w-5 h-5 text-[#00D4C0]" />
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-[#00D4C0] leading-none font-mono">142</div>
-                  <div className="text-xs text-white/85 font-medium mt-1">Active FM Sites</div>
-                </div>
-              </div>
-
-              <div className="bg-[#0A2E52]/70 border border-white/20 backdrop-blur-md rounded-xl p-4 sm:p-5 flex items-center gap-3.5 shadow-lg">
-                <div className="w-10 h-10 rounded-lg bg-[#00D4C0]/15 border border-[#00D4C0]/30 flex items-center justify-center shrink-0">
-                  <Users className="w-5 h-5 text-[#00D4C0]" />
-                </div>
-                <div>
-                  <div className="text-2xl font-black text-[#00D4C0] leading-none font-mono">
-                    99.98%
-                  </div>
-                  <div className="text-xs text-white/85 font-medium mt-1">SLA Audit Readiness</div>
-                </div>
-              </div>
-            </div>
           </div>
 
           <div className="hidden lg:block h-4" />

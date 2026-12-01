@@ -55,6 +55,31 @@ export interface AgedDebtorRow {
 }
 
 const iso = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d));
+
+/**
+ * FE-06 scheme health on the dashboard, by the share of the scheme's lots with an overdue charge: up to 5 % healthy,
+ * up to 15 % attention, above that critical. The thresholds are a default used, not signed off (product owner).
+ */
+export const HEALTH_ATTENTION_PCT = 5;
+export const HEALTH_CRITICAL_PCT = 15;
+export function schemeHealth(lotsInArrears: number, totalLots: number): 'healthy' | 'attention' | 'critical' {
+  if (totalLots <= 0) return 'healthy';
+  const pct = (lotsInArrears / totalLots) * 100;
+  return pct > HEALTH_CRITICAL_PCT ? 'critical' : pct > HEALTH_ATTENTION_PCT ? 'attention' : 'healthy';
+}
+
+/** The `count` calendar months ending with the month of `asAt` (YYYY-MM-DD), oldest first, as YYYY-MM. */
+export function monthsEnding(asAt: string, count: number): string[] {
+  const y = Number(asAt.slice(0, 4));
+  const m = Number(asAt.slice(5, 7)) - 1;
+  const out: string[] = [];
+  for (let i = count - 1; i >= 0; i--) out.push(new Date(Date.UTC(y, m - i, 1)).toISOString().slice(0, 7));
+  return out;
+}
+
+/** Months of history in the dashboard series (the screen shows the last 6, 12 or 24). */
+export const DASHBOARD_MONTHS = 24;
+
 const naturalLot = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
 
 export const AGED_DEBTORS_COLUMNS = ['Building/Floor/Lot No.', 'Unit', 'Name', 'Type', 'Debtor Level', '1 to 30 days', '31 to 60 days', '61 to 90 days', '91+ days (From Due Date)', 'Total'] as const;
@@ -297,6 +322,88 @@ export class StrataReportsService {
       .sort((a, b) => b.arrearsCents - a.arrearsCents)
       .slice(0, 10);
 
+    // FE-06: owners, per-scheme health and the monthly charged/collected series. Read-only.
+    const ownersRow = await this.tx
+      .selectFrom('strata.ownerships as o')
+      .innerJoin('strata.lots as l', 'l.id', 'o.lot_id')
+      .select(sql<string>`count(DISTINCT o.contact_id)`.as('n'))
+      .where('l.scheme_id', 'in', ids)
+      .where('l.deleted_at', 'is', null)
+      .where('o.valid_from', '<=', asAt)
+      .where((eb) => eb.or([eb('o.valid_to', 'is', null), eb('o.valid_to', '>=', asAt)]))
+      .executeTakeFirst();
+    const totalOwners = Number(ownersRow?.n ?? 0);
+    const lotsByScheme = await this.tx.selectFrom('strata.lots').select(['scheme_id', sql<string>`count(*)`.as('n')]).where('scheme_id', 'in', ids).where('deleted_at', 'is', null).groupBy('scheme_id').execute();
+    const occupiedByScheme = await this.tx
+      .selectFrom('strata.occupancies as o')
+      .innerJoin('strata.lots as l', 'l.id', 'o.lot_id')
+      .select(['l.scheme_id', sql<string>`count(DISTINCT o.lot_id)`.as('n')])
+      .where('l.scheme_id', 'in', ids)
+      .where('l.deleted_at', 'is', null)
+      .where('o.valid_from', '<=', asAt)
+      .where((eb) => eb.or([eb('o.valid_to', 'is', null), eb('o.valid_to', '>=', asAt)]))
+      .groupBy('l.scheme_id')
+      .execute();
+    const lotCount = new Map(lotsByScheme.map((r) => [r.scheme_id as string, Number(r.n)]));
+    const occupiedCount = new Map(occupiedByScheme.map((r) => [r.scheme_id as string, Number(r.n)]));
+    const outstandingByScheme = new Map<string, number>();
+    for (const c of openCharges) outstandingByScheme.set(c.scheme_id as string, (outstandingByScheme.get(c.scheme_id as string) ?? 0) + Number(c.outstanding_cents));
+    const arrearsLotsByScheme = new Map<string, Set<string>>();
+    for (const c of overdue) {
+      if (!c.lot_id) continue;
+      const set = arrearsLotsByScheme.get(c.scheme_id as string) ?? new Set<string>();
+      set.add(c.lot_id as string);
+      arrearsLotsByScheme.set(c.scheme_id as string, set);
+    }
+    const schemeRows = schemes
+      .map((s) => {
+        const id = s.id as string;
+        const lots = lotCount.get(id) ?? 0;
+        const lotsInArrears = arrearsLotsByScheme.get(id)?.size ?? 0;
+        const address = (s.address ?? null) as Record<string, unknown> | null;
+        return {
+          schemeId: id,
+          name: s.name as string,
+          registrationNo: s.registration_no as string,
+          suburb: typeof address?.suburb === 'string' ? address.suburb : null,
+          totalLots: lots,
+          occupiedLots: occupiedCount.get(id) ?? 0,
+          lotsInArrears,
+          outstandingCents: outstandingByScheme.get(id) ?? 0,
+          arrearsCents: arrearsByScheme.get(id) ?? 0,
+          health: schemeHealth(lotsInArrears, lots),
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const health = { healthy: 0, attention: 0, critical: 0 };
+    for (const r of schemeRows) health[r.health] += 1;
+
+    // Charged = charges falling due in the month (not void). Collected = receipts received in the month that stand
+    // (succeeded or reconciled; reversed, refunded, failed and pending receipts are left out).
+    const months = monthsEnding(asAt, DASHBOARD_MONTHS);
+    const from = `${months[0]}-01`;
+    const charged = await this.tx
+      .selectFrom('strata.charges')
+      .select([sql<string>`to_char(due_date, 'YYYY-MM')`.as('m'), sql<string>`COALESCE(SUM(amount_cents), 0)`.as('cents')])
+      .where('scheme_id', 'in', ids)
+      .where('status', '!=', 'void')
+      .where('due_date', '>=', from)
+      .where('due_date', '<=', asAt)
+      .groupBy(sql`to_char(due_date, 'YYYY-MM')`)
+      .execute();
+    const collected = await this.tx
+      .selectFrom('strata.payments')
+      .select([sql<string>`to_char(received_at, 'YYYY-MM')`.as('m'), sql<string>`COALESCE(SUM(amount_cents), 0)`.as('cents')])
+      .where('scheme_id', 'in', ids)
+      .where('status', 'in', ['succeeded', 'reconciled'])
+      .where('received_at', '>=', from)
+      .where('received_at', '<=', asAt)
+      .groupBy(sql`to_char(received_at, 'YYYY-MM')`)
+      .execute();
+    const chargedBy = new Map(charged.map((r) => [r.m, Number(r.cents)]));
+    const collectedBy = new Map(collected.map((r) => [r.m, Number(r.cents)]));
+    const monthly = months.map((m) => ({ month: m, chargedCents: chargedBy.get(m) ?? 0, collectedCents: collectedBy.get(m) ?? 0 }));
+
     return {
       asAt,
       currency: tenant.currency,
@@ -311,8 +418,13 @@ export class StrataReportsService {
         pendingInvoicesCount: pendingInvs.length,
         pendingInvoicesCents: pendingInvs.reduce((s, i) => s + Number(i.amount_cents), 0),
         unreconciledBankCount,
+        totalOwners,
+        totalSchemes: schemeRows.length,
       },
       topSchemesByArrears,
+      schemes: schemeRows,
+      health,
+      monthly,
     };
   }
 }

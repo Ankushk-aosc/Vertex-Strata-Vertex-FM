@@ -44,6 +44,8 @@ export interface ApiDashboardData {
     pendingInvoicesCount: number;
     pendingInvoicesCents: number;
     unreconciledBankCount: number;
+    totalOwners: number;
+    totalSchemes: number;
   };
   topSchemesByArrears: Array<{
     schemeId: string;
@@ -51,6 +53,22 @@ export interface ApiDashboardData {
     registrationNo: string;
     arrearsCents: number;
   }>;
+  /** FE-06: every scheme in reach; health is by the share of lots with an overdue charge. */
+  schemes: Array<{
+    schemeId: string;
+    name: string;
+    registrationNo: string;
+    suburb: string | null;
+    totalLots: number;
+    occupiedLots: number;
+    lotsInArrears: number;
+    outstandingCents: number;
+    arrearsCents: number;
+    health: 'healthy' | 'attention' | 'critical';
+  }>;
+  health: { healthy: number; attention: number; critical: number };
+  /** Last 24 months, oldest first: charges due in the month and receipts that stand. */
+  monthly: Array<{ month: string; chargedCents: number; collectedCents: number }>;
 }
 
 export interface ApiAgedDebtorRow {

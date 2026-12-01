@@ -3431,6 +3431,8 @@ paths:
                       pendingInvoicesCount: {type: integer}
                       pendingInvoicesCents: {type: integer}
                       unreconciledBankCount: {type: integer}
+                      totalOwners: {type: integer, description: Distinct current owner contacts of the lots in reach (FE-06)}
+                      totalSchemes: {type: integer}
                     required:
                       - arrearsTotalCents
                       - arrearsBuckets
@@ -3442,6 +3444,8 @@ paths:
                       - pendingInvoicesCount
                       - pendingInvoicesCents
                       - unreconciledBankCount
+                      - totalOwners
+                      - totalSchemes
                   topSchemesByArrears:
                     type: array
                     items:
@@ -3452,7 +3456,38 @@ paths:
                         registrationNo: {type: string}
                         arrearsCents: {type: integer}
                       required: [schemeId, name, registrationNo, arrearsCents]
-                required: [asAt, currency, kpis, topSchemesByArrears]
+                  schemes:
+                    description: Every scheme in reach with its health (FE-06; share of lots with an overdue charge, up to 5 % healthy, up to 15 % attention, above critical; default used, not signed off)
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        schemeId: {type: string, format: uuid}
+                        name: {type: string}
+                        registrationNo: {type: string}
+                        suburb: {type: string, nullable: true}
+                        totalLots: {type: integer}
+                        occupiedLots: {type: integer}
+                        lotsInArrears: {type: integer}
+                        outstandingCents: {type: integer}
+                        arrearsCents: {type: integer}
+                        health: {type: string, enum: [healthy, attention, critical]}
+                      required: [schemeId, name, registrationNo, suburb, totalLots, occupiedLots, lotsInArrears, outstandingCents, arrearsCents, health]
+                  health:
+                    type: object
+                    properties: {healthy: {type: integer}, attention: {type: integer}, critical: {type: integer}}
+                    required: [healthy, attention, critical]
+                  monthly:
+                    description: Last 24 calendar months, oldest first. chargedCents = charges due in the month (not void); collectedCents = receipts received in the month that stand (succeeded or reconciled)
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        month: {type: string, example: '2026-12'}
+                        chargedCents: {type: integer}
+                        collectedCents: {type: integer}
+                      required: [month, chargedCents, collectedCents]
+                required: [asAt, currency, kpis, topSchemesByArrears, schemes, health, monthly]
   /strata/levy-notices/{id}/pdf:
     get:
       tags: [Strata]
@@ -6275,6 +6310,81 @@ paths:
                   - sla
                   - todayPlanned
                   - complianceAlerts
+  /fm/dashboard:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.read
+      summary: FM Dashboard figures in the caller's reach (FE-06)
+      responses:
+        '200':
+          description: Asset and spend figures are null for callers without fm.asset.read / fm.analytics.read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  asAt: {type: string, format: date}
+                  currency: {type: string}
+                  kpis:
+                    type: object
+                    properties:
+                      properties: {type: integer}
+                      assets: {type: integer, nullable: true}
+                      openWorkOrders: {type: integer}
+                      openP1: {type: integer}
+                      spendLast12MonthsCents: {type: integer, nullable: true}
+                    required: [properties, assets, openWorkOrders, openP1, spendLast12MonthsCents]
+                  assetCondition:
+                    type: object
+                    nullable: true
+                    description: Condition rating 1-2 good, 3 fair, 4-5 poor, none unrated
+                    properties: {good: {type: integer}, fair: {type: integer}, poor: {type: integer}, unrated: {type: integer}}
+                    required: [good, fair, poor, unrated]
+                  monthly:
+                    type: array
+                    description: Last 12 calendar months, oldest first
+                    items:
+                      type: object
+                      properties: {month: {type: string}, created: {type: integer}, completed: {type: integer}}
+                      required: [month, created, completed]
+                  properties:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        propertyId: {type: string, format: uuid}
+                        name: {type: string}
+                        suburb: {type: string, nullable: true}
+                        openWorkOrders: {type: integer}
+                        assets: {type: integer, nullable: true}
+                      required: [propertyId, name, suburb, openWorkOrders, assets]
+                  recentWorkOrders:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        number: {type: string}
+                        description: {type: string}
+                        priority: {type: string}
+                        status: {type: string}
+                        propertyName: {type: string, nullable: true}
+                      required: [id, number, description, priority, status, propertyName]
+                  upcomingMaintenance:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        scheduleId: {type: string, format: uuid}
+                        planName: {type: string}
+                        propertyName: {type: string}
+                        dueDate: {type: string, format: date}
+                        trade: {type: string, nullable: true}
+                        statutory: {type: boolean}
+                      required: [scheduleId, planName, propertyName, dueDate, trade, statutory]
+                required: [asAt, currency, kpis, assetCondition, monthly, properties, recentWorkOrders, upcomingMaintenance]
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
   /fm/analytics:
     get:
       tags: [FM]

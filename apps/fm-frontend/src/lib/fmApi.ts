@@ -55,7 +55,8 @@ export interface OpsCentreData {
     activeSuppliers: number;
     nonCompliantCount: number;
     suppliers: Array<{ id: string; name: string; status: string }>;
-  };
+    /** null for callers who neither manage nor verify suppliers (the API withholds it). */
+  } | null;
 }
 
 export interface FmAnalyticsData {

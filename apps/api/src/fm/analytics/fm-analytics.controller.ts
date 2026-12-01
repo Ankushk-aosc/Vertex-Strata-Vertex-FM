@@ -29,6 +29,13 @@ export class FmAnalyticsController {
     return this.tenantTx.run(() => this.analyticsService.opsCentre(q));
   }
 
+  /** FE-06 FM Dashboard figures (asset and spend figures only for callers who may read them). */
+  @Get('dashboard')
+  @Permission('fm.workorder.read')
+  dashboard() {
+    return this.tenantTx.run(() => this.analyticsService.dashboard());
+  }
+
   @Get('analytics')
   @Permission('fm.analytics.read')
   analytics(@Query(new ZodPipe(analyticsQuery)) q: z.infer<typeof analyticsQuery>) {

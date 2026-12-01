@@ -186,6 +186,16 @@ describe('FT-ST-33: dashboard KPIs equal the reference SQL', () => {
     );
     const inv = (await q<{ n: string; cents: string | null }>("SELECT count(*) AS n, SUM(amount_cents) AS cents FROM strata.supplier_invoices WHERE status = 'pending_approval' AND scheme_id = ANY($1::uuid[])", [schemeIds]))[0]!;
     const bank = Number((await q<{ n: string }>("SELECT count(*) AS n FROM strata.bank_transactions t JOIN strata.bank_accounts b ON b.id = t.bank_account_id WHERE t.status IN ('unmatched', 'suggested') AND b.scheme_id = ANY($1::uuid[])", [schemeIds]))[0]!.n);
+    // FE-06: distinct current owners of the schemes' live lots, and the number of schemes.
+    const owners = Number(
+      (
+        await q<{ n: string }>(
+          'SELECT count(DISTINCT o.contact_id) AS n FROM strata.ownerships o JOIN strata.lots l ON l.id = o.lot_id WHERE l.scheme_id = ANY($1::uuid[]) AND l.deleted_at IS NULL AND o.valid_from <= $2::date AND (o.valid_to IS NULL OR o.valid_to >= $2::date)',
+          [schemeIds, today],
+        )
+      )[0]!.n,
+    );
+    const schemeCount = Number((await q<{ n: string }>('SELECT count(*) AS n FROM strata.schemes WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL', [schemeIds]))[0]!.n);
     const total = Object.values(b).reduce((s, x) => s + x, 0);
     const fund = (f: string | null) => cash.filter((x) => x.fund === f).reduce((s, x) => s + Number(x.cents), 0);
     return {
@@ -199,6 +209,8 @@ describe('FT-ST-33: dashboard KPIs equal the reference SQL', () => {
       pendingInvoicesCount: Number(inv.n),
       pendingInvoicesCents: Number(inv.cents ?? 0),
       unreconciledBankCount: bank,
+      totalOwners: owners,
+      totalSchemes: schemeCount,
     };
   }
 

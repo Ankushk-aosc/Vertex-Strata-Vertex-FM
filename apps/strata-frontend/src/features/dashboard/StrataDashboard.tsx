@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { DemoDataBanner, DemoDataTag } from '../../components/common/DemoData';
 import {
   Building2,
   Users,
@@ -39,48 +38,21 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useSignedInUser } from '../../services/auth/useSignedInUser';
 
-// Performance chart data mapped by time range (6M, 1Y, 2Y)
-const performanceDataMap: Record<'6M' | '1Y' | '2Y', Array<{ month: string; collected: number; target: number }>> = {
-  '6M': [
-    { month: 'Jun', collected: 50, target: 38 },
-    { month: 'Jul', collected: 62, target: 45 },
-    { month: 'Aug', collected: 70, target: 55 },
-    { month: 'Sep', collected: 75, target: 60 },
-    { month: 'Oct', collected: 86, target: 68 },
-    { month: 'Nov', collected: 90, target: 72 },
-  ],
-  '1Y': [
-    { month: 'Dec', collected: 45, target: 36 },
-    { month: 'Jan', collected: 48, target: 38 },
-    { month: 'Feb', collected: 52, target: 40 },
-    { month: 'Mar', collected: 57, target: 44 },
-    { month: 'Apr', collected: 61, target: 47 },
-    { month: 'May', collected: 65, target: 50 },
-    { month: 'Jun', collected: 70, target: 55 },
-    { month: 'Jul', collected: 74, target: 58 },
-    { month: 'Aug', collected: 79, target: 62 },
-    { month: 'Sep', collected: 83, target: 65 },
-    { month: 'Oct', collected: 87, target: 69 },
-    { month: 'Nov', collected: 92, target: 74 },
-  ],
-  '2Y': [
-    { month: "Q1 '25", collected: 46, target: 38 },
-    { month: "Q2 '25", collected: 56, target: 46 },
-    { month: "Q3 '25", collected: 65, target: 54 },
-    { month: "Q4 '25", collected: 73, target: 60 },
-    { month: "Q1 '26", collected: 79, target: 65 },
-    { month: "Q2 '26", collected: 84, target: 69 },
-    { month: "Q3 '26", collected: 89, target: 72 },
-    { month: "Q4 '26", collected: 94, target: 76 },
-  ],
+const RANGE_MONTHS: Record<'6M' | '1Y' | '2Y', number> = { '6M': 6, '1Y': 12, '2Y': 24 };
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthLabel = (ym: string, withYear: boolean) => `${MONTH_NAMES[Number(ym.slice(5, 7)) - 1]}${withYear ? ` '${ym.slice(2, 4)}` : ''}`;
+const HEALTH_COLOURS = { healthy: '#008F87', attention: '#27C6B8', critical: '#E5484D' } as const;
+const HEALTH_TEXT = { healthy: 'Healthy', attention: 'Attention', critical: 'Critical' } as const;
+const HEALTH_BADGE = {
+  healthy: 'bg-[#E8FAF2] text-[#00A878] border-[#B6F0D8]',
+  attention: 'bg-amber-50 text-amber-800 border-amber-200',
+  critical: 'bg-rose-50 text-rose-700 border-rose-200',
+} as const;
+const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString()}`;
+const compactDollars = (cents: number) => {
+  const d = cents / 100;
+  return Math.abs(d) >= 1_000_000 ? `$${(d / 1_000_000).toFixed(1)}M` : Math.abs(d) >= 1_000 ? `$${(d / 1_000).toFixed(0)}K` : `$${Math.round(d)}`;
 };
-
-// Donut data for 85% Portfolio Health
-const donutData = [
-  { name: 'Healthy', value: 85, color: '#008F87' },
-  { name: 'Attention', value: 10, color: '#27C6B8' },
-  { name: 'Critical', value: 5, color: '#B2EBF2' },
-];
 
 export const StrataDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -116,17 +88,21 @@ export const StrataDashboard: React.FC = () => {
   }, [schemeId]);
 
   // Schemes the user can see (first page of GET /strata/schemes).
-  const totalBuildingsDisplay = liveData ? String(schemes.length) : '—';
+  const totalBuildingsDisplay = liveData ? String(liveData.kpis.totalSchemes) : '—';
+  const totalOwnersDisplay = liveData ? liveData.kpis.totalOwners.toLocaleString() : '—';
+  const health = liveData?.health ?? { healthy: 0, attention: 0, critical: 0 };
+  const healthTotal = health.healthy + health.attention + health.critical;
+  const healthyPct = healthTotal ? Math.round((health.healthy / healthTotal) * 100) : null;
+  const donutData = (['healthy', 'attention', 'critical'] as const).map((k) => ({ name: HEALTH_TEXT[k], value: health[k], color: HEALTH_COLOURS[k] }));
+  const chartMonths = liveData ? liveData.monthly.slice(-RANGE_MONTHS[timeRange]) : [];
+  const chartData = chartMonths.map((m) => ({ month: monthLabel(m.month, timeRange !== '6M'), collected: m.collectedCents / 100, charged: m.chargedCents / 100 }));
+  const buildings = liveData ? [...liveData.schemes].sort((a, b) => b.arrearsCents - a.arrearsCents || a.name.localeCompare(b.name)).slice(0, 3) : [];
   const totalLotsDisplay = liveData ? liveData.kpis.totalLots.toLocaleString() : '—';
   const arrearsDisplay = liveData ? `$${Math.round(liveData.kpis.arrearsTotalCents / 100).toLocaleString()}` : '—';
   const collectionRateDisplay = liveData ? `${liveData.kpis.paidInFullPct.toFixed(0)}% of lots paid in full` : '';
 
   return (
     <div className="space-y-4 max-w-[1440px] mx-auto select-none">
-      <DemoDataBanner>
-        Only the Total Buildings, Total Lots and Outstanding Levies cards come from your live data. Panels marked DEMO DATA
-        show sample figures and are not your portfolio.
-      </DemoDataBanner>
 
       {/* 1. Hero Banner */}
       <div className="relative w-full h-[170px] min-h-[170px] rounded-2xl overflow-hidden border border-[#D5E5F2] shadow-[0_2px_8px_rgba(8,41,74,0.04)] flex items-center justify-between bg-white">
@@ -224,31 +200,10 @@ export const StrataDashboard: React.FC = () => {
             <span className="text-[10.5px] font-medium text-[#102747] leading-tight">
               Schemes you can access
             </span>
-            <svg className="w-12 h-3.5 overflow-visible shrink-0" viewBox="0 0 80 20" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="sparkGrad-bld" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#00B5A4" stopOpacity="0.38" />
-                  <stop offset="65%" stopColor="#00B5A4" stopOpacity="0.12" />
-                  <stop offset="100%" stopColor="#00B5A4" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M 0 16 C 18 17, 22 4, 38 7 C 54 10, 62 15, 80 5 L 80 20 L 0 20 Z"
-                fill="url(#sparkGrad-bld)"
-              />
-              <path
-                d="M 0 16 C 18 17, 22 4, 38 7 C 54 10, 62 15, 80 5"
-                fill="none"
-                stroke="#00B5A4"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
           </div>
         </div>
 
-        {/* Card 2: Total Owners (no API figure yet) */}
+        {/* Card 2: Total Owners (current owners on the strata roll) */}
         <div className="bg-white rounded-2xl border border-[#E5EEF5] p-4 shadow-[0_2px_6px_rgba(8,41,74,0.02)] hover:border-[#00B5A4]/40 transition-all flex flex-col justify-between">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-3">
@@ -257,7 +212,7 @@ export const StrataDashboard: React.FC = () => {
               </div>
               <div>
                 <div className="text-2xl font-black text-[#102747] tracking-tight leading-none font-sans">
-                  —
+                  {totalOwnersDisplay}
                 </div>
                 <div className="text-xs font-semibold text-[#102747] mt-1 font-sans">
                   Total Owners
@@ -268,29 +223,8 @@ export const StrataDashboard: React.FC = () => {
 
           <div className="mt-3 pt-2.5 border-t border-[#F0F5FA] flex items-center justify-between gap-1.5">
             <span className="text-[10.5px] font-medium text-[#102747] leading-tight">
-              Not available from the API yet
+              Current owners on the strata roll
             </span>
-            <svg className="w-12 h-3.5 overflow-visible shrink-0" viewBox="0 0 80 20" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="sparkGrad-own" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#00B5A4" stopOpacity="0.38" />
-                  <stop offset="65%" stopColor="#00B5A4" stopOpacity="0.12" />
-                  <stop offset="100%" stopColor="#00B5A4" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M 0 16 C 18 17, 22 4, 38 7 C 54 10, 62 15, 80 5 L 80 20 L 0 20 Z"
-                fill="url(#sparkGrad-own)"
-              />
-              <path
-                d="M 0 16 C 18 17, 22 4, 38 7 C 54 10, 62 15, 80 5"
-                fill="none"
-                stroke="#00B5A4"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
           </div>
         </div>
 
@@ -316,27 +250,6 @@ export const StrataDashboard: React.FC = () => {
             <span className="text-[10.5px] font-medium text-[#102747] leading-tight">
               Across your schemes
             </span>
-            <svg className="w-12 h-3.5 overflow-visible shrink-0" viewBox="0 0 80 20" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="sparkGrad-lot" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#00B5A4" stopOpacity="0.38" />
-                  <stop offset="65%" stopColor="#00B5A4" stopOpacity="0.12" />
-                  <stop offset="100%" stopColor="#00B5A4" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M 0 16 C 18 17, 22 4, 38 7 C 54 10, 62 15, 80 5 L 80 20 L 0 20 Z"
-                fill="url(#sparkGrad-lot)"
-              />
-              <path
-                d="M 0 16 C 18 17, 22 4, 38 7 C 54 10, 62 15, 80 5"
-                fill="none"
-                stroke="#00B5A4"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
           </div>
         </div>
 
@@ -362,27 +275,6 @@ export const StrataDashboard: React.FC = () => {
             <span className="text-[10.5px] font-medium text-[#102747] leading-tight">
               {collectionRateDisplay}
             </span>
-            <svg className="w-12 h-3.5 overflow-visible shrink-0" viewBox="0 0 80 20" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="sparkGrad-lev" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#00B5A4" stopOpacity="0.38" />
-                  <stop offset="65%" stopColor="#00B5A4" stopOpacity="0.12" />
-                  <stop offset="100%" stopColor="#00B5A4" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-              <path
-                d="M 0 16 C 18 17, 22 4, 38 7 C 54 10, 62 15, 80 5 L 80 20 L 0 20 Z"
-                fill="url(#sparkGrad-lev)"
-              />
-              <path
-                d="M 0 16 C 18 17, 22 4, 38 7 C 54 10, 62 15, 80 5"
-                fill="none"
-                stroke="#00B5A4"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
           </div>
         </div>
       </div>
@@ -398,7 +290,6 @@ export const StrataDashboard: React.FC = () => {
               <h2 className="text-sm font-bold text-[#102747] font-sans">
                 Portfolio Overview
               </h2>
-              <DemoDataTag />
             </div>
             <button
               onClick={() => navigate('/app/property/schemes')}
@@ -436,7 +327,7 @@ export const StrataDashboard: React.FC = () => {
               {/* Text inside the Donut */}
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
                 <span className="text-2xl font-black text-[#102747] font-sans leading-none">
-                  85%
+                  {healthyPct === null ? '—' : `${healthyPct}%`}
                 </span>
                 <span className="text-[10px] font-semibold text-[#71849A] mt-1">
                   Portfolio Health
@@ -451,7 +342,7 @@ export const StrataDashboard: React.FC = () => {
                   <span className="w-2.5 h-2.5 rounded-full bg-[#008F87] shrink-0" />
                   <span className="font-semibold text-[#334B68]">Healthy</span>
                 </div>
-                <span className="font-bold text-[#102747] font-mono">10</span>
+                <span className="font-bold text-[#102747] font-mono">{health.healthy}</span>
               </div>
 
               <div className="flex items-center justify-between gap-6">
@@ -459,15 +350,15 @@ export const StrataDashboard: React.FC = () => {
                   <span className="w-2.5 h-2.5 rounded-full bg-[#27C6B8] shrink-0" />
                   <span className="font-semibold text-[#334B68]">Attention</span>
                 </div>
-                <span className="font-bold text-[#102747] font-mono">1</span>
+                <span className="font-bold text-[#102747] font-mono">{health.attention}</span>
               </div>
 
               <div className="flex items-center justify-between gap-6">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#B2EBF2] shrink-0" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#E5484D] shrink-0" />
                   <span className="font-semibold text-[#334B68]">Critical</span>
                 </div>
-                <span className="font-bold text-[#102747] font-mono">1</span>
+                <span className="font-bold text-[#102747] font-mono">{health.critical}</span>
               </div>
             </div>
           </div>
@@ -481,18 +372,17 @@ export const StrataDashboard: React.FC = () => {
               <h2 className="text-sm font-bold text-[#008F87] pb-1 border-b-2 border-[#00B5A4] font-sans">
                 Strata Performance
               </h2>
-              <DemoDataTag />
             </div>
 
             {/* Legend */}
             <div className="flex items-center gap-5 text-xs font-sans">
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#008F87] shrink-0" />
-                <span className="text-[#334B68] font-semibold text-[11px]">Levies Collected</span>
+                <span className="text-[#334B68] font-semibold text-[11px]">Collected</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#27C6B8] shrink-0" />
-                <span className="text-[#334B68] font-semibold text-[11px]">Collection Target</span>
+                <span className="text-[#334B68] font-semibold text-[11px]">Levies due</span>
               </div>
             </div>
 
@@ -518,7 +408,7 @@ export const StrataDashboard: React.FC = () => {
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 key={timeRange}
-                data={performanceDataMap[timeRange]}
+                data={chartData}
                 margin={{ top: 10, right: 15, left: -20, bottom: 0 }}
               >
                 <defs>
@@ -543,12 +433,11 @@ export const StrataDashboard: React.FC = () => {
                 />
 
                 <YAxis
-                  domain={[0, 100]}
-                  ticks={[0, 25, 50, 75, 100]}
                   axisLine={false}
+                  width={56}
                   tickLine={false}
                   tick={{ fill: '#71849A', fontSize: 11, fontWeight: 600 }}
-                  tickFormatter={(v) => `${v}%`}
+                  tickFormatter={(v: number) => compactDollars(v * 100)}
                 />
 
                 <Tooltip
@@ -561,10 +450,7 @@ export const StrataDashboard: React.FC = () => {
                     fontWeight: 600,
                     color: '#102747',
                   }}
-                  formatter={(value, name) => [
-                    `${value}%`,
-                    name === 'collected' ? 'Levies Collected' : 'Collection Target',
-                  ]}
+                  formatter={(value, name) => [dollars(Number(value) * 100), name === 'collected' ? 'Collected' : 'Levies due']}
                 />
 
                 <Area
@@ -579,7 +465,7 @@ export const StrataDashboard: React.FC = () => {
 
                 <Area
                   type="monotone"
-                  dataKey="target"
+                  dataKey="charged"
                   stroke="#27C6B8"
                   strokeWidth={2.5}
                   fill="url(#targetGrad)"
@@ -603,7 +489,6 @@ export const StrataDashboard: React.FC = () => {
               <h2 className="text-sm font-bold text-[#102747] font-sans">
                 Your Buildings
               </h2>
-              <DemoDataTag />
             </div>
             <button
               onClick={() => navigate('/app/property/schemes')}
@@ -614,62 +499,46 @@ export const StrataDashboard: React.FC = () => {
             </button>
           </div>
 
-          {/* Building Card */}
-          <div
-            onClick={() => navigate('/app/property/schemes')}
-            className="pt-4 flex items-center gap-4 cursor-pointer group"
-          >
-            <img
-              src="/assets/building-thumb.png"
-              alt="Riverside Residences"
-              className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover shrink-0 border border-[#E5EEF5] group-hover:scale-102 transition-transform shadow-xs"
-            />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm sm:text-base font-bold text-[#102747] font-sans group-hover:text-[#00B5A4] transition truncate">
-                  Riverside Residences
-                </h3>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E8FAF2] text-[#00A878] border border-[#B6F0D8]">
-                  Healthy
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5 text-xs text-[#71849A] mt-1 font-medium truncate">
-                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span className="truncate">125 Riverside Drive, Sydney NSW</span>
-              </div>
-
-              <div className="flex items-center gap-4 mt-3 pt-2.5 border-t border-[#F0F5FA] text-xs">
-                <div>
-                  <span className="text-sm sm:text-base font-black text-[#102747] font-mono leading-none block">
-                    24
-                  </span>
-                  <span className="text-[10px] text-[#71849A] font-medium block mt-0.5">
-                    Lots
-                  </span>
+          {/* Schemes, most arrears first (GET /strata/dashboard schemes) */}
+          <div className="pt-3 space-y-2.5 flex-1">
+            {liveData && buildings.length === 0 && <p className="text-xs text-[#71849A]">No schemes in your portfolio yet.</p>}
+            {!liveData && !loadError && <p className="text-xs text-[#71849A]">Loading…</p>}
+            {buildings.map((b) => (
+              <button
+                key={b.schemeId}
+                type="button"
+                onClick={() => navigate('/app/property/schemes')}
+                className="w-full text-left flex items-center gap-3 rounded-xl border border-[#F0F5FA] px-3 py-2.5 hover:border-[#00B5A4]/40 transition group"
+              >
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-[#E6F8F6] text-[#00B5A4] border border-[#C8F0EC]">
+                  <Building2 className="w-5 h-5" />
                 </div>
-
-                <div>
-                  <span className="text-sm sm:text-base font-black text-[#102747] font-mono leading-none block">
-                    98%
-                  </span>
-                  <span className="text-[10px] text-[#71849A] font-medium block mt-0.5">
-                    Occupancy
-                  </span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-bold text-[#102747] font-sans group-hover:text-[#00B5A4] transition truncate">{b.name}</h3>
+                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${HEALTH_BADGE[b.health]}`}>{HEALTH_TEXT[b.health]}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#71849A] mt-0.5 font-medium truncate">
+                    <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                    <span className="truncate">
+                      {b.registrationNo}
+                      {b.suburb ? ` · ${b.suburb}` : ''}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-4 mt-1.5 text-[11px] text-[#334B68]">
+                    <span>
+                      <strong className="font-mono text-[#102747]">{b.totalLots}</strong> lots
+                    </span>
+                    <span>
+                      <strong className="font-mono text-[#102747]">{b.lotsInArrears}</strong> in arrears
+                    </span>
+                    <span>
+                      <strong className="font-mono text-[#102747]">{dollars(b.outstandingCents)}</strong> owing
+                    </span>
+                  </div>
                 </div>
-
-                <div className="h-6 w-px bg-[#E5EEF5]" />
-
-                <div>
-                  <span className="text-sm sm:text-base font-black text-[#102747] font-mono leading-none block">
-                    $85K
-                  </span>
-                  <span className="text-[10px] text-[#71849A] font-medium block mt-0.5">
-                    Levies
-                  </span>
-                </div>
-              </div>
-            </div>
+              </button>
+            ))}
           </div>
         </div>
 

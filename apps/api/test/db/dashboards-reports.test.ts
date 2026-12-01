@@ -106,6 +106,23 @@ describe('VX-070 Aged Debtors & Strata Dashboard KPIs', () => {
     expect((await h.call('GET', `/strata/dashboard?schemeId=${schemeId}`, { role: 'strata_manager', tenant: 1 })).statusCode).toBe(404);
     expect((await h.call('GET', '/strata/dashboard', { role: 'owner' })).statusCode).toBe(403);
   });
+
+  it('FE-06: dashboard panels come from the scheme data (owners, health, schemes, monthly series)', async () => {
+    const d = (await h.call('GET', `/strata/dashboard?schemeId=${schemeId}`, { role: 'strata_manager' })).json();
+    expect(d.kpis.totalSchemes).toBe(1);
+    expect(d.kpis.totalOwners).toBe(0);
+    const row = d.schemes.find((x: { schemeId: string }) => x.schemeId === schemeId);
+    // the only lot has an overdue charge: 100 % of lots in arrears is critical
+    expect(row).toMatchObject({ totalLots: 1, lotsInArrears: 1, health: 'critical' });
+    expect(row.arrearsCents).toBeGreaterThanOrEqual(75000);
+    expect(d.health).toEqual({ healthy: 0, attention: 0, critical: 1 });
+    expect(d.monthly).toHaveLength(24);
+    expect(d.monthly[23].month).toBe(d.asAt.slice(0, 7));
+    expect(d.monthly.reduce((s: number, m: { chargedCents: number }) => s + m.chargedCents, 0)).toBeGreaterThanOrEqual(75000);
+    // tenant B never sees tenant A's scheme in its dashboard
+    const other = (await h.call('GET', '/strata/dashboard', { role: 'strata_manager', tenant: 1 })).json();
+    expect(other.schemes.some((x: { schemeId: string }) => x.schemeId === schemeId)).toBe(false);
+  });
 });
 
 describe('VX-046 FM Ops Centre & Analytics', () => {
@@ -122,6 +139,24 @@ describe('VX-046 FM Ops Centre & Analytics', () => {
 
     // Technician cannot read FM analytics (fm.analytics.read)
     expect((await h.call('GET', '/fm/analytics', { role: 'technician' })).statusCode).toBe(403);
+  });
+
+  it('FE-06: FM dashboard figures in reach, with tenant isolation', async () => {
+    const res = await h.call('GET', '/fm/dashboard', { role: 'fm_manager' });
+    expect(res.statusCode).toBe(200);
+    const d = res.json();
+    expect(d.kpis.properties).toBeGreaterThanOrEqual(1);
+    expect(d.kpis.openWorkOrders).toBeGreaterThanOrEqual(1);
+    expect(d.kpis.assets).not.toBeNull();
+    expect(d.monthly).toHaveLength(12);
+    expect(d.monthly[11].month).toBe(d.asAt.slice(0, 7));
+    expect(d.monthly[11].created).toBeGreaterThanOrEqual(1);
+    expect(d.properties.find((p: { propertyId: string }) => p.propertyId === propertyId)?.openWorkOrders).toBeGreaterThanOrEqual(1);
+    expect(d.recentWorkOrders.length).toBeGreaterThanOrEqual(1);
+    const other = (await h.call('GET', '/fm/dashboard', { role: 'fm_manager', tenant: 1 })).json();
+    expect(other.properties.some((p: { propertyId: string }) => p.propertyId === propertyId)).toBe(false);
+    expect(other.recentWorkOrders.some((w: { id: string }) => d.recentWorkOrders.some((x: { id: string }) => x.id === w.id))).toBe(false);
+    expect((await h.call('GET', '/fm/dashboard', { role: 'owner' })).statusCode).toBe(403);
   });
 });
 
