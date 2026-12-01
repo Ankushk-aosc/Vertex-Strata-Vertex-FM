@@ -22,7 +22,7 @@ export interface ApiWorkOrder {
   underWarranty?: boolean;
   nte?: { amountCents: number; currency: string } | null;
   createdAt?: string;
-  assignment?: { assigneeType?: string; assigneeName?: string | null; status?: string } | null;
+  assignment?: { assigneeType?: string; assigneeName?: string | null; status?: string; technicianId?: string | null; supplierId?: string | null } | null;
   checklist?: Array<{ id: string; label: string; required?: boolean; done?: boolean }>;
 }
 

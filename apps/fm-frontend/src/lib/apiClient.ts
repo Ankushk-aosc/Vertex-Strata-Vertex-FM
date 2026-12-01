@@ -120,7 +120,8 @@ export function apiPatch<T>(path: string, body: unknown): Promise<T> {
 /** A message for the person using the screen: the API's own problem detail, a permission note, or a reach failure. */
 export function problemText(e: unknown, fallback: string): string {
   if (e instanceof ApiProblemError) {
-    if (e.status === 403) return 'You do not have permission for this.';
+    // The API's own reason when it gives one (e.g. "You are not an approver for this request"), else a generic note.
+    if (e.status === 403) return e.detail || 'You do not have permission for this.';
     const fields = (e.errors ?? []).filter((x) => x.message).map((x) => (x.path ? `${x.path.replace(/^\//, '')}: ${x.message}` : x.message));
     const head = e.detail || e.title || fallback;
     return fields.length ? `${head} ${fields.join(' ')}` : head;

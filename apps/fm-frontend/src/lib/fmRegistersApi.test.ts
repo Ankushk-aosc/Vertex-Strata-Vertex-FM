@@ -81,6 +81,7 @@ describe('problemText', () => {
     const e = new ApiProblemError(422, { detail: 'Validation failed.', errors: [{ path: '/targets/0', message: 'completionMinutes must not be less than responseMinutes' }] });
     expect(problemText(e, 'x')).toBe('Validation failed. targets/0: completionMinutes must not be less than responseMinutes');
     expect(problemText(new ApiProblemError(403, {}), 'x')).toBe('You do not have permission for this.');
+    expect(problemText(new ApiProblemError(403, { detail: 'You are not an approver for this request' }), 'x')).toBe('You are not an approver for this request');
     expect(problemText(new TypeError('fetch failed'), 'x')).toMatch(/could not be reached/);
   });
 });
