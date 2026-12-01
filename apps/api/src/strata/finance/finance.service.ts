@@ -628,6 +628,7 @@ export class FinanceService {
 
   /** Applies existing owner credit (2100) to the lot's open charges: DR 2100 / CR 1200 (FT-ST-08). */
   async applyCredit(schemeId: string, lotId: string, date: string) {
+    await this.tx.selectFrom('strata.lots').select('id').where('id', '=', lotId).forUpdate().executeTakeFirst(); // FIX-09: one allocation per lot at a time
     const credit = await this.lotCredit(lotId);
     if (credit <= 0) return 0;
     const open = await this.openCharges(lotId);
@@ -651,7 +652,8 @@ export class FinanceService {
       const dup = await this.tx.selectFrom('strata.payments').select('id').where('provider', '=', input.provider).where('provider_ref', '=', input.providerRef).executeTakeFirst();
       if (dup) return { created: false, payment: await this.payment(dup.id as string) };
     }
-    const lot = await this.tx.selectFrom('strata.lots').select(['id', 'scheme_id']).where('id', '=', input.lotId).where('deleted_at', 'is', null).executeTakeFirst();
+    // FIX-09: the lot row is locked, so two receipts for one lot allocate one after the other, never to the same charge.
+    const lot = await this.tx.selectFrom('strata.lots').select(['id', 'scheme_id']).where('id', '=', input.lotId).where('deleted_at', 'is', null).forUpdate().executeTakeFirst();
     if (!lot || lot.scheme_id !== input.schemeId) throw Errors.validation([{ path: '/lotId', code: 'NOT_FOUND', message: 'lot not found in this scheme' }]);
     const id = randomUUID();
     await this.tx

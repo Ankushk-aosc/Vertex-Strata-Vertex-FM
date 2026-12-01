@@ -14,7 +14,7 @@ export interface Page<T> {
 // ---- Receipts (GET /strata/schemes/{id}/payments, strata.ledger.read) -------------------------------------------------
 
 export type ReceiptMethod = 'pay_link' | 'bank_transfer' | 'bpay_like' | 'manual' | 'direct_debit';
-export type ReceiptStatus = 'pending' | 'succeeded' | 'failed' | 'reconciled' | 'refunded';
+export type ReceiptStatus = 'pending' | 'succeeded' | 'failed' | 'reconciled' | 'refunded' | 'reversed';
 
 export interface Receipt {
   id: string;

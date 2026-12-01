@@ -3787,7 +3787,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    status?: "pending" | "succeeded" | "failed" | "reconciled" | "refunded";
+                    status?: "pending" | "succeeded" | "failed" | "reconciled" | "refunded" | "reversed";
                     method?: "pay_link" | "bank_transfer" | "bpay_like" | "manual" | "direct_debit";
                     lotId?: string;
                     sort?: "receivedAt" | "-receivedAt";
@@ -4178,6 +4178,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Match a credit line. paymentId: to a receipt already booked (same scheme and amount, not yet seen on the bank); nothing new is recorded. lotId (or a suggestion): to the receipt already booked for that lot if there is one (FIX-09), otherwise a new receipt for that lot. Give one of them, not both. */
         post: {
             parameters: {
                 query?: never;
@@ -4192,6 +4193,8 @@ export interface paths {
                     "application/json": {
                         /** Format: uuid */
                         lotId?: string;
+                        /** Format: uuid */
+                        paymentId?: string;
                     };
                 };
             };
@@ -5105,7 +5108,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    status?: "draft" | "submitted" | "processed" | "partially_failed" | "failed" | "cancelled";
+                    status?: "draft" | "submitted" | "unconfirmed" | "processed" | "partially_failed" | "failed" | "cancelled";
                 };
                 header?: never;
                 path?: never;
@@ -5245,7 +5248,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve a draft and send it to the bank: one payment per supplier per scheme; accepted ⇒ items processed, invoices paid, DR 2000 / CR 1000; rejected ⇒ items failed, invoices back to approved (INT-T-04). BR-ST-16 is checked again. 403 SECOND_APPROVER_REQUIRED when the drafter approves and the tenant requires a second approver; 409 INVALID_STATE unless draft. */
+        /** Approve a draft and send it to the bank: one payment per supplier per scheme; accepted ⇒ items processed, invoices paid, DR 2000 / CR 1000; rejected ⇒ items failed, invoices back to approved (INT-T-04); no answer (timeout, network error, 408/429/5xx) ⇒ items unconfirmed, invoices stay scheduled, batch unconfirmed (FIX-09). Each bank payment carries a stable Idempotency-Key. BR-ST-16 is checked again. 403 SECOND_APPROVER_REQUIRED when the drafter approves and the tenant requires a second approver; 409 INVALID_STATE unless draft. */
         post: {
             parameters: {
                 query?: never;
@@ -5286,6 +5289,63 @@ export interface paths {
                 404: components["responses"]["NotFound"];
                 409: components["responses"]["InvalidState"];
                 422: components["responses"]["ValidationError"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/strata/payment-batches/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FIX-09: ask the bank again about the unconfirmed payments of an unconfirmed batch. Each is re-sent with its original Idempotency-Key, so the bank returns the payment it already made and never pays twice; then as approve. Payments still unanswered stay unconfirmed. Step-up MFA. 409 INVALID_STATE unless unconfirmed. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    id: components["parameters"]["Id"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentBatch"];
+                    };
+                };
+                /** @description Idempotency-Key missing */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthorized"];
+                /** @description No strata.payment_batch.submit */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["NotFound"];
+                409: components["responses"]["InvalidState"];
             };
         };
         delete?: never;
@@ -8120,7 +8180,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Post a balanced manual journal */
+        /** Post a balanced manual journal. FIX-09: lines on the lot receivable accounts 1200/1210 are refused (422 RECEIVABLE_ACCOUNT); receivables move only with charges, receipts, owner credit and reversals. */
         post: {
             parameters: {
                 query?: never;
@@ -8186,7 +8246,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reverse a posted journal */
+        /** Reverse a posted journal. FIX-09: charges on reversed 1200/1210 lines get the amount back on (or off) their outstanding balance, and an issuing entry (levy, penalty, sundry, fee) voids its charges; 409 CHARGE_HAS_ALLOCATIONS when a charge would go below zero (reverse its receipts first). A reversed receipt becomes reversed and its bank line unmatched (409 PERIOD_CLOSED if that bank line is in a closed month). Supplier invoice and payment entries: 409 REVERSE_AT_SOURCE. */
         post: {
             parameters: {
                 query?: never;
@@ -8224,6 +8284,13 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthorized"];
                 404: components["responses"]["NotFound"];
+                /** @description Already reversed, CHARGE_HAS_ALLOCATIONS, REVERSE_AT_SOURCE or PERIOD_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 422: components["responses"]["ValidationError"];
             };
         };
@@ -14241,7 +14308,7 @@ export interface components {
             provider: string | null;
             providerRef: string | null;
             /** @enum {string} */
-            status: "pending" | "succeeded" | "failed" | "reconciled" | "refunded";
+            status: "pending" | "succeeded" | "failed" | "reconciled" | "refunded" | "reversed";
             /** Format: date-time */
             receivedAt: string;
             /** Format: date-time */
@@ -15425,12 +15492,12 @@ export interface components {
             investments: components["schemas"]["Money"];
             schemeArrears: components["schemas"]["Money"];
         };
-        /** @description Supplier payment batch (SM-11): draft → submitted → processed | partially_failed | failed, or draft → cancelled. A draft holds its invoices (scheduled) and sends nothing; approval sends one bank payment per supplier per scheme. requiresSecondApprover: the approver must be another user than the drafter (tenant settings.payments.requireSecondApprover, default true: default used, not signed off). canApprove is for the caller. */
+        /** @description Supplier payment batch (SM-11): draft → submitted → processed | partially_failed | failed | unconfirmed, or draft → cancelled; unconfirmed → processed | partially_failed | failed once the bank answers (FIX-09). An unconfirmed item is one whose bank answer is unknown (timeout, network error, 408/429/5xx): its invoice stays scheduled and cannot be paid again. A draft holds its invoices (scheduled) and sends nothing; approval sends one bank payment per supplier per scheme. requiresSecondApprover: the approver must be another user than the drafter (tenant settings.payments.requireSecondApprover, default true: default used, not signed off). canApprove is for the caller. */
         PaymentBatch: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            status: "draft" | "submitted" | "processed" | "partially_failed" | "failed" | "cancelled";
+            status: "draft" | "submitted" | "unconfirmed" | "processed" | "partially_failed" | "failed" | "cancelled";
             totalCents: number;
             currency: string;
             count: number;
@@ -15459,7 +15526,7 @@ export interface components {
                 schemeName: string;
                 amountCents: number;
                 /** @enum {string} */
-                status: "pending" | "submitted" | "processed" | "failed" | "cancelled";
+                status: "pending" | "submitted" | "unconfirmed" | "processed" | "failed" | "cancelled";
                 bankPaymentId: string | null;
                 failureReason: string | null;
             }[];

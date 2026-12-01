@@ -18,7 +18,9 @@
  *   settings.payments.requireSecondApprover = false (BACKEND_AUDIT M7; default used, not signed off); a draft can be
  *   cancelled. On approval: one bank payment per supplier per scheme; each item gets the bank's result. A rejected
  *   payment marks its items failed and returns their invoices to approved (INT-T-04); an accepted one marks them paid
- *   and posts DR 2000 / CR 1000.
+ *   and posts DR 2000 / CR 1000. FIX-09: a payment the bank did not answer (timeout, network error, 408/429/5xx) is
+ *   'unconfirmed': its invoices stay scheduled, nothing is posted, and POST .../confirm asks the bank again. Every bank
+ *   payment carries a stable Idempotency-Key (batch + supplier + scheme), so no retry can pay twice.
  * - Every route is limited to schemes the caller can reach for its permission; out of scope is 404.
  */
 import { randomUUID } from 'node:crypto';
@@ -506,57 +508,121 @@ export class InvoicesService implements OnModuleInit {
     await this.tx.updateTable('strata.payment_batch_items').set({ status: 'submitted' }).where('batch_id', '=', id).execute();
 
     // One bank payment per supplier per scheme (PROCUREMENT_AND_INVOICES.md "Payment batch").
-    const groups = new Map<string, Row[]>();
-    for (const inv of invoices) {
-      const key = `${inv.supplier_id}:${inv.scheme_id}`;
-      groups.set(key, [...(groups.get(key) ?? []), inv]);
-    }
-    const today = await this.today();
-    let failed = 0;
-    for (const group of groups.values()) {
-      const first = group[0]!;
-      const amountCents = group.reduce((s, i) => s + Number(i.amount_cents), 0);
-      const result = await this.pay(suppliers.get(first.supplier_id)!, amountCents, group.map((i) => i.invoice_no as string).join(','));
-      const ok = result.status === 'accepted';
-      for (const inv of group) {
-        await this.tx
-          .updateTable('strata.payment_batch_items')
-          .set({ status: ok ? 'processed' : 'failed', bank_payment_id: result.id, failure_reason: ok ? null : result.reason })
-          .where('batch_id', '=', id)
-          .where('invoice_id', '=', inv.id)
-          .execute();
-        const current = await this.tx.selectFrom('strata.supplier_invoices').selectAll().where('id', '=', inv.id).executeTakeFirstOrThrow();
-        await this.setStatus(current, ok ? 'paid' : 'approved', ok ? 'strata.invoice.pay' : 'strata.invoice.payment_failed');
-        if (!ok) failed++;
-      }
-      if (ok) await this.ledger.supplierPayment({ schemeId: first.scheme_id, supplierId: first.supplier_id, amountCents, date: today, batchId: id, memo: `Payment batch ${id.slice(0, 8)}` });
-    }
+    for (const group of groupBySupplierScheme(invoices)) await this.sendGroup(id, group, suppliers.get(group[0]!.supplier_id)!);
 
-    const status = failed === 0 ? 'processed' : failed === invoices.length ? 'failed' : 'partially_failed';
-    await this.tx.updateTable('strata.payment_batches').set({ status }).where('id', '=', id).execute();
+    const status = await this.settleBatchStatus(id);
     await this.changes.record(
       this.tx,
-      { action: 'strata.payment_batch.submit', entityType: 'payment_batch', entityId: id, before: { status: 'draft' }, after: { totalCents: Number(batch.total_cents), count: invoices.length, status, failed, approvedBy: actorId, draftedBy: batch.created_by ?? null } },
+      { action: 'strata.payment_batch.submit', entityType: 'payment_batch', entityId: id, before: { status: 'draft' }, after: { totalCents: Number(batch.total_cents), count: invoices.length, status, approvedBy: actorId, draftedBy: batch.created_by ?? null } },
       { type: 'strata.payment_batch.submitted', subject: { type: 'payment_batch', id }, data: { batchId: id, totalCents: Number(batch.total_cents), status, invoiceIds: invoices.map((i) => i.id) } },
     );
     return this.getPaymentBatch(id);
   }
 
-  /** One payment to the bank adapter (mock: POST /bank/payments). A transport error or non-2xx counts as rejected. */
-  private async pay(supplier: Row, amountCents: number, reference: string): Promise<{ id: string | null; status: 'accepted' | 'rejected'; reason: string | null }> {
+  /**
+   * FIX-09: asks the bank again about the payments of an 'unconfirmed' batch. Each is re-sent with the idempotency key
+   * it was first sent with, so the bank returns the payment it already made (or makes it once) and never pays twice.
+   * Payments the bank still does not answer stay unconfirmed and their invoices stay scheduled.
+   */
+  async confirmPaymentBatch(id: string, actorId: string) {
+    const { batch, items } = await this.loadBatch(id, true);
+    if (batch.status !== 'unconfirmed') throw new AppError(409, 'INVALID_STATE', { detail: `only an unconfirmed batch can be confirmed; this one is ${batch.status}` });
+    const open = items.filter((it) => it.status === 'unconfirmed').map((it) => it.invoice_id as string);
+    const invoices = (await this.tx.selectFrom('strata.supplier_invoices').selectAll().where('id', 'in', open).execute()) as Row[];
+    const suppliers = await this.batchSuppliers(invoices);
+    const groups = groupBySupplierScheme(invoices);
+    for (const group of groups) await this.sendGroup(id, group, suppliers.get(group[0]!.supplier_id)!);
+    const status = await this.settleBatchStatus(id);
+    await this.changes.record(
+      this.tx,
+      { action: 'strata.payment_batch.confirm', entityType: 'payment_batch', entityId: id, before: { status: 'unconfirmed' }, after: { status, checkedBy: actorId, payments: groups.length } },
+      { type: 'strata.payment_batch.confirmed', subject: { type: 'payment_batch', id }, data: { batchId: id, status } },
+    );
+    return this.getPaymentBatch(id);
+  }
+
+  /**
+   * Sends one supplier-and-scheme group to the bank and applies the answer to its items and invoices:
+   * accepted => items processed, invoices paid, DR 2000 / CR 1000; rejected => items failed, invoices back to approved;
+   * unknown => items unconfirmed, invoices stay scheduled (nothing posted; no other batch can take them).
+   */
+  private async sendGroup(batchId: string, group: Row[], supplier: Row) {
+    const first = group[0]!;
+    const amountCents = group.reduce((s, i) => s + Number(i.amount_cents), 0);
+    const key = bankPaymentKey(batchId, first.supplier_id as string, first.scheme_id as string);
+    const result = await this.pay(supplier, amountCents, group.map((i) => i.invoice_no as string).join(','), key);
+    const itemStatus = result.status === 'accepted' ? 'processed' : result.status === 'rejected' ? 'failed' : 'unconfirmed';
+    for (const inv of group) {
+      await this.tx
+        .updateTable('strata.payment_batch_items')
+        .set({ status: itemStatus, bank_payment_id: result.id, failure_reason: result.status === 'accepted' ? null : result.reason, bank_idempotency_key: key })
+        .where('batch_id', '=', batchId)
+        .where('invoice_id', '=', inv.id)
+        .execute();
+      if (result.status === 'unknown') continue;
+      const current = await this.tx.selectFrom('strata.supplier_invoices').selectAll().where('id', '=', inv.id).executeTakeFirstOrThrow();
+      await this.setStatus(current, result.status === 'accepted' ? 'paid' : 'approved', result.status === 'accepted' ? 'strata.invoice.pay' : 'strata.invoice.payment_failed');
+    }
+    if (result.status === 'accepted') {
+      await this.ledger.supplierPayment({ schemeId: first.scheme_id, supplierId: first.supplier_id, amountCents, date: await this.today(), batchId, memo: `Payment batch ${batchId.slice(0, 8)}` });
+    }
+  }
+
+  /** The batch's status from its items: any unconfirmed => unconfirmed; else processed / partially_failed / failed. */
+  private async settleBatchStatus(batchId: string) {
+    const items = await this.tx.selectFrom('strata.payment_batch_items').select('status').where('batch_id', '=', batchId).execute();
+    const count = (s: string) => items.filter((i) => i.status === s).length;
+    const status = count('unconfirmed') > 0 ? 'unconfirmed' : count('failed') === 0 ? 'processed' : count('failed') === items.length ? 'failed' : 'partially_failed';
+    await this.tx.updateTable('strata.payment_batches').set({ status }).where('id', '=', batchId).execute();
+    return status;
+  }
+
+  /**
+   * One payment to the bank adapter (mock: POST /bank/payments), sent with an Idempotency-Key so a repeat cannot pay
+   * twice. Only a definite answer counts: 2xx "accepted" => accepted; 2xx "rejected" or a 4xx refusal => rejected.
+   * A timeout, a network error, a 408/429/5xx or an unreadable answer => unknown: the bank may have paid.
+   */
+  private async pay(supplier: Row, amountCents: number, reference: string, idempotencyKey: string): Promise<BankAnswer> {
     const bank = JSON.parse(this.crypto.decrypt(supplier.bank_account_enc as Buffer, `common.suppliers:${this.tenantId}:${supplier.id}`)) as { bsb: string; accountNo: string; accountName: string };
+    let res: Response;
     try {
-      const res = await fetch(`${this.config.BANK_PROVIDER_URL}/payments`, {
+      res = await fetch(`${this.config.BANK_PROVIDER_URL}/payments`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'idempotency-key': idempotencyKey },
         body: JSON.stringify({ amountCents, bsb: bank.bsb, accountNo: bank.accountNo, accountName: bank.accountName, reference }),
         signal: AbortSignal.timeout(10_000),
       });
-      const body = (await res.json().catch(() => ({}))) as { id?: string; status?: string; error?: string };
-      if (!res.ok) return { id: body.id ?? null, status: 'rejected', reason: `bank returned ${res.status}${body.error ? `: ${body.error}` : ''}` };
-      return body.status === 'accepted' ? { id: body.id ?? null, status: 'accepted', reason: null } : { id: body.id ?? null, status: 'rejected', reason: `bank status ${body.status ?? 'unknown'}` };
     } catch (e) {
-      return { id: null, status: 'rejected', reason: `bank unreachable: ${(e as Error).message}` };
+      return { id: null, status: 'unknown', reason: `no answer from the bank: ${(e as Error).message}` };
     }
+    const body = (await res.json().catch(() => null)) as { id?: string; status?: string; error?: string } | null;
+    return bankAnswer(res.status, body);
   }
+}
+
+export type BankAnswer = { id: string | null; status: 'accepted' | 'rejected' | 'unknown'; reason: string | null };
+
+/** How a bank HTTP answer is read (FIX-09). Exported for unit tests. */
+export function bankAnswer(httpStatus: number, body: { id?: string; status?: string; error?: string } | null): BankAnswer {
+  const id = body?.id ?? null;
+  if (httpStatus === 408 || httpStatus === 429 || httpStatus >= 500) return { id, status: 'unknown', reason: `bank returned ${httpStatus}; the payment may have been made` };
+  if (httpStatus < 200 || httpStatus >= 300) return { id, status: 'rejected', reason: `bank returned ${httpStatus}${body?.error ? `: ${body.error}` : ''}` };
+  if (body?.status === 'accepted') return { id, status: 'accepted', reason: null };
+  if (body?.status === 'rejected') return { id, status: 'rejected', reason: `bank status rejected${body.error ? `: ${body.error}` : ''}` };
+  return { id, status: 'unknown', reason: `bank status ${body?.status ?? 'missing'}; the payment may have been made` };
+}
+
+/** The stable key of one bank payment: the same batch, supplier and scheme always give the same key. */
+export function bankPaymentKey(batchId: string, supplierId: string, schemeId: string) {
+  return `vx-batch-${batchId}-${supplierId}-${schemeId}`;
+}
+
+/** One bank payment per supplier per scheme (PROCUREMENT_AND_INVOICES.md "Payment batch"). */
+function groupBySupplierScheme(invoices: Row[]): Row[][] {
+  const groups = new Map<string, Row[]>();
+  for (const inv of invoices) {
+    const key = `${inv.supplier_id}:${inv.scheme_id}`;
+    groups.set(key, [...(groups.get(key) ?? []), inv]);
+  }
+  return [...groups.values()];
 }

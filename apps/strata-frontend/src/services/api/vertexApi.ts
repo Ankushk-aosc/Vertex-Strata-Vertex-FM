@@ -106,10 +106,17 @@ export function getApiBaseUrl(): string {
 }
 
 /** An API error response (application/problem+json; docs/07-api/ERROR_MODEL.md). */
+export interface ProblemBody {
+  detail?: string;
+  title?: string;
+  code?: string;
+  errors?: Array<{ path?: string; code?: string; message: string }>;
+}
+
 export class ApiProblemError extends Error {
   constructor(
     readonly status: number,
-    readonly body: { detail?: string; title?: string; code?: string } = {}
+    readonly body: ProblemBody = {}
   ) {
     super(body.detail || body.title || `API request failed (${status})`);
     this.name = 'ApiProblemError';
@@ -172,6 +179,51 @@ export async function apiGet<T>(path: string, params?: Record<string, string | b
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * POST/PATCH/PUT/DELETE with a JSON body (FE-04). `idempotencyKey` is sent as Idempotency-Key: the API replays the
+ * first answer for a repeat with the same key, so re-sending after a lost answer never posts twice.
+ */
+export async function apiSend<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown, opts: { idempotencyKey?: string } = {}): Promise<T> {
+  const base = getApiBaseUrl().replace(/\/+$/, '');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
+    const token = await getAccessToken();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal });
+    if (!res.ok) {
+      const problem: ProblemBody = await res.json().catch(() => ({ detail: res.statusText }));
+      if (res.status === 401) await onUnauthenticated();
+      if (res.status === 403 && problem.code && MFA_CODES.has(problem.code)) onMfaRequired(problem.code);
+      throw new ApiProblemError(res.status, problem);
+    }
+    if (res.status === 204) return undefined as T;
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** True when the request may have reached the API but its answer was lost: retry with the same Idempotency-Key. */
+export function answerLost(e: unknown): boolean {
+  return !(e instanceof ApiProblemError) || e.status >= 500;
+}
+
+/** A message for a failed write: the API's reason and any field errors, or what to do when the answer was lost. */
+export function apiWriteErrorMessage(e: unknown, fallback: string): string {
+  if (e instanceof ApiProblemError) {
+    if (e.status === 403 && !(e.body.code && MFA_CODES.has(e.body.code))) return 'You do not have permission to do this.';
+    if (e.status === 404) return 'Not found, or outside your access.';
+    const fields = (e.body.errors ?? []).map((x) => x.message).filter(Boolean);
+    const main = e.body.detail || e.body.title || fallback;
+    return fields.length ? `${main}: ${fields.join('; ')}` : main;
+  }
+  return 'No answer from the Vertex API. Try again: the same request is sent, so nothing is recorded twice.';
 }
 
 /** GET /me: the signed-in user, tenant and roles. */

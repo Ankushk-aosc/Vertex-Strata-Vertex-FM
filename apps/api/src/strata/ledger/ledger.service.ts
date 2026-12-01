@@ -5,6 +5,15 @@
  * - post(): one balanced journal entry (validated here and again by the deferred je_balanced DB trigger, FIN-03).
  * - Standard postings (TRUST_ACCOUNTING.md "Standard postings") are builders over post().
  * - reverse(): a new entry with debits and credits swapped, referencing the original (BR-ST-12, FIN-08).
+ *   FIX-09: a reversal keeps the sub-ledgers in step with the GL, in the same transaction:
+ *   - each charge on a reversed 1200/1210 line gets the line's amount back on (or off) its outstanding balance; the
+ *     charge's own issuing entry (levy, penalty, sundry, fee) voids it, which needs it unpaid; a balance that would go
+ *     below zero or above the charge amount is refused (409 CHARGE_HAS_ALLOCATIONS: reverse its receipts first);
+ *   - a reversed receipt becomes 'reversed', and a bank line matched to it, or to the entry, goes back to unmatched
+ *     (refused when that bank line is in a closed month);
+ *   - supplier invoice and supplier payment entries are reversed through their own workflow, not here (409).
+ *   Manual journals cannot post to the lot receivable accounts 1200/1210 (422): those move only with charges,
+ *   receipts, owner credit and reversals, so a lot's ledger and its charges cannot drift apart.
  * - Periods are calendar months; a closed month rejects postings (je_period_open trigger, FIN-09). Closing needs a
  *   locked bank reconciliation for every trust account of the scheme for that month (SM-28).
  */
@@ -54,6 +63,12 @@ export interface EntryInput {
 
 /** Accounts on which a lot's balance is kept: receivables (DR) and owner credits (CR). */
 export const LOT_ACCOUNTS = ['1200', '1210', '2100'];
+/** Receivable accounts whose lines carry a charge (FIX-09). */
+export const RECEIVABLE_ACCOUNTS = ['1200', '1210'];
+/** Entries that issue a charge: reversing one voids that charge. */
+const CHARGE_SOURCES = new Set(['levy', 'penalty', 'sundry', 'fee']);
+/** Entries reversed through their own workflow (invoice and payment batch), never by a journal reversal. */
+const WORKFLOW_SOURCES = new Set(['supplier_invoice', 'supplier_payment']);
 
 export const periodOf = (date: string) => `${date.slice(0, 7)}-01`;
 
@@ -150,6 +165,18 @@ export class LedgerService {
     return id;
   }
 
+  /**
+   * POST /strata/journals: a manual entry. FIX-09: no line may touch the lot receivable accounts 1200/1210 (422
+   * RECEIVABLE_ACCOUNT); receivables move with charges, receipts, owner credit and reversals only.
+   */
+  postManual(input: Omit<EntryInput, 'sourceType' | 'sourceId' | 'reversalOf'>): Promise<string> {
+    const errors = input.lines.flatMap((l, i) =>
+      RECEIVABLE_ACCOUNTS.includes(l.accountCode) ? [{ path: `/lines/${i}/accountCode`, code: 'RECEIVABLE_ACCOUNT', message: `account ${l.accountCode} moves only with charges, receipts, owner credit and reversals; raise a charge or record a receipt instead` }] : [],
+    );
+    if (errors.length) throw Errors.validation(errors);
+    return this.post({ ...input, sourceType: 'manual' });
+  }
+
   // ---------------------------------------------------------------- standard postings
 
   /** Levy issued: DR 1200 (lot) / CR 4000 (fund). */
@@ -232,9 +259,25 @@ export class LedgerService {
 
   // ---------------------------------------------------------------- reversal
 
+  /**
+   * POST /strata/journals/{id}/reverse. FIX-09: supplier invoice and supplier payment entries are corrected through
+   * their invoice or payment batch (409 REVERSE_AT_SOURCE), so the invoice status and the ledger stay together.
+   */
+  async reverseByUser(entryId: string, date: string, memo?: string): Promise<string> {
+    const entry = await this.tx.selectFrom('strata.journal_entries').select('source_type').where('id', '=', entryId).executeTakeFirst();
+    if (!entry) throw Errors.notFound();
+    if (WORKFLOW_SOURCES.has(entry.source_type as string)) {
+      throw new AppError(409, 'REVERSE_AT_SOURCE', { detail: `A ${String(entry.source_type).replace('_', ' ')} entry is corrected through its invoice or payment batch, not by a journal reversal` });
+    }
+    return this.reverse(entryId, date, memo);
+  }
+
   /** Posts the mirror image of an entry, dated `date` (must be in an open period), referencing the original. */
   async reverse(entryId: string, date: string, memo?: string): Promise<string> {
     const tx = this.tx;
+    // Two reversals of one entry run one after the other, so both cannot pass the "already reversed" check (journal
+    // entries are append-only, so the row itself cannot be locked; a transaction advisory lock on its id is used).
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`journal-reversal:${entryId}`}, 0))`.execute(tx);
     const entry = await tx.selectFrom('strata.journal_entries').selectAll().where('id', '=', entryId).executeTakeFirst();
     if (!entry) throw Errors.notFound();
     if (entry.reversal_of) throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: 'A reversal cannot itself be reversed; post a new entry instead' });
@@ -248,24 +291,65 @@ export class LedgerService {
       .where('l.journal_entry_id', '=', entryId)
       .orderBy('l.id')
       .execute();
-    return this.post({
+    const reversalLines: LineInput[] = lines.map((l) => ({
+      accountCode: l.code,
+      fund: (l.fund as 'admin' | 'capital_works' | null) ?? undefined,
+      lotId: l.lot_id ?? undefined,
+      debtorContactId: l.debtor_contact_id ?? undefined,
+      supplierId: l.supplier_id ?? undefined,
+      chargeId: l.charge_id ?? undefined,
+      debitCents: Number(l.credit_cents) || undefined,
+      creditCents: Number(l.debit_cents) || undefined,
+    }));
+    const id = await this.post({
       schemeId: entry.scheme_id,
       entryDate: date,
       sourceType: 'reversal',
       sourceId: entryId,
       reversalOf: entryId,
       memo: memo ?? `Reversal of ${entry.memo ?? entry.source_type}`,
-      lines: lines.map((l) => ({
-        accountCode: l.code,
-        fund: (l.fund as 'admin' | 'capital_works' | null) ?? undefined,
-        lotId: l.lot_id ?? undefined,
-        debtorContactId: l.debtor_contact_id ?? undefined,
-        supplierId: l.supplier_id ?? undefined,
-        chargeId: l.charge_id ?? undefined,
-        debitCents: Number(l.credit_cents) || undefined,
-        creditCents: Number(l.debit_cents) || undefined,
-      })),
+      lines: reversalLines,
     });
+    await this.applyReversal(entry as Record<string, unknown>, reversalLines);
+    return id;
+  }
+
+  /** FIX-09: moves the charges, receipt and bank lines of a reversed entry with it (see the header). */
+  private async applyReversal(entry: Record<string, unknown>, reversalLines: LineInput[]) {
+    const tx = this.tx;
+    const delta = new Map<string, number>();
+    for (const l of reversalLines) {
+      if (!l.chargeId || !RECEIVABLE_ACCOUNTS.includes(l.accountCode)) continue;
+      delta.set(l.chargeId, (delta.get(l.chargeId) ?? 0) + (l.debitCents ?? 0) - (l.creditCents ?? 0));
+    }
+    // An issuing entry (one charge, or a whole levy run) voids every charge it raised.
+    const voids = CHARGE_SOURCES.has(entry.source_type as string);
+    for (const [chargeId, d] of delta) {
+      const c = await tx.selectFrom('strata.charges').select(['id', 'amount_cents', 'outstanding_cents', 'status']).where('id', '=', chargeId).forUpdate().executeTakeFirst();
+      if (!c) continue;
+      const amount = Number(c.amount_cents);
+      const next = Number(c.outstanding_cents) + d;
+      if (next < 0 || next > amount) {
+        throw new AppError(409, 'CHARGE_HAS_ALLOCATIONS', {
+          detail: next < 0 ? 'Part of this charge has been paid or credited; reverse those receipts first' : 'The reversal would raise the charge above its amount',
+          extensions: { chargeId, outstandingCents: Number(c.outstanding_cents), changeCents: d },
+        });
+      }
+      const status = voids ? 'void' : next === 0 ? 'paid' : next === amount ? 'issued' : 'part_paid';
+      if (voids && next !== 0) throw new AppError(409, 'CHARGE_HAS_ALLOCATIONS', { detail: 'Only an unpaid charge can be voided by reversing it', extensions: { chargeId } });
+      await tx.updateTable('strata.charges').set({ outstanding_cents: next, status }).where('id', '=', chargeId).execute();
+    }
+    const paymentId = entry.source_type === 'receipt' && entry.source_id ? (entry.source_id as string) : null;
+    if (paymentId) await tx.updateTable('strata.payments').set({ status: 'reversed' }).where('id', '=', paymentId).execute();
+    const matched = [entry.id as string, ...(paymentId ? [paymentId] : [])];
+    // A bank line in a closed (reconciled and locked) month cannot be re-matched, so its receipt cannot be reversed.
+    const lines = await tx.selectFrom('strata.bank_transactions').select(['id', 'txn_date']).where('matched_id', 'in', matched).execute();
+    for (const b of lines) {
+      const month = periodOf(dateOnly(b.txn_date)!);
+      const p = await tx.selectFrom('strata.periods').select('status').where('scheme_id', '=', entry.scheme_id as string).where('month', '=', month).executeTakeFirst();
+      if (p?.status === 'closed') throw new AppError(409, 'PERIOD_CLOSED', { detail: `The bank line for this entry is reconciled in the closed period ${month.slice(0, 7)}; post a correcting entry instead` });
+    }
+    await tx.updateTable('strata.bank_transactions').set({ status: 'unmatched', matched_type: null, matched_id: null, match_rule: null }).where('matched_id', 'in', matched).execute();
   }
 
   // ---------------------------------------------------------------- periods
