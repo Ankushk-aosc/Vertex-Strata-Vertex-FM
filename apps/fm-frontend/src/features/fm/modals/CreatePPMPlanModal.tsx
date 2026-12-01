@@ -1,78 +1,126 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X, Calendar } from 'lucide-react';
-import { type MaintenancePlan, type WOPriority } from '../../../types/fm';
-import { mockProperties } from '../../../lib/mockData';
+import { type WOPriority } from '../../../types/fm';
+import { problemText } from '../../../lib/apiClient';
+import { fetchPropertyOptions, type PropertyOption } from '../../../lib/fmApi';
+import { type ApiAsset, fetchAssets, TRADE_OPTIONS } from '../../../lib/fmRegistersApi';
+import { type ApiPlan, createPlan, type PlanTargetType } from '../../../lib/fmPpmApi';
 
 interface CreatePPMPlanModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (plan: Partial<MaintenancePlan>) => void;
+  /** Called with the plan the API created. */
+  onSubmit: (plan: ApiPlan) => void;
 }
 
-export const CreatePPMPlanModal: React.FC<CreatePPMPlanModalProps> = ({
-  isOpen,
-  onClose,
-  onSubmit,
-}) => {
-  const [propertyId, setPropertyId] = useState(mockProperties[0]?.id || '');
+type Frequency = 'MONTHLY' | 'QUARTERLY' | 'SEMI_ANNUAL' | 'ANNUAL';
+
+export function rruleOf(frequency: Frequency, dayOfMonth: number): string {
+  if (frequency === 'MONTHLY') return `FREQ=MONTHLY;BYMONTHDAY=${dayOfMonth}`;
+  if (frequency === 'QUARTERLY') return `FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=${dayOfMonth}`;
+  if (frequency === 'SEMI_ANNUAL') return `FREQ=MONTHLY;INTERVAL=6;BYMONTHDAY=${dayOfMonth}`;
+  return `FREQ=YEARLY;BYMONTHDAY=${dayOfMonth}`;
+}
+
+/** A preview of the next five dates for this pattern from today; the API computes the real schedule. */
+export function previewDates(frequency: Frequency, dayOfMonth: number, today = new Date()): string[] {
+  const step = frequency === 'MONTHLY' ? 1 : frequency === 'QUARTERLY' ? 3 : frequency === 'SEMI_ANNUAL' ? 6 : 12;
+  const y = today.getUTCFullYear();
+  const m = today.getUTCMonth() + (today.getUTCDate() > dayOfMonth ? 1 : 0);
+  return Array.from({ length: 5 }, (_, i) => new Date(Date.UTC(y, m + i * step, dayOfMonth)).toISOString().slice(0, 10));
+}
+
+export const CreatePPMPlanModal: React.FC<CreatePPMPlanModalProps> = ({ isOpen, onClose, onSubmit }) => {
+  const [properties, setProperties] = useState<PropertyOption[]>([]);
+  const [propertyId, setPropertyId] = useState('');
+  const [assets, setAssets] = useState<ApiAsset[]>([]);
+  const [targetType, setTargetType] = useState<PlanTargetType>('asset_type_at_property');
+  const [targetId, setTargetId] = useState('');
   const [name, setName] = useState('');
-  const [targetAssetType, setTargetAssetType] = useState('HVAC');
-  const [frequency, setFrequency] = useState<'MONTHLY' | 'QUARTERLY' | 'SEMI_ANNUAL' | 'ANNUAL'>('MONTHLY');
+  const [frequency, setFrequency] = useState<Frequency>('MONTHLY');
   const [dayOfMonth, setDayOfMonth] = useState(1);
   const [leadDays, setLeadDays] = useState(7);
   const [durationHours, setDurationHours] = useState(3.0);
-  const [trade] = useState('HVAC & Mechanical');
-  const [assigneeName] = useState('Airflow Systems Australia');
-  const [priority] = useState<WOPriority>('P2');
+  const [trade, setTrade] = useState(TRADE_OPTIONS[0]!.code);
+  const [priority, setPriority] = useState<WOPriority>('P3');
   const [statutory, setStatutory] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    fetchPropertyOptions()
+      .then((p) => {
+        if (!active) return;
+        setProperties(p);
+        setPropertyId((cur) => cur || p[0]?.id || '');
+      })
+      .catch((e) => active && setError(problemText(e, 'Properties could not be loaded.')));
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !propertyId) return;
+    let active = true;
+    setAssets([]);
+    setTargetId('');
+    fetchAssets({ propertyId, limit: 100 })
+      .then((r) => active && setAssets(r.data))
+      .catch((e) => active && setError(problemText(e, 'Assets could not be loaded.')));
+    return () => {
+      active = false;
+    };
+  }, [isOpen, propertyId]);
+
+  // Asset types present at the property (the API has no asset-type list), or the property's assets.
+  const targetOptions = useMemo(() => {
+    if (targetType === 'asset') return assets.map((a) => ({ id: a.id, label: `${a.code} — ${a.name}` }));
+    const types = new Map<string, string>();
+    for (const a of assets) types.set(a.assetTypeId, a.assetTypeName ?? a.assetTypeId);
+    return [...types].map(([id, label]) => ({ id, label })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [assets, targetType]);
+
+  useEffect(() => {
+    setTargetId((cur) => (targetOptions.some((o) => o.id === cur) ? cur : targetOptions[0]?.id ?? ''));
+  }, [targetOptions]);
 
   if (!isOpen) return null;
 
-  const selectedProperty = mockProperties.find((p) => p.id === propertyId);
+  const durationMinutes = Math.round(durationHours * 60);
+  const canSave = !!name.trim() && !!propertyId && !!targetId && durationMinutes >= 5 && durationMinutes <= 1440 && leadDays >= 0 && leadDays <= 90;
 
-  const getRRuleString = () => {
-    if (frequency === 'MONTHLY') return `FREQ=MONTHLY;BYMONTHDAY=${dayOfMonth}`;
-    if (frequency === 'QUARTERLY') return `FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=${dayOfMonth}`;
-    if (frequency === 'SEMI_ANNUAL') return `FREQ=MONTHLY;INTERVAL=6;BYMONTHDAY=${dayOfMonth}`;
-    return `FREQ=YEARLY;BYMONTHDAY=${dayOfMonth}`;
-  };
-
-  const getNextDates = () => {
-    const dates = [];
-    const d = new Date();
-    d.setDate(dayOfMonth);
-    const monthsStep = frequency === 'MONTHLY' ? 1 : frequency === 'QUARTERLY' ? 3 : frequency === 'SEMI_ANNUAL' ? 6 : 12;
-    for (let i = 1; i <= 5; i++) {
-      d.setMonth(d.getMonth() + monthsStep);
-      dates.push(d.toISOString().split('T')[0]);
-    }
-    return dates;
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-
-    const newPlan: Partial<MaintenancePlan> = {
-      id: `ppm-${Date.now().toString().slice(-4)}`,
-      propertyId,
-      propertyName: selectedProperty?.name || 'Managed Facility',
-      name,
-      targetAssetType,
-      rrule: getRRuleString(),
-      leadDays,
-      durationHours,
-      trade,
-      assigneeName,
-      priority,
-      statutory,
-      next5Dates: getNextDates(),
-      status: 'active',
-    };
-
-    onSubmit(newPlan);
-    onClose();
+    if (!canSave) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const plan = await createPlan({
+        name: name.trim(),
+        propertyId,
+        targetType,
+        targetId,
+        rrule: rruleOf(frequency, dayOfMonth),
+        leadDays,
+        durationMinutes,
+        trade,
+        priority,
+        isStatutory: statutory,
+      });
+      onSubmit(plan);
+      setName('');
+      onClose();
+    } catch (err) {
+      setError(problemText(err, 'The maintenance plan could not be saved.'));
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const field = 'w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#08294A]/60 backdrop-blur-sm p-4 overflow-y-auto">
@@ -95,50 +143,58 @@ export const CreatePPMPlanModal: React.FC<CreatePPMPlanModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ppm-property" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Property / Site *
               </label>
-              <select
-                value={propertyId}
-                onChange={(e) => setPropertyId(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              >
-                {mockProperties.map((p) => (
+              <select id="ppm-property" value={propertyId} onChange={(e) => setPropertyId(e.target.value)} className={field}>
+                {properties.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({p.code})
+                    {p.name}
+                    {p.code ? ` (${p.code})` : ''}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Target Asset Type *
+              <label htmlFor="ppm-target-type" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Plan Covers *
               </label>
-              <select
-                value={targetAssetType}
-                onChange={(e) => setTargetAssetType(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              >
-                <option value="HVAC">HVAC & Chiller Plant</option>
-                <option value="Lift">Vertical Transport (Lifts)</option>
-                <option value="Fire Safety">Fire Protection & Alarms</option>
-                <option value="Plumbing">Hydraulics & Pumps</option>
-                <option value="Electrical">Main Switchboard & RCDs</option>
+              <select id="ppm-target-type" value={targetType} onChange={(e) => setTargetType(e.target.value as PlanTargetType)} className={field}>
+                <option value="asset_type_at_property">Every asset of a type at this property</option>
+                <option value="asset">One asset</option>
               </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="ppm-target" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              {targetType === 'asset' ? 'Asset *' : 'Target Asset Type *'}
+            </label>
+            <select id="ppm-target" value={targetId} onChange={(e) => setTargetId(e.target.value)} className={field}>
+              {targetOptions.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            {propertyId && targetOptions.length === 0 && (
+              <p className="mt-1 text-[11px] text-amber-700">No assets are registered at this property yet, so there is nothing to plan for.</p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="ppm-name" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
               PPM Maintenance Plan Title *
             </label>
             <input
+              id="ppm-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Quarterly Chiller Tube Inspection & Descaling"
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
+              maxLength={200}
+              className={field}
               required
             />
           </div>
@@ -151,10 +207,11 @@ export const CreatePPMPlanModal: React.FC<CreatePPMPlanModalProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[10px] text-slate-500 mb-1">Frequency</label>
+                <label htmlFor="ppm-frequency" className="block text-[10px] text-slate-500 mb-1">Frequency</label>
                 <select
+                  id="ppm-frequency"
                   value={frequency}
-                  onChange={(e) => setFrequency(e.target.value as typeof frequency)}
+                  onChange={(e) => setFrequency(e.target.value as Frequency)}
                   className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
                 >
                   <option value="MONTHLY">Monthly</option>
@@ -165,28 +222,28 @@ export const CreatePPMPlanModal: React.FC<CreatePPMPlanModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 mb-1">Day of Month</label>
+                <label htmlFor="ppm-day" className="block text-[10px] text-slate-500 mb-1">Day of Month</label>
                 <input
+                  id="ppm-day"
                   type="number"
                   min="1"
                   max="28"
                   value={dayOfMonth}
-                  onChange={(e) => setDayOfMonth(parseInt(e.target.value || '1'))}
+                  onChange={(e) => setDayOfMonth(Math.min(28, Math.max(1, parseInt(e.target.value || '1'))))}
                   className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
                 />
               </div>
             </div>
 
             <div className="p-2 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 font-sans font-normal text-[11px] text-[#71849A]">
-              <span>RRULE: {getRRuleString()}</span>
+              <span>RRULE: {rruleOf(frequency, dayOfMonth)}</span>
             </div>
 
-            {/* Next 5 Dates Preview */}
             <div>
-              <span className="text-[10px] text-slate-500 block mb-1">Next 5 Scheduled Generation Dates:</span>
+              <span className="text-[10px] text-slate-500 block mb-1">Next 5 due dates (preview; the schedule is computed by Vertex when saved):</span>
               <div className="flex flex-wrap gap-1.5">
-                {getNextDates().map((d, idx) => (
-                  <span key={idx} className="px-2 py-0.5 rounded bg-emerald-50 text-[#71849A] dark:bg-emerald-950/40 dark:text-emerald-300 font-sans font-normal text-[11px]">
+                {previewDates(frequency, dayOfMonth).map((d) => (
+                  <span key={d} className="px-2 py-0.5 rounded bg-emerald-50 text-[#71849A] dark:bg-emerald-950/40 dark:text-emerald-300 font-sans font-normal text-[11px]">
                     {d}
                   </span>
                 ))}
@@ -196,29 +253,55 @@ export const CreatePPMPlanModal: React.FC<CreatePPMPlanModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="ppm-trade" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Trade</label>
+              <select id="ppm-trade" value={trade} onChange={(e) => setTrade(e.target.value)} className={field}>
+                {TRADE_OPTIONS.map((t) => (
+                  <option key={t.code} value={t.code}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="ppm-priority" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Priority</label>
+              <select id="ppm-priority" value={priority} onChange={(e) => setPriority(e.target.value as WOPriority)} className={field}>
+                {(['P1', 'P2', 'P3', 'P4'] as const).map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="ppm-lead" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Advance Lead Time (Days ahead of due date)
               </label>
               <input
+                id="ppm-lead"
                 type="number"
-                min="1"
-                max="30"
+                min="0"
+                max="90"
                 value={leadDays}
-                onChange={(e) => setLeadDays(parseInt(e.target.value || '7'))}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
+                onChange={(e) => setLeadDays(parseInt(e.target.value || '0'))}
+                className={field}
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Est. Duration (Hours)
+              <label htmlFor="ppm-duration" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Est. Duration (Hours, up to 24)
               </label>
               <input
+                id="ppm-duration"
                 type="number"
                 step="0.5"
                 min="0.5"
+                max="24"
                 value={durationHours}
-                onChange={(e) => setDurationHours(parseFloat(e.target.value || '2'))}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
+                onChange={(e) => setDurationHours(parseFloat(e.target.value || '0'))}
+                className={field}
               />
             </div>
           </div>
@@ -236,6 +319,12 @@ export const CreatePPMPlanModal: React.FC<CreatePPMPlanModalProps> = ({
             </label>
           </div>
 
+          {error && (
+            <p role="alert" className="p-2.5 rounded-lg border border-red-200 bg-red-50 text-[11px] text-red-700 font-medium">
+              {error}
+            </p>
+          )}
+
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
             <button
               type="button"
@@ -246,9 +335,10 @@ export const CreatePPMPlanModal: React.FC<CreatePPMPlanModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-[#00B5A4] hover:bg-[#008F87] text-white rounded-lg font-bold shadow-soft transition"
+              disabled={!canSave || saving}
+              className="px-5 py-2 bg-[#00B5A4] hover:bg-[#008F87] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg font-bold shadow-soft transition"
             >
-              Save Maintenance Plan
+              {saving ? 'Saving…' : 'Save Maintenance Plan'}
             </button>
           </div>
         </form>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useCallback, useState, useMemo, useRef } from 'react';
 import { Toast } from '../../components/ui/Toast';
 import { CalendarDays, RotateCcw, Clock, CheckCircle2, Calendar, AlertTriangle, BarChart3, Layers, ShieldCheck, X, Wrench, Flame } from 'lucide-react';
 import {
@@ -13,10 +13,11 @@ import {
   Area,
 } from 'recharts';
 import { cn } from '../../lib/utils';
-import { type MaintenancePlan } from '../../types/fm';
+import { type Planner52, plannerCells, plannerMonths, tradeNamesOf } from '../../lib/fmPpmApi';
 
 interface AnnualWorkloadHeatmapProps {
-  plans: MaintenancePlan[];
+  /** GET /fm/planner/52-week, or null while it loads or when it failed. */
+  planner: Planner52 | null;
 }
 
 export interface HeatmapCellData {
@@ -27,6 +28,7 @@ export interface HeatmapCellData {
   monthShort: string;
   quarter: string;
   hours: number;
+  /** upcoming = planned, in_progress = work order generated, delayed = skipped (an earlier job still open). */
   status: 'completed' | 'upcoming' | 'delayed' | 'in_progress' | 'none';
   planName: string;
   contractor: string;
@@ -34,35 +36,22 @@ export interface HeatmapCellData {
   priority: string;
 }
 
-export const MONTH_DATA = [
-  { id: 1, name: 'January', short: 'Jan', span: 4, weeks: [1, 2, 3, 4], quarter: 'Q1' },
-  { id: 2, name: 'February', short: 'Feb', span: 4, weeks: [5, 6, 7, 8], quarter: 'Q1' },
-  { id: 3, name: 'March', short: 'Mar', span: 5, weeks: [9, 10, 11, 12, 13], quarter: 'Q1' },
-  { id: 4, name: 'April', short: 'Apr', span: 4, weeks: [14, 15, 16, 17], quarter: 'Q2' },
-  { id: 5, name: 'May', short: 'May', span: 4, weeks: [18, 19, 20, 21], quarter: 'Q2' },
-  { id: 6, name: 'June', short: 'Jun', span: 5, weeks: [22, 23, 24, 25, 26], quarter: 'Q2' },
-  { id: 7, name: 'July', short: 'Jul', span: 4, weeks: [27, 28, 29, 30], quarter: 'Q3' },
-  { id: 8, name: 'August', short: 'Aug', span: 5, weeks: [31, 32, 33, 34, 35], quarter: 'Q3' },
-  { id: 9, name: 'September', short: 'Sep', span: 4, weeks: [36, 37, 38, 39], quarter: 'Q3' },
-  { id: 10, name: 'October', short: 'Oct', span: 4, weeks: [40, 41, 42, 43], quarter: 'Q4' },
-  { id: 11, name: 'November', short: 'Nov', span: 5, weeks: [44, 45, 46, 47, 48], quarter: 'Q4' },
-  { id: 12, name: 'December', short: 'Dec', span: 4, weeks: [49, 50, 51, 52], quarter: 'Q4' },
-];
+const STATUS_TEXT: Record<HeatmapCellData['status'], string> = {
+  completed: 'Completed',
+  upcoming: 'Planned',
+  in_progress: 'Work order generated',
+  delayed: 'Skipped (earlier job open)',
+  none: 'Nothing planned',
+};
 
-export const ALL_TRADES = [
-  'Vertical Transport',
-  'HVAC & Mechanical',
-  'Fire Safety',
-  'Hydraulics & Plumbing',
-  'Electrical & Automation',
-  'Security & Access Control',
-];
+/** The planner window starts today, so its first week is the current week. */
+const CURRENT_WEEK = 1;
 
-const CURRENT_WEEK = 47; // Late November 2026
-
-export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ plans }) => {
+export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ planner }) => {
   // Filters State
-  const [selectedYear] = useState<string>('2026');
+  // Months, trades and cells of the API's 52-week window (weeks 1..52 = weekIndex 0..51).
+  const MONTH_DATA = useMemo(() => plannerMonths(planner), [planner]);
+  const ALL_TRADES = useMemo(() => tradeNamesOf(planner), [planner]);
   const [selectedTrade, setSelectedTrade] = useState<string>('all');
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
   const [selectedQuarter, setSelectedQuarter] = useState<string>('all');
@@ -82,104 +71,26 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   // Month lookup helper
-  const getMonthForWeek = (w: number) => {
-    return MONTH_DATA.find((m) => m.weeks.includes(w)) || MONTH_DATA[0];
-  };
+  const getMonthForWeek = useCallback(
+    (w: number) => MONTH_DATA.find((m) => m.weeks.includes(w)) ?? MONTH_DATA[0] ?? { id: 0, name: '', short: '', span: 0, weeks: [], quarter: '' },
+    [MONTH_DATA],
+  );
 
-  // Build the complete 52-week x 6-trade deterministic workload matrix
-  const fullWorkloadMatrix = useMemo(() => {
-    const matrix: Record<string, Record<number, HeatmapCellData>> = {};
-
-    ALL_TRADES.forEach((trade, tIdx) => {
-      matrix[trade] = {};
-      const matchedPlans = plans.filter((p) =>
-        p.trade.toLowerCase().includes(trade.toLowerCase().split(' ')[0])
-      );
-      const basePlan = matchedPlans[0];
-
-      for (let w = 1; w <= 52; w++) {
-        const m = getMonthForWeek(w);
-        const isScheduled =
-          (w + tIdx * 2) % (tIdx === 0 ? 4 : tIdx === 1 ? 5 : tIdx === 2 ? 6 : tIdx === 3 ? 7 : 8) === 0;
-
-        let hours = 0;
-        let planName = 'No scheduled maintenance';
-        const contractor = basePlan?.assigneeName || 'Primary Facilities Contractor';
-        let statutory = basePlan?.statutory ?? false;
-        let priority = basePlan?.priority || 'P3';
-
-        if (isScheduled) {
-          // Peak weeks: 14+ hrs (Very High Workload - Deep Purple)
-          const isPeak = w % 12 === 0 || (tIdx === 0 && w === 24) || (tIdx === 2 && w === 48);
-          // High weeks: 9-11 hrs (High Workload - Dark Blue)
-          const isHigh = !isPeak && (w % 6 === 0 || (tIdx === 1 && w === 22));
-          // Moderate weeks: 5-8 hrs (Medium Workload - Medium Blue)
-          const isModerate = !isPeak && !isHigh && ((w + tIdx) % 4 === 0 || w % 5 === 0);
-
-          if (isPeak) {
-            hours = 14.5;
-            planName = `${trade} Statutory Annual Overhaul & Certifications`;
-            statutory = true;
-            priority = 'P1';
-          } else if (isHigh) {
-            hours = 9.5;
-            planName = `${trade} Major Quarterly Service & Safety Audit`;
-            statutory = true;
-            priority = 'P2';
-          } else if (isModerate) {
-            hours = 6.0;
-            planName = `${trade} Preventative Maintenance & Component Check`;
-          } else {
-            hours = 3.0; // 1-4 hrs (Low Workload - Light Blue)
-            planName = `${trade} Routine Bi-Weekly Inspection`;
-          }
-        }
-
-        // Determine Status based on timeline
-        let status: HeatmapCellData['status'] = 'none';
-        if (hours > 0) {
-          if (w < CURRENT_WEEK) {
-            // A few historical jobs marked delayed for realism
-            status = (w === 44 && tIdx === 3) || (w === 45 && tIdx === 1) ? 'delayed' : 'completed';
-          } else if (w === CURRENT_WEEK) {
-            status = 'in_progress';
-          } else {
-            status = 'upcoming';
-          }
-        }
-
-        matrix[trade][w] = {
-          trade,
-          tIdx,
-          week: w,
-          monthName: m.name,
-          monthShort: m.short,
-          quarter: m.quarter,
-          hours,
-          status,
-          planName,
-          contractor,
-          statutory,
-          priority,
-        };
-      }
-    });
-
-    return matrix;
-  }, [plans]);
+  // The 52-week x trade matrix from the planner's occurrences.
+  const fullWorkloadMatrix = useMemo(() => plannerCells(planner, MONTH_DATA, ALL_TRADES), [planner, MONTH_DATA, ALL_TRADES]);
 
   // Filtered Trades & Weeks
   const displayedTrades = useMemo(() => {
     if (selectedTrade === 'all') return ALL_TRADES;
     return ALL_TRADES.filter((t) => t === selectedTrade);
-  }, [selectedTrade]);
+  }, [selectedTrade, ALL_TRADES]);
 
   const displayedWeeks = useMemo(() => {
     let list = Array.from({ length: 52 }, (_, i) => i + 1);
 
     if (zoomLevel === 'compact') {
-      // In compact mode, show the 26-week active operating schedule (Weeks 27-52, covering Q3 & Q4 including current week W47)
-      list = list.slice(26, 52);
+      // In compact mode, show the next 26 weeks.
+      list = list.slice(0, 26);
     }
 
     if (selectedQuarter !== 'all') {
@@ -196,7 +107,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
     }
 
     return list;
-  }, [selectedQuarter, selectedMonth, zoomLevel]);
+  }, [selectedQuarter, selectedMonth, zoomLevel, MONTH_DATA]);
 
   // Dynamic KPI Calculations based on active dataset
   const kpis = useMemo(() => {
@@ -218,8 +129,8 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
         totalPlansCount++;
         weeklyTotals[w] = (weeklyTotals[w] || 0) + cell.hours;
 
-        if (cell.status === 'completed') completedCount++;
-        if (cell.status === 'upcoming' || cell.status === 'in_progress') upcomingCount++;
+        if (cell.status === 'in_progress') completedCount++;
+        if (cell.status === 'upcoming') upcomingCount++;
         if (cell.status === 'delayed') delayedCount++;
       });
     });
@@ -253,7 +164,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
         hours: Math.round(totalHours),
       };
     });
-  }, [fullWorkloadMatrix, displayedTrades]);
+  }, [fullWorkloadMatrix, displayedTrades, MONTH_DATA]);
 
   // Analytics: Trade Comparison Data
   const tradeComparisonData = useMemo(() => {
@@ -273,7 +184,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
         occurrences: scheduledCount,
       };
     }).sort((a, b) => b.hours - a.hours);
-  }, [fullWorkloadMatrix, displayedWeeks]);
+  }, [fullWorkloadMatrix, displayedWeeks, ALL_TRADES]);
 
   // Analytics: Weekly Workload Trend Line Data (52 weeks)
   const weeklyTrendData = useMemo(() => {
@@ -287,7 +198,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
         week: `W${w}`,
         weekNum: w,
         hours: Math.round(hours),
-        capacity: 28, // Standard team workload threshold
+        capacity: 28, // reference line only: 28 h/week (default used, not signed off)
       };
     });
   }, [fullWorkloadMatrix, displayedTrades]);
@@ -321,7 +232,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
       })
       .sort((a, b) => b.hours - a.hours)
       .slice(0, 5);
-  }, [fullWorkloadMatrix]);
+  }, [fullWorkloadMatrix, ALL_TRADES, getMonthForWeek]);
 
   // Reset Filters Handler
   const handleResetFilters = () => {
@@ -365,7 +276,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
         container.scrollTo({ left: Math.max(0, scrollPosition), behavior: 'smooth' });
       }
       setHighlightedWeek(CURRENT_WEEK);
-      setToastMessage(`Navigated to Current Week (W${CURRENT_WEEK} - Late November 2026)`);
+      setToastMessage(`Navigated to the current week (W${CURRENT_WEEK}, from ${planner?.from ?? 'today'})`);
       setTimeout(() => setHighlightedWeek(null), 3000);
     }, 60);
   };
@@ -440,12 +351,9 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
               <span className="w-1.5 h-4 bg-[#00B5A4] rounded-full inline-block shrink-0 shadow-[0_0_6px_rgba(0,181,164,0.4)]" />
               <h1 className="text-lg sm:text-xl font-black text-[#102747] tracking-tight font-sans flex items-center gap-2">
                 Annual Trade Discipline Workload Overview
-                <span className="px-2 py-0.5 rounded-md text-xs font-black bg-amber-100 text-amber-800 border border-amber-300">
-                  DEMO
-                </span>
               </h1>
               <span className="ml-2 px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#E6F8F6] text-[#008F87] border border-[#00B5A4]/30">
-                {selectedYear} Calendar Year
+                {planner ? `${planner.from} to ${planner.to}` : '52 weeks'}
               </span>
             </div>
             <p className="text-xs text-[#71849A] font-medium mt-1 pl-4">
@@ -463,7 +371,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
                   'px-2.5 py-1 rounded-md text-[11px] font-bold transition cursor-pointer',
                   zoomLevel === 'compact' ? 'bg-[#00B5A4] text-white shadow-2xs' : 'text-[#334B68] hover:text-[#102747]'
                 )}
-                title="Compact 26-Week Active Schedule"
+                title="The next 26 weeks"
               >
                 Compact
               </button>
@@ -512,7 +420,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
               onChange={(e) => setSelectedTrade(e.target.value)}
               className="w-full bg-[#F4F8FC] border border-[#CBD5E1] rounded-lg px-2.5 py-1.5 text-xs text-[#102747] font-semibold focus:outline-hidden focus:ring-1 focus:ring-[#00B5A4] cursor-pointer"
             >
-              <option value="all">All Trade Disciplines (6)</option>
+              <option value="all">All Trade Disciplines ({ALL_TRADES.length})</option>
               {ALL_TRADES.map((t) => (
                 <option key={t} value={t}>
                   {t}
@@ -529,11 +437,12 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
               onChange={(e) => setSelectedQuarter(e.target.value)}
               className="w-full bg-[#F4F8FC] border border-[#CBD5E1] rounded-lg px-2.5 py-1.5 text-xs text-[#102747] font-semibold focus:outline-hidden focus:ring-1 focus:ring-[#00B5A4] cursor-pointer"
             >
-              <option value="all">All Quarters (Q1–Q4)</option>
-              <option value="Q1">Q1 (Weeks 1–13)</option>
-              <option value="Q2">Q2 (Weeks 14–26)</option>
-              <option value="Q3">Q3 (Weeks 27–39)</option>
-              <option value="Q4">Q4 (Weeks 40–52)</option>
+              <option value="all">All Quarters</option>
+              {['Q1', 'Q2', 'Q3', 'Q4'].map((q) => (
+                <option key={q} value={q}>
+                  {q} ({MONTH_DATA.filter((m) => m.quarter === q).map((m) => m.short).join(', ') || 'no weeks'})
+                </option>
+              ))}
             </select>
           </div>
 
@@ -545,7 +454,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
               onChange={(e) => setSelectedMonth(e.target.value)}
               className="w-full bg-[#F4F8FC] border border-[#CBD5E1] rounded-lg px-2.5 py-1.5 text-xs text-[#102747] font-semibold focus:outline-hidden focus:ring-1 focus:ring-[#00B5A4] cursor-pointer"
             >
-              <option value="all">All Months (Jan–Dec)</option>
+              <option value="all">All Months</option>
               {MONTH_DATA.map((m) => (
                 <option key={m.name} value={m.name}>
                   {m.name} ({m.span} Weeks)
@@ -563,9 +472,9 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
               className="w-full bg-[#F4F8FC] border border-[#CBD5E1] rounded-lg px-2.5 py-1.5 text-xs text-[#102747] font-semibold focus:outline-hidden focus:ring-1 focus:ring-[#00B5A4] cursor-pointer"
             >
               <option value="all">All Plan Statuses</option>
-              <option value="completed">Completed (YTD)</option>
-              <option value="upcoming">Upcoming</option>
-              <option value="delayed">Delayed / Overdue</option>
+              <option value="upcoming">Planned</option>
+              <option value="in_progress">Work order generated</option>
+              <option value="delayed">Skipped (earlier job open)</option>
             </select>
           </div>
 
@@ -591,7 +500,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
             <Layers className="w-4 h-4 text-[#008F87]" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-[#102747]">{kpis.totalTrades}</div>
-          <div className="text-[10px] text-[#71849A] font-medium mt-1">Core FM disciplines</div>
+          <div className="text-[10px] text-[#71849A] font-medium mt-1">Trades with planned work</div>
         </div>
 
         {/* Card 2: Total Plans */}
@@ -607,11 +516,11 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
         {/* Card 3: Completed Plans */}
         <div className="bg-white rounded-xl border border-[#E5EEF5] p-3.5 shadow-[0_2px_8px_rgba(8,41,74,0.03)] hover:shadow-md transition">
           <div className="flex items-center justify-between text-[#008F87] mb-1.5">
-            <span className="text-[13px] font-bold uppercase tracking-wider">Completed</span>
+            <span className="text-[13px] font-bold uppercase tracking-wider">Generated</span>
             <CheckCircle2 className="w-4 h-4 text-[#008F87]" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-[#102747]">{kpis.completedPlans}</div>
-          <div className="text-[10px] text-[#71849A] font-medium mt-1">YTD verified closed</div>
+          <div className="text-[10px] text-[#71849A] font-medium mt-1">Work orders created</div>
         </div>
 
         {/* Card 4: Upcoming Plans */}
@@ -621,17 +530,17 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
             <Clock className="w-4 h-4 text-[#008F87]" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-[#102747]">{kpis.upcomingPlans}</div>
-          <div className="text-[10px] text-[#71849A] font-medium mt-1">W{CURRENT_WEEK} to W52 dispatches</div>
+          <div className="text-[10px] text-[#71849A] font-medium mt-1">Planned, not yet generated</div>
         </div>
 
         {/* Card 5: Delayed Plans */}
         <div className="bg-white rounded-xl border border-[#E5EEF5] p-3.5 shadow-[0_2px_8px_rgba(8,41,74,0.03)] hover:shadow-md transition">
           <div className="flex items-center justify-between text-[#008F87] mb-1.5">
-            <span className="text-[13px] font-bold uppercase tracking-wider">Delayed</span>
+            <span className="text-[13px] font-bold uppercase tracking-wider">Skipped</span>
             <AlertTriangle className="w-4 h-4 text-[#008F87]" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-[#102747]">{kpis.delayedPlans}</div>
-          <div className="text-[10px] text-[#71849A] font-medium mt-1">Requires triage action</div>
+          <div className="text-[10px] text-[#71849A] font-medium mt-1">Earlier job still open</div>
         </div>
 
         {/* Card 6: High Workload Weeks */}
@@ -869,7 +778,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
                     hoveredCell.cell.status === 'delayed' && 'bg-rose-500/20 text-rose-300'
                   )}
                 >
-                  {hoveredCell.cell.status}
+                  {STATUS_TEXT[hoveredCell.cell.status]}
                 </span>
               </div>
             </div>
@@ -895,7 +804,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
                     {selectedCell.trade} — Week {selectedCell.week} Plan
                   </h3>
                   <span className="text-xs text-[#71849A] font-medium">
-                    {selectedCell.monthName} 2026 ({selectedCell.quarter})
+                    {selectedCell.monthName} ({selectedCell.quarter})
                   </span>
                 </div>
               </div>
@@ -955,7 +864,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
                         selectedCell.status === 'delayed' && 'bg-rose-100 text-rose-800'
                       )}
                     >
-                      {selectedCell.status}
+                      {STATUS_TEXT[selectedCell.status]}
                     </span>
                   </div>
                 </div>
@@ -1047,7 +956,7 @@ export const AnnualWorkloadHeatmap: React.FC<AnnualWorkloadHeatmapProps> = ({ pl
                 Weekly Workload Trend Line (W1–W52)
               </h3>
               <p className="text-[11px] text-[#71849A]">
-                52-week capacity curve versus team standard threshold (28h)
+                52-week planned hours against a 28 h reference line
               </p>
             </div>
             <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
