@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, Search, X, ChevronDown, ChevronRight } from 'lucide-react';
 import { MoneyText } from '../../components/common/MoneyText';
 import { StatusBadge, type StatusFamily } from '../../components/common/StatusBadge';
-import { apiErrorMessage, fetchSchemes, type ApiSchemeItem } from '../../services/api/vertexApi';
+import { apiErrorMessage, apiWriteErrorMessage, fetchSchemes, type ApiSchemeItem } from '../../services/api/vertexApi';
+import { lockReconciliation } from '../../services/api/strataFinanceWrites';
+import { BankLinesPanel, ImportStatementModal, PostJournalModal, RecordReceiptModal, ReverseJournalModal, RunLevyModal } from './StrataFinanceActions';
 import {
   accountText,
   type BankAccount,
@@ -26,34 +28,33 @@ import {
 
 export type LiveFinanceTab = 'receipts' | 'levies' | 'bank-rec' | 'gl';
 
-const HEAD: Record<LiveFinanceTab, { title: string; description: string; action: string; actionNote: string }> = {
+const HEAD: Record<LiveFinanceTab, { title: string; description: string; action: string }> = {
   receipts: {
     title: 'Receipts & Payments Register',
     description: 'Owner payments received for the scheme, how much of each is allocated to levy charges, and any owner credit left over.',
     action: 'Record Receipt',
-    actionNote: 'Recording receipts from this screen is the next step of the finance wiring; it is not connected yet.',
   },
   levies: {
     title: 'Levy Schedules & Assessment Runs',
     description: 'Levy runs raised from the approved budget: charges, amount charged and still outstanding, and the notice issued to each lot.',
-    action: 'Run Levy Calculation',
-    actionNote: 'Running a levy from this screen is the next step of the finance wiring; it is not connected yet.',
+    action: 'Run Levy',
   },
   'bank-rec': {
     title: 'Trust Bank Reconciliation',
-    description: 'Monthly reconciliations of each trust bank account: statement balance, ledger movement, outstanding deposits and lock status.',
+    description: 'Import statements, match each line to a receipt or lot, reconcile the month and lock it once it balances.',
     action: 'Import Statement',
-    actionNote: 'Statement import and reconciling from this screen come in a later step; they are not connected yet.',
   },
   gl: {
     title: 'Trust General Ledger & Double-Entry Journals',
     description: 'Posted journals of the scheme (levies, receipts, invoices, manual entries) and the trial balance.',
     action: 'Post General Journal',
-    actionNote: 'Posting journals from this screen is the next step of the finance wiring; it is not connected yet.',
   },
 };
 
-const RECEIPT_FAMILY: Record<string, StatusFamily> = { succeeded: 'done', reconciled: 'done', pending: 'warning', failed: 'error', refunded: 'info' };
+/** Entries corrected through their own workflow (supplier invoice and payment batch), not by a journal reversal. */
+const NOT_REVERSIBLE = new Set(['supplier_invoice', 'supplier_payment', 'reversal']);
+
+const RECEIPT_FAMILY: Record<string, StatusFamily> = { succeeded: 'done', reconciled: 'done', pending: 'warning', failed: 'error', refunded: 'info', reversed: 'warning' };
 const REC_FAMILY: Record<string, StatusFamily> = { locked: 'done', balanced: 'active', draft: 'draft' };
 
 const th = 'py-2.5 px-3 text-left text-[11px] font-bold uppercase tracking-wider text-[#102747] whitespace-nowrap';
@@ -87,6 +88,12 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
   const [accountId, setAccountId] = useState('');
   const [recs, setRecs] = useState<Reconciliation[]>([]);
+  const [modal, setModal] = useState<'action' | null>(null);
+  const [reversing, setReversing] = useState<JournalEntrySummary | null>(null);
+  const [bankReload, setBankReload] = useState(0);
+  const [recsTick, setRecsTick] = useState(0);
+  const [lockError, setLockError] = useState<string | null>(null);
+  const [locking, setLocking] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -164,7 +171,28 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
     return () => {
       active = false;
     };
-  }, [tab, accountId]);
+  }, [tab, accountId, recsTick]);
+
+  /** After a write: reload the list (and, on the bank tab, the lines and reconciliations). */
+  const afterWrite = () => {
+    void load(false);
+    setBankReload((n) => n + 1);
+    setRecsTick((n) => n + 1);
+  };
+
+  const lock = async (id: string) => {
+    if (!window.confirm('Lock this reconciliation? The month is then closed to postings once every trust account of the scheme is locked.')) return;
+    setLocking(id);
+    setLockError(null);
+    try {
+      await lockReconciliation(id);
+      afterWrite();
+    } catch (e) {
+      setLockError(apiWriteErrorMessage(e, 'The reconciliation could not be locked.'));
+    } finally {
+      setLocking(null);
+    }
+  };
 
   const toggleRun = async (runId: string) => {
     if (openRun === runId) {
@@ -207,9 +235,9 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
           </div>
           <button
             type="button"
-            disabled
-            title={head.actionNote}
-            className="bg-[#00B5A4] text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs flex items-center gap-2 shrink-0 opacity-50 cursor-not-allowed"
+            disabled={!schemeId || (tab === 'bank-rec' && !accountId)}
+            onClick={() => setModal('action')}
+            className="bg-[#00B5A4] hover:bg-[#009B8C] text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-xs flex items-center gap-2 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4" />
             <span>{head.action}</span>
@@ -345,6 +373,7 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
                   <th className={th}>Lines</th>
                   <th className={th}>Total Amount</th>
                   <th className={th}>Status</th>
+                  <th className={th}>Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5FA]">
@@ -365,6 +394,13 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
                         <StatusBadge status="Reversed" family="warning" />
                       ) : (
                         <StatusBadge status="Posted" family="done" />
+                      )}
+                    </td>
+                    <td className={td}>
+                      {!j.reversed && !j.reversalOf && !NOT_REVERSIBLE.has(j.sourceType) && (
+                        <button type="button" onClick={() => setReversing(j)} className="px-2 py-1 rounded-lg border border-[#D5E5F2] bg-white hover:bg-[#F4F8FC] text-[#102747] font-bold text-[11px]">
+                          Reverse
+                        </button>
                       )}
                     </td>
                   </tr>
@@ -464,6 +500,7 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
                   <th className={th}>Outstanding Deposits</th>
                   <th className={th}>Locked</th>
                   <th className={th}>Status</th>
+                  <th className={th}>Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F0F5FA]">
@@ -483,6 +520,13 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
                     <td className={td}>
                       <StatusBadge status={r.status} family={REC_FAMILY[r.status] ?? 'info'} />
                     </td>
+                    <td className={td}>
+                      {r.status === 'balanced' && (
+                        <button type="button" disabled={locking === r.id} onClick={() => void lock(r.id)} className="px-2 py-1 rounded-lg border border-[#D5E5F2] bg-white hover:bg-[#F4F8FC] text-[#102747] font-bold text-[11px] disabled:opacity-50">
+                          Lock
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -490,6 +534,11 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
           )}
         </div>
 
+        {lockError && (
+          <p role="alert" className="mt-3 p-3 rounded-xl border border-red-200 bg-red-50 text-xs text-red-700 font-medium">
+            {lockError}
+          </p>
+        )}
         {!loading && !error && schemeId && count === 0 && (
           <p role="status" className="text-xs text-[#334B68] font-medium pt-3">
             {tab === 'bank-rec' && accounts.length === 0
@@ -513,6 +562,14 @@ export const StrataFinanceLive: React.FC<{ tab: LiveFinanceTab }> = ({ tab }) =>
           </div>
         )}
       </div>
+
+      {tab === 'bank-rec' && schemeId && accountId && <BankLinesPanel schemeId={schemeId} accountId={accountId} reloadToken={bankReload} onChanged={() => setRecsTick((n) => n + 1)} />}
+
+      {modal && schemeId && tab === 'receipts' && <RecordReceiptModal schemeId={schemeId} onClose={() => setModal(null)} onDone={afterWrite} />}
+      {modal && schemeId && tab === 'levies' && <RunLevyModal schemeId={schemeId} ranDates={levyRuns.map((r) => r.periodDueDate)} onClose={() => setModal(null)} onDone={afterWrite} />}
+      {modal && schemeId && tab === 'gl' && <PostJournalModal schemeId={schemeId} onClose={() => setModal(null)} onDone={afterWrite} />}
+      {modal && accountId && tab === 'bank-rec' && <ImportStatementModal accountId={accountId} onClose={() => setModal(null)} onDone={afterWrite} />}
+      {reversing && <ReverseJournalModal entry={reversing} onClose={() => setReversing(null)} onDone={afterWrite} />}
 
       {tab === 'gl' && (
         <div className="bg-white rounded-xl border border-[#E5EEF5] p-5 shadow-[0_1px_3px_rgba(8,41,74,0.03)]">
