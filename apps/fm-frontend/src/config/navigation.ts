@@ -70,12 +70,11 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     defaultTo: '/app/fm/properties',
     icon: Building2,
     description: 'Manage multi-site properties, physical equipment registry, and long-term lifecycle forecasting.',
-    isDemo: true,
     subModules: [
       { name: 'Properties & Sites', to: '/app/fm/properties', icon: Building2 },
-      { name: 'Location Tree', to: '/app/fm/locations', icon: FolderTree, isDemo: true },
+      { name: 'Location Tree', to: '/app/fm/locations', icon: FolderTree },
       { name: 'Asset Register', to: '/app/fm/assets', icon: Layers },
-      { name: 'Lifecycle Planner', to: '/app/fm/lifecycle', icon: Activity, isDemo: true },
+      { name: 'Lifecycle Planner', to: '/app/fm/lifecycle', icon: Activity },
     ],
   },
   {

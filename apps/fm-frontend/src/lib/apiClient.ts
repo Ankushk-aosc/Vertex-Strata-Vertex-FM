@@ -128,3 +128,20 @@ export function problemText(e: unknown, fallback: string): string {
   }
   return 'The Vertex API could not be reached. Check your connection and try again.';
 }
+
+/** A file the API returns (e.g. a CSV export), with the same auth and error handling as the JSON calls. */
+export async function apiDownload(path: string, query?: Record<string, string | number | undefined>): Promise<Blob> {
+  const url = buildUrl(path, query);
+  const res = await fetch(url, { headers: await buildHeaders(false) });
+  if (!res.ok) {
+    let errBody: { detail?: string; title?: string; code?: string } = {};
+    try {
+      errBody = await res.json();
+    } catch {
+      errBody = { detail: res.statusText };
+    }
+    if (res.status === 401) await onUnauthenticated();
+    throw new ApiProblemError(res.status, errBody);
+  }
+  return res.blob();
+}
