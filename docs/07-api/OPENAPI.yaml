@@ -3835,6 +3835,94 @@ paths:
         '403': {description: No strata.report.run}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/ValidationError'}
+  /strata/schemes/{id}/term-deposits:
+    get:
+      tags: [Strata]
+      x-permission: strata.ledger.read
+      summary: Term deposits of a scheme (TD-01)
+      parameters:
+        - {$ref: '#/components/parameters/Id'}
+        - {name: status, in: query, schema: {type: string, enum: [active, matured]}}
+      responses:
+        '200':
+          description: Deposits, soonest maturity first, with active totals
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, totals]
+                properties:
+                  data: {type: array, items: {$ref: '#/components/schemas/TermDeposit'}}
+                  totals:
+                    type: object
+                    required: [activePrincipal, expectedInterest]
+                    properties: {activePrincipal: {$ref: '#/components/schemas/Money'}, expectedInterest: {$ref: '#/components/schemas/Money'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [Strata]
+      x-permission: strata.journal.post
+      summary: Place a term deposit (posts DR 1010 / CR 1000 on the fund; refused when trust cash is short)
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fund, bank, accountRef, principal, rateBps, placedOn, maturesOn]
+              properties:
+                fund: {type: string, enum: [admin, capital_works]}
+                bank: {type: string, maxLength: 100}
+                accountRef: {type: string, maxLength: 60}
+                principal: {type: object, additionalProperties: false, required: [amountCents], properties: {amountCents: {type: integer, minimum: 1}, currency: {type: string}}}
+                rateBps: {type: integer, minimum: 0, maximum: 5000, description: Annual rate in basis points (4.85 % = 485)}
+                placedOn: {type: string, format: date}
+                maturesOn: {type: string, format: date}
+                notes: {type: string, maxLength: 1000}
+      responses:
+        '201': {description: Placed, content: {application/json: {schema: {$ref: '#/components/schemas/TermDeposit'}}}}
+        '409': {description: PERIOD_CLOSED, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/term-deposits/{id}:
+    get:
+      tags: [Strata]
+      x-permission: strata.ledger.read
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Term deposit, content: {application/json: {schema: {$ref: '#/components/schemas/TermDeposit'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /strata/term-deposits/{id}/mature:
+    post:
+      tags: [Strata]
+      x-permission: strata.journal.post
+      summary: Mature a deposit (posts DR 1000 principal + interest / CR 1010 principal / CR 4100 interest)
+      parameters: [{$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [maturedOn, interest]
+              properties:
+                maturedOn: {type: string, format: date}
+                interest: {type: object, additionalProperties: false, required: [amountCents], properties: {amountCents: {type: integer, minimum: 0}, currency: {type: string}}}
+      responses:
+        '200': {description: Matured, content: {application/json: {schema: {$ref: '#/components/schemas/TermDeposit'}}}}
+        '409': {description: Already matured or PERIOD_CLOSED, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
   /strata/journals:
     post:
       tags: [Strata]
@@ -6310,6 +6398,157 @@ paths:
                   - sla
                   - todayPlanned
                   - complianceAlerts
+  /fm/inspection-templates:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.read
+      summary: Inspection templates (FX-07)
+      responses:
+        '200':
+          description: Templates
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/InspectionTemplate'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [FM]
+      x-permission: fm.maintenanceplan.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, items]
+              properties:
+                name: {type: string, maxLength: 200}
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: {type: object, additionalProperties: false, required: [label], properties: {label: {type: string, maxLength: 200}, critical: {type: boolean}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/InspectionTemplate'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /fm/inspections:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.read
+      parameters:
+        - {name: outcome, in: query, schema: {type: string, enum: [pass, fail, open]}}
+        - {name: propertyId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Inspections whose work order is in reach (newest first, up to 200)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: {data: {type: array, items: {$ref: '#/components/schemas/Inspection'}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [FM]
+      x-permission: fm.workorder.manage
+      summary: Create an inspection (a work order of type inspection with a template)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [propertyId, templateId]
+              properties:
+                propertyId: {type: string, format: uuid}
+                locationId: {type: string, format: uuid}
+                assetId: {type: string, format: uuid}
+                templateId: {type: string, format: uuid}
+                priority: {type: string, enum: [P1, P2, P3, P4]}
+                description: {type: string, maxLength: 4000}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Inspection'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /fm/inspections/{id}:
+    get:
+      tags: [FM]
+      x-permission: fm.workorder.read
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Inspection, content: {application/json: {schema: {$ref: '#/components/schemas/Inspection'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /fm/inspections/{id}/results:
+    post:
+      tags: [FM]
+      x-permission: fm.workorder.execute
+      summary: The assignee records pass/fail/na per item while the work is in progress
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [results]
+              properties:
+                results:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [itemId, outcome]
+                    properties: {itemId: {type: string, format: uuid}, outcome: {type: string, enum: [pass, fail, na]}, note: {type: string, nullable: true, maxLength: 1000}}
+      responses:
+        '200': {description: Updated inspection, content: {application/json: {schema: {$ref: '#/components/schemas/Inspection'}}}}
+        '409': {$ref: '#/components/responses/InvalidState'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /fm/inspections/{id}/follow-ups:
+    post:
+      tags: [FM]
+      x-permission: fm.workorder.manage
+      summary: One reactive follow-up work order per failed item (items already followed up are skipped)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {itemIds: {type: array, maxItems: 100, items: {type: string, format: uuid}}, priority: {type: string, enum: [P1, P2, P3, P4]}}
+      responses:
+        '200':
+          description: Work orders created now, and the inspection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, inspection]
+                properties:
+                  created: {type: array, items: {type: string, format: uuid}}
+                  inspection: {$ref: '#/components/schemas/Inspection'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Forbidden, content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}}
+        '404': {$ref: '#/components/responses/NotFound'}
   /fm/dashboard:
     get:
       tags: [FM]
@@ -7370,6 +7609,56 @@ components:
       type: object
       required: [amountCents, currency]
       properties: {amountCents: {type: integer, format: int64}, currency: {type: string, pattern: '^[A-Z]{3}$'}}
+    InspectionTemplate:
+      type: object
+      required: [id, name, items]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        items:
+          type: array
+          items: {type: object, required: [id, label, critical], properties: {id: {type: string, format: uuid}, label: {type: string}, critical: {type: boolean}}}
+    Inspection:
+      type: object
+      required: [id, workOrder, template, items, outcome]
+      properties:
+        id: {type: string, format: uuid}
+        workOrder: {$ref: '#/components/schemas/WorkOrder'}
+        template: {type: object, nullable: true, required: [id, name], properties: {id: {type: string, format: uuid}, name: {type: string}}}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, label, critical, outcome, note, followUpWorkOrderId]
+            properties:
+              id: {type: string, format: uuid}
+              label: {type: string}
+              critical: {type: boolean}
+              outcome: {type: string, nullable: true, enum: [pass, fail, na, null]}
+              note: {type: string, nullable: true}
+              followUpWorkOrderId: {type: string, format: uuid, nullable: true}
+        outcome: {type: string, nullable: true, enum: [pass, fail, null], description: fail as soon as an item failed; pass once every item is answered}
+    TermDeposit:
+      type: object
+      required: [id, schemeId, fund, bank, accountRef, principal, rateBps, placedOn, maturesOn, daysToMaturity, expectedInterest, status, interest, maturedOn, placementEntryId, maturityEntryId, notes]
+      properties:
+        id: {type: string, format: uuid}
+        schemeId: {type: string, format: uuid}
+        fund: {type: string, enum: [admin, capital_works]}
+        bank: {type: string}
+        accountRef: {type: string}
+        principal: {$ref: '#/components/schemas/Money'}
+        rateBps: {type: integer}
+        placedOn: {type: string, format: date}
+        maturesOn: {type: string, format: date}
+        daysToMaturity: {type: integer}
+        expectedInterest: {$ref: '#/components/schemas/Money'}
+        status: {type: string, enum: [active, matured]}
+        interest: {type: object, nullable: true, required: [amountCents, currency], properties: {amountCents: {type: integer, format: int64}, currency: {type: string, pattern: '^[A-Z]{3}$'}}}
+        maturedOn: {type: string, format: date, nullable: true}
+        placementEntryId: {type: string, format: uuid}
+        maturityEntryId: {type: string, format: uuid, nullable: true}
+        notes: {type: string, nullable: true}
     SlaTarget:
       type: object
       additionalProperties: false

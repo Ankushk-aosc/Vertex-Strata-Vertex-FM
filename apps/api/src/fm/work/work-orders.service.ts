@@ -464,7 +464,8 @@ export class WorkOrdersService implements OnModuleInit {
       .executeTakeFirst();
   }
 
-  private async load(id: string, opts: { skipScope?: boolean; permission?: PermissionKey } = {}) {
+  /** Loads a work order in the caller's reach for `permission` (also used by InspectionsService). */
+  async load(id: string, opts: { skipScope?: boolean; permission?: PermissionKey } = {}) {
     const row = opts.skipScope
       ? await this.tx.selectFrom('fm.work_orders as w').selectAll('w').where('w.id', '=', id).executeTakeFirst()
       : await this.listQuery(opts.permission).where('w.id', '=', id).executeTakeFirst();
@@ -559,7 +560,8 @@ export class WorkOrdersService implements OnModuleInit {
     return (p.roles ?? []).some((r) => r.scopeType === 'supplier' && r.scopeId === a.supplierId);
   }
 
-  private assertExecutor(wo: Row) {
+  /** Only the assignee records work (also used by InspectionsService). */
+  assertExecutor(wo: Row) {
     if (!this.isAssignee(wo)) throw Errors.forbidden('Only the assignee can record work on this work order');
   }
 

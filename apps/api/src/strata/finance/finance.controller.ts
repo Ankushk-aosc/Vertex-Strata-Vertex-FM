@@ -22,6 +22,8 @@ import { PortalController } from '../portal/portal.controller';
 import { CHECKOUT, PortalService } from '../portal/portal.service';
 import { MAX_TRANSACTION_CENTS } from '../../core/money-limits';
 import { BankService } from './bank.service';
+import { TermDepositsController } from './term-deposits.controller';
+import { TermDepositsService } from './term-deposits.service';
 import { FinanceService, verifyPayToken } from './finance.service';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -283,8 +285,8 @@ export class LevyRunJob {
 @Module({
   imports: [NotificationsModule],
   // The owner portal (BACKEND_AUDIT M6) shares the pay-link charge rules and the payments provider.
-  controllers: [FinanceController, PayLinkController, PortalController],
-  providers: [LedgerService, FinanceService, BankService, PaymentsProvider, LevyRunJob, PortalService, { provide: CHECKOUT, useExisting: PaymentsProvider }],
+  controllers: [FinanceController, PayLinkController, PortalController, TermDepositsController],
+  providers: [LedgerService, FinanceService, BankService, TermDepositsService, PaymentsProvider, LevyRunJob, PortalService, { provide: CHECKOUT, useExisting: PaymentsProvider }],
   exports: [FinanceService, BankService, LevyRunJob],
 })
 export class FinanceModule {}
