@@ -58,9 +58,9 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     description: 'Manage and monitor all your work operations, job triage, technician dispatch, and approvals.',
     subModules: [
       { name: 'Work Orders', to: '/app/fm/work-orders', icon: Wrench },
-      { name: 'Jobs', to: '/app/fm/requests', icon: Inbox, isDemo: true },
-      { name: 'Dispatch Board', to: '/app/fm/dispatch', icon: Truck, isDemo: true },
-      { name: 'Approvals & NTE', to: '/app/common/approvals', icon: FileCheck, isDemo: true },
+      { name: 'Jobs', to: '/app/fm/requests', icon: Inbox },
+      { name: 'Dispatch Board', to: '/app/fm/dispatch', icon: Truck },
+      { name: 'Approvals & NTE', to: '/app/common/approvals', icon: FileCheck },
     ],
   },
   {
