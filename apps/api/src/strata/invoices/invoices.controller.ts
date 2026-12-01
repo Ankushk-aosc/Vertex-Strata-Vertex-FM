@@ -29,7 +29,7 @@ const createSchema = z
 
 const codeSchema = z.object({ fundId: z.string().uuid(), accountId: z.string().uuid(), workOrderId: z.string().uuid().optional() }).strict();
 const batchSchema = z.object({ invoiceIds: z.array(z.string().uuid()).min(1).max(100) }).strict();
-const batchQuery = z.object({ status: z.enum(['draft', 'submitted', 'processed', 'partially_failed', 'failed', 'cancelled']).optional() }).strict();
+const batchQuery = z.object({ status: z.enum(['draft', 'submitted', 'unconfirmed', 'processed', 'partially_failed', 'failed', 'cancelled']).optional() }).strict();
 const actor = () => {
   const id = currentContext()?.principal?.actorId;
   if (!id) throw Errors.unauthenticated();
@@ -98,6 +98,17 @@ export class InvoicesController {
   approveBatch(@Param('id', ParseUUIDPipe) id: string) {
     const actorId = actor();
     return this.tenantTx.run(() => this.invoices.approvePaymentBatch(id, actorId));
+  }
+
+  /** FIX-09: asks the bank again about an unconfirmed batch; re-sends with the original keys, so it never pays twice. */
+  @Post('payment-batches/:id/confirm')
+  @HttpCode(200)
+  @Permission('strata.payment_batch.submit')
+  @StepUpMfa()
+  @Idempotent({ ttlHours: 168 })
+  confirmBatch(@Param('id', ParseUUIDPipe) id: string) {
+    const actorId = actor();
+    return this.tenantTx.run(() => this.invoices.confirmPaymentBatch(id, actorId));
   }
 
   @Post('payment-batches/:id/cancel')

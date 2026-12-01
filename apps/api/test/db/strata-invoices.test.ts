@@ -8,6 +8,8 @@
  *  - INT-T-04: when one bank payment of a batch fails, its invoice returns to approved; the rest are paid.
  *  - BACKEND_AUDIT M7 (SM-11): a batch is a draft until a second accountant approves it (the tenant can allow the
  *    drafter); approval sends it once; a draft can be cancelled; batches are listed and viewed within scope.
+ *  - FIX-09: a bank answer that never arrives leaves the batch unconfirmed and its invoices scheduled (not payable
+ *    again); confirm re-sends with the same Idempotency-Key and the bank's single payment is recorded once.
  *  - Scheme scope and tenant isolation.
  * The bank is a local fake speaking the mock bank's payables contract (POST /bank/payments).
  */
@@ -23,6 +25,12 @@ let t0: string;
 let bank: Server;
 const bankRequests: Array<Record<string, unknown>> = [];
 const rejectAccounts = new Set<string>();
+/** FIX-09: the bank makes the payment but its first answer is lost (503), as on a timeout. */
+const lostAnswerAccounts = new Set<string>();
+/** FIX-09: the bank is down for these accounts: 503 and nothing is paid. */
+const downAccounts = new Set<string>();
+/** Payments the fake bank made, by Idempotency-Key (a repeat with the key returns the same payment). */
+const bankPaid = new Map<string, { id: string; status: string; amountCents: number }>();
 
 const mgr = (method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown) => h.call(method, url, { role: 'strata_manager', body });
 const acct = (method: 'GET' | 'POST', url: string, body?: unknown, headers?: Record<string, string>) => h.call(method, url, { role: 'strata_accountant', body, headers });
@@ -80,10 +88,17 @@ beforeAll(async () => {
     req.on('data', (c) => (raw += c));
     req.on('end', () => {
       const body = JSON.parse(raw) as Record<string, unknown>;
-      bankRequests.push({ url: req.url, ...body });
+      const idem = String(req.headers['idempotency-key'] ?? '');
+      bankRequests.push({ url: req.url, idempotencyKey: idem, ...body });
       if (req.url !== '/bank/payments' || !body.bsb || !body.accountNo || !Number.isSafeInteger(body.amountCents)) return res.writeHead(422).end(JSON.stringify({ error: 'amountCents, bsb and accountNo are required' }));
-      const status = rejectAccounts.has(String(body.accountNo)) ? 'rejected' : 'accepted';
-      res.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify({ id: `bp_${bankRequests.length}`, status, amountCents: body.amountCents }));
+      const account = String(body.accountNo);
+      if (downAccounts.has(account)) return res.writeHead(503).end(JSON.stringify({ error: 'unavailable' }));
+      const known = idem ? bankPaid.get(idem) : undefined;
+      if (known) return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(known));
+      const paid = { id: `bp_${bankRequests.length}`, status: rejectAccounts.has(account) ? 'rejected' : 'accepted', amountCents: body.amountCents as number };
+      if (idem && paid.status === 'accepted') bankPaid.set(idem, paid);
+      if (lostAnswerAccounts.has(account)) return res.writeHead(503).end(JSON.stringify({ error: 'gateway timeout' }));
+      res.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify(paid));
     });
   });
   await new Promise<void>((r) => bank.listen(0, '127.0.0.1', () => r()));
@@ -259,6 +274,84 @@ describe('INT-T-04: per-item bank failure', () => {
     const retry = await draftAndApprove([f1]);
     expect(retry.json()).toMatchObject({ status: 'processed', count: 1 });
     expect((await invoiceRow(f1)).status).toBe('paid');
+  });
+});
+
+describe('FIX-09: a bank answer that never arrives cannot lead to a second payment', () => {
+  const supplierPayments = async (schemeId: string) =>
+    (await q("SELECT count(*)::int AS n, coalesce(sum(l.credit_cents), 0)::int AS cr FROM strata.ledger_lines l JOIN strata.journal_entries je ON je.id = l.journal_entry_id JOIN strata.gl_accounts a ON a.id = l.account_id WHERE je.source_type = 'supplier_payment' AND je.scheme_id = $1 AND a.code = '1000'", [schemeId])).rows[0];
+  const confirm = (batchId: string, headers: Record<string, string> = key()) => h.call('POST', `/strata/payment-batches/${batchId}/confirm`, { token: approver.token, headers });
+
+  it('lost answer: unconfirmed, invoice stays scheduled and cannot be re-batched; confirm records the one payment', async () => {
+    const s = await scheme('Batch Lost Answer');
+    const sup = await supplier('Lost Answer Supplier', { accountNo: '44440001' });
+    const ok = await supplier('Answered Supplier', { accountNo: '44440002' });
+    const lost = await approved(s, sup, 'LA-1', 140_000);
+    const fine = await approved(s, ok, 'LA-2', 60_000);
+    lostAnswerAccounts.add('44440001');
+    const sent = bankRequests.length;
+
+    const res = await draftAndApprove([lost, fine]);
+    expect(res.json()).toMatchObject({ status: 'unconfirmed', count: 2 });
+    const item = (res.json().items as Array<{ invoiceId: string; status: string; failureReason: string | null }>).find((i) => i.invoiceId === lost)!;
+    expect(item.status).toBe('unconfirmed');
+    expect(item.failureReason).toContain('503');
+    // Not rejected: the invoice is still scheduled, so no other batch can take it, and nothing reached the ledger for it.
+    expect((await invoiceRow(lost)).status).toBe('scheduled');
+    expect((await invoiceRow(fine)).status).toBe('paid');
+    const rebatch = await acct('POST', '/strata/payment-batches', { invoiceIds: [lost] }, key());
+    expect(rebatch.statusCode).toBe(422);
+    expect(await supplierPayments(s.schemeId)).toEqual({ n: 1, cr: 60_000 });
+    // Every bank payment carried a stable key.
+    const first = bankRequests.slice(sent).find((c) => c.accountNo === '44440001')!;
+    expect(first.idempotencyKey).toMatch(/^vx-batch-/);
+
+    // Confirm: the same key is re-sent, the bank returns the payment it made, and it is booked once.
+    lostAnswerAccounts.delete('44440001');
+    const before = bankRequests.length;
+    const c = await confirm(res.json().id);
+    expect(c.statusCode, c.body).toBe(200);
+    expect(c.json().status).toBe('processed');
+    const resent = bankRequests.slice(before);
+    expect(resent).toHaveLength(1); // only the unconfirmed payment is asked about
+    expect(resent[0]!.idempotencyKey).toBe(first.idempotencyKey);
+    expect([...bankPaid.values()].filter((p) => p.amountCents === 140_000)).toHaveLength(1); // the bank paid once
+    expect((await invoiceRow(lost)).status).toBe('paid');
+    expect(await supplierPayments(s.schemeId)).toEqual({ n: 2, cr: 200_000 });
+    expect((await acct('GET', `/strata/schemes/${s.schemeId}/trial-balance`)).json().balanced).toBe(true);
+    // A processed batch cannot be confirmed again.
+    expect((await confirm(res.json().id)).json().code).toBe('INVALID_STATE');
+  });
+
+  it('bank down: confirm keeps it unconfirmed until the bank answers; a definite rejection frees the invoice', async () => {
+    const s = await scheme('Batch Bank Down');
+    const sup = await supplier('Down Supplier', { accountNo: '44440003' });
+    const inv = await approved(s, sup, 'BD-1', 75_000);
+    downAccounts.add('44440003');
+    const res = await draftAndApprove([inv]);
+    expect(res.json().status).toBe('unconfirmed');
+    expect((await confirm(res.json().id)).json().status).toBe('unconfirmed');
+    expect((await invoiceRow(inv)).status).toBe('scheduled');
+    expect((await confirm(res.json().id, {})).statusCode).toBe(400); // Idempotency-Key required
+
+    downAccounts.delete('44440003');
+    rejectAccounts.add('44440003');
+    const c = await confirm(res.json().id);
+    expect(c.json()).toMatchObject({ status: 'failed' });
+    expect((await invoiceRow(inv)).status).toBe('approved');
+    expect(await supplierPayments(s.schemeId)).toEqual({ n: 0, cr: 0 });
+    rejectAccounts.delete('44440003');
+  });
+
+  it('confirm needs the payment permission and the batch in reach', async () => {
+    const s = await scheme('Batch Confirm Scope');
+    const sup = await supplier('Scope Supplier', { accountNo: '44440004' });
+    const inv = await approved(s, sup, 'BS-1', 10_000);
+    downAccounts.add('44440004');
+    const id = (await draftAndApprove([inv])).json().id;
+    downAccounts.delete('44440004');
+    expect((await h.call('POST', `/strata/payment-batches/${id}/confirm`, { role: 'owner', headers: key() })).statusCode).toBe(403);
+    expect((await h.call('POST', `/strata/payment-batches/${id}/confirm`, { role: 'strata_accountant', tenant: 1, headers: key() })).statusCode).toBe(404);
   });
 });
 
