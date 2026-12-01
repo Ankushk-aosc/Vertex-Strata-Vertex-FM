@@ -11,6 +11,13 @@
  *     (domain/receivables.ts monthlyPenalty: principal × rate × days / 365, half-up), posted as a `penalty` charge
  *     (DR 1200 / CR 4100). Migration 0007 makes it once per (levy charge, month) however often the job runs.
  * Lots with an active payment plan or a case on hold are excluded from both (BR-ST-11).
+ * FIX-09: before both, each active payment plan of the scheme is settled (settlePlans): receipts booked for the lot
+ * since the plan started is set against the instalments in date order. Completed when it covers every instalment or
+ * the lot owes nothing; broken when an instalment's due date has passed and what was received does not yet cover it
+ * and every earlier one (no grace days); escalation and penalties then resume. Default used, not signed off (the doc
+ * says only "missed instalment -> plan broken").
+ * Hold and release are state changes with guards: only an open case can be held, only a held case released (to open);
+ * a referred, resolved or written-off case cannot be held or released (409 INVALID_STATE).
  *
  * Referral: only an L3 case, not on hold (BR-ST-08 "eligible for referral"). The collections provider's status webhooks
  * update the referral (WebhooksController → applyReferralStatus).
@@ -188,8 +195,58 @@ export class ArrearsService {
     return Boolean(plan);
   }
 
-  async evaluateScheme(schemeId: string) {
+  /**
+   * FIX-09: settles every active payment plan on the scheme's lots (see the header). Returns how many ended. Safe to run
+   * any number of times: a plan ends once and is then no longer active.
+   */
+  async settlePlans(schemeId: string) {
+    const plans = await this.tx
+      .selectFrom('strata.payment_plans as p')
+      .innerJoin('strata.lots as l', 'l.id', 'p.lot_id')
+      .select(['p.id', 'p.lot_id', 'p.instalments', 'p.created_at'])
+      .where('l.scheme_id', '=', schemeId)
+      .where('p.status', '=', 'active')
+      .forUpdate()
+      .execute();
+    let completed = 0;
+    let broken = 0;
+    if (!plans.length) return { completed, broken };
+    const today = await this.today();
+    for (const plan of plans) {
+      const lotId = plan.lot_id as string;
+      const received = await this.tx
+        .selectFrom('strata.payments')
+        .select(sql<string>`coalesce(sum(amount_cents), 0)`.as('s'))
+        .where('lot_id', '=', lotId)
+        .where('status', 'in', ['succeeded', 'reconciled'])
+        .where('created_at', '>=', plan.created_at as Date) // booked since the plan started
+        .executeTakeFirstOrThrow();
+      const owing = await this.tx
+        .selectFrom('strata.charges')
+        .select(sql<string>`coalesce(sum(outstanding_cents), 0)`.as('s'))
+        .where('lot_id', '=', lotId)
+        .where('outstanding_cents', '>', 0)
+        .where('status', 'not in', ['paid', 'written_off', 'void'])
+        .executeTakeFirstOrThrow();
+      const instalments = (typeof plan.instalments === 'string' ? JSON.parse(plan.instalments) : plan.instalments) as Array<{ dueDate: string; amountCents: number }>;
+      const outcome = planOutcome(instalments, Number(received.s), Number(owing.s), today);
+      if (outcome.status === 'active') continue;
+      await this.tx.updateTable('strata.payment_plans').set({ status: outcome.status, ended_at: this.clock.now(), end_reason: outcome.reason }).where('id', '=', plan.id).execute();
+      await this.changes.record(
+        this.tx,
+        { action: `strata.payment_plan.${outcome.status}`, entityType: 'payment_plan', entityId: plan.id as string, before: { status: 'active' }, after: { status: outcome.status, reason: outcome.reason, receivedCents: Number(received.s) } },
+        { type: `strata.payment_plan.${outcome.status}`, subject: { type: 'payment_plan', id: plan.id as string }, data: { lotId, status: outcome.status, reason: outcome.reason } },
+      );
+      if (outcome.status === 'completed') completed++;
+      else broken++;
+    }
+    return { completed, broken };
+  }
+
+  /** opts.plansSettled: the caller (the nightly job) already ran settlePlans for this scheme in this transaction. */
+  async evaluateScheme(schemeId: string, opts: { plansSettled?: boolean } = {}) {
     const scheme = await this.scheme(schemeId);
+    if (!opts.plansSettled) await this.settlePlans(schemeId);
     const policy = await this.getPolicy(schemeId);
     const today = await this.today();
     const lots = await this.tx.selectFrom('strata.lots').select(['id', 'lot_number']).where('scheme_id', '=', schemeId).where('deleted_at', 'is', null).execute();
@@ -299,8 +356,9 @@ export class ArrearsService {
    * Penalty interest for the previous calendar month on every overdue levy charge of the scheme (BR-ST-09, FT-ST-13).
    * At most once per (levy charge, month): the insert is skipped by the charges_penalty_once index on a re-run.
    */
-  async postPenalties(schemeId: string) {
+  async postPenalties(schemeId: string, opts: { plansSettled?: boolean } = {}) {
     await this.scheme(schemeId);
+    if (!opts.plansSettled) await this.settlePlans(schemeId); // a plan broken today no longer shields the lot from this month's penalty
     const today = await this.today();
     const { start, end } = previousMonth(today);
     const funds = new Map((await this.tx.selectFrom('strata.funds').select(['id', 'type']).where('scheme_id', '=', schemeId).execute()).map((f) => [f.id as string, f.type as Fund]));
@@ -339,7 +397,14 @@ export class ArrearsService {
   }
 
   async setHold(caseId: string, hold: boolean, reason?: string) {
+    await this.tx.selectFrom('strata.arrears_cases').select('id').where('id', '=', caseId).forUpdate().executeTakeFirst(); // read the state under the lock
     const c = await this.caseRow(caseId, 'strata.arrears.manage');
+    // FIX-09: only open -> on_hold and on_hold -> open. A referred case stays with the collector; a resolved or
+    // written-off case has nothing to hold.
+    const from = hold ? 'open' : 'on_hold';
+    if (c.status !== from) {
+      throw new AppError(409, 'INVALID_STATE', { detail: hold ? `only an open case can be put on hold; this one is ${c.status}` : `only a case on hold can be released; this one is ${c.status}` });
+    }
     const nextStatus = hold ? 'on_hold' : 'open';
     await this.tx.updateTable('strata.arrears_cases').set({ status: nextStatus, hold_reason: hold ? (reason ?? 'Dispute hold') : null, updated_at: this.clock.now() }).where('id', '=', caseId).execute();
     await this.changes.record(
@@ -356,8 +421,18 @@ export class ArrearsService {
     await this.scheme(lot.scheme_id as string).catch(() => {
       throw Errors.notFound('Lot not found');
     });
+    // FIX-09: one active plan per lot; instalments in date order, none already past.
+    await this.tx.selectFrom('strata.lots').select('id').where('id', '=', lotId).forUpdate().executeTakeFirst();
+    const active = await this.tx.selectFrom('strata.payment_plans').select('id').where('lot_id', '=', lotId).where('status', '=', 'active').executeTakeFirst();
+    if (active) throw new AppError(409, 'PLAN_ALREADY_ACTIVE', { detail: 'the lot already has an active payment plan' });
+    const today = await this.today();
+    const errors = instalments.flatMap((it, i) => [
+      ...(it.dueDate < today ? [{ path: `/instalments/${i}/dueDate`, code: 'IN_THE_PAST', message: 'an instalment cannot be due before today' }] : []),
+      ...(i > 0 && it.dueDate <= instalments[i - 1]!.dueDate ? [{ path: `/instalments/${i}/dueDate`, code: 'NOT_IN_ORDER', message: 'instalments must be in date order, one per date' }] : []),
+    ]);
+    if (errors.length) throw Errors.validation(errors);
     const id = randomUUID();
-    await this.tx.insertInto('strata.payment_plans').values({ id, tenant_id: this.tenantId, lot_id: lotId, instalments: JSON.stringify(instalments), status: 'active' }).execute();
+    await this.tx.insertInto('strata.payment_plans').values({ id, tenant_id: this.tenantId, lot_id: lotId, instalments: JSON.stringify(instalments), status: 'active', created_at: this.clock.now() }).execute();
     await this.changes.record(
       this.tx,
       { action: 'strata.payment_plan.create', entityType: 'payment_plan', entityId: id, after: { lotId, instalments } },
@@ -435,8 +510,9 @@ export class ArrearsEscalationJob {
         async (trx) => {
           const schemes = await trx.selectFrom('strata.schemes').select('id').where('deleted_at', 'is', null).execute();
           for (const s of schemes) {
-            penalties += (await this.arrears.postPenalties(s.id as string)).posted;
-            escalated += (await this.arrears.evaluateScheme(s.id as string)).escalated;
+            await this.arrears.settlePlans(s.id as string); // FIX-09: once, before penalties and escalation
+            penalties += (await this.arrears.postPenalties(s.id as string, { plansSettled: true })).posted;
+            escalated += (await this.arrears.evaluateScheme(s.id as string, { plansSettled: true })).escalated;
             schemesEvaluated++;
           }
         },
@@ -445,4 +521,22 @@ export class ArrearsEscalationJob {
     }
     return { tenants: tenants.length, schemesEvaluated, escalated, penalties };
   }
+}
+
+/**
+ * FIX-09: a payment plan's state from what was received since it started (cents) and what the lot still owes.
+ * Instalments are taken in date order; one is missed once its due date is before today and the cumulative amount due
+ * up to it exceeds what was received. Exported for unit tests.
+ */
+export function planOutcome(instalments: Array<{ dueDate: string; amountCents: number }>, receivedCents: number, owingCents: number, today: string): { status: 'active' | 'completed' | 'broken'; reason: string | null } {
+  const ordered = [...instalments].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const total = ordered.reduce((s, i) => s + i.amountCents, 0);
+  if (owingCents <= 0) return { status: 'completed', reason: 'the lot owes nothing' };
+  if (receivedCents >= total) return { status: 'completed', reason: 'every instalment was paid' };
+  let due = 0;
+  for (const it of ordered) {
+    due += it.amountCents;
+    if (it.dueDate < today && receivedCents < due) return { status: 'broken', reason: `instalment due ${it.dueDate} missed: ${due} c due by then, ${receivedCents} c received` };
+  }
+  return { status: 'active', reason: null };
 }

@@ -2,7 +2,11 @@
  * VX-022 acceptance: trial balance always zero (FIN-04), reversal restores balances (FIN-08), lot ledger running
  * balance (EV-039), closed periods immutable (FIN-09), unbalanced rejected (FIN-03). Standard postings go through
  * LedgerService directly (their HTTP callers — levy runs, receipts, invoices — arrive in later items).
+ * FIX-09: a reversal moves the charges and receipt it touches (and frees the receipt's bank line); manual journals
+ * cannot post to 1200/1210; supplier entries are reversed through their own workflow.
  */
+import { randomUUID } from 'node:crypto';
+import { localDate } from '@vertex/domain-kit';
 import fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TenantTransaction } from '../../src/core/database';
@@ -217,5 +221,72 @@ describe('periods (SM-28, BR-ST-12, FIN-09)', () => {
     // corrections go into an open period
     expect((await h.call('POST', '/strata/journals', { role: 'strata_accountant', headers: { 'idempotency-key': 'open-period-01' }, body: { schemeId, entryDate: '2026-08-02', memo: 'ok', lines: [{ accountCode: '1000', debitCents: 1 }, { accountCode: '4200', creditCents: 1 }] } })).statusCode).toBe(201);
     expect((await tb()).balanced).toBe(true);
+  });
+});
+
+describe('FIX-09: reversals keep charges and receipts in step with the ledger', () => {
+  const today = localDate(new Date(), 'Australia/Brisbane');
+  const call = (method: 'GET' | 'POST', url: string, body?: unknown, role = 'strata_accountant') => h.call(method, url, { role, body, headers: method === 'POST' ? { 'idempotency-key': randomUUID() } : undefined });
+  const entryOf = async (sourceType: string, sourceId: string) => (await asTenant(h.db, h.tenants[0]!, 'SELECT id FROM strata.journal_entries WHERE source_type = $1 AND source_id = $2', [sourceType, sourceId])).rows[0].id as string;
+  const reverse = (entryId: string) => call('POST', `/strata/journals/${entryId}/reverse`, { date: today });
+  const charge = async (id: string) => (await asTenant(h.db, h.tenants[0]!, 'SELECT outstanding_cents::int AS outstanding, status FROM strata.charges WHERE id = $1', [id])).rows[0];
+  /** The lot's open charges equal its receivable balance on the ledger (1200 + 1210, lines that carry a charge). */
+  const inStep = async (lotId: string) => {
+    const r = (await asTenant(h.db, h.tenants[0]!, `SELECT
+        (SELECT coalesce(sum(outstanding_cents), 0)::int FROM strata.charges WHERE lot_id = $1 AND status NOT IN ('void', 'written_off')) AS charges,
+        (SELECT coalesce(sum(l.debit_cents - l.credit_cents), 0)::int FROM strata.ledger_lines l JOIN strata.gl_accounts a ON a.id = l.account_id WHERE l.lot_id = $1 AND a.code IN ('1200', '1210') AND l.charge_id IS NOT NULL) AS ledger`, [lotId])).rows[0];
+    return r.charges === r.ledger ? r.charges : `charges ${r.charges} ≠ ledger ${r.ledger}`;
+  };
+
+  it('a receipt reversal puts the money back on the charge; then the charge reversal voids it', async () => {
+    const lotId = lots[0]!;
+    const c = await call('POST', '/strata/charges', { schemeId, lotId, description: 'Key replacement', amount: { amountCents: 10_000 }, dueDate: today }, 'strata_manager');
+    expect(c.statusCode, c.body).toBe(201);
+    const chargeId = c.json().id as string;
+    const p = await call('POST', '/strata/payments', { schemeId, lotId, amount: { amountCents: 6_000 }, receivedAt: today });
+    expect(p.statusCode, p.body).toBe(201);
+    expect(await charge(chargeId)).toEqual({ outstanding: 4_000, status: 'part_paid' });
+    expect(typeof (await inStep(lotId))).toBe('number'); // a number, not a mismatch message
+
+    // The charge has money on it: reversing its issue is refused until the receipt is reversed.
+    const early = await reverse(await entryOf('sundry', chargeId));
+    expect(early.statusCode).toBe(409);
+    expect(early.json().code).toBe('CHARGE_HAS_ALLOCATIONS');
+
+    const r1 = await reverse(await entryOf('receipt', p.json().id));
+    expect(r1.statusCode, r1.body).toBe(201);
+    expect(await charge(chargeId)).toEqual({ outstanding: 10_000, status: 'issued' });
+    expect((await asTenant(h.db, h.tenants[0]!, 'SELECT status FROM strata.payments WHERE id = $1', [p.json().id])).rows[0].status).toBe('reversed');
+    expect(typeof (await inStep(lotId))).toBe('number');
+
+    const r2 = await reverse(await entryOf('sundry', chargeId));
+    expect(r2.statusCode, r2.body).toBe(201);
+    expect(await charge(chargeId)).toEqual({ outstanding: 0, status: 'void' });
+    expect(typeof (await inStep(lotId))).toBe('number');
+    expect((await tb()).balanced).toBe(true);
+  });
+
+  it('reversing a bank-matched receipt frees its bank line for re-matching', async () => {
+    const lot = (await h.call('GET', `/strata/lots/${lots[1]}`, { role: 'strata_manager' })).json();
+    const account = (await call('GET', `/strata/schemes/${schemeId}/bank-accounts`)).json().data[0].id as string;
+    const csv = ['Date,Description,Reference,Amount,Balance,Transaction Id', `${today},BPAY,${lot.crn},25.00,1025.00,REV-${randomUUID().slice(0, 8)}`].join('\n');
+    const imp = await call('POST', `/strata/bank-accounts/${account}/statements`, { format: 'csv', content: csv });
+    expect(imp.statusCode, imp.body).toBe(201);
+    const line = (await call('GET', `/strata/bank-accounts/${account}/transactions?status=matched`)).json().data.find((t: { amountCents: number }) => t.amountCents === 2_500);
+    const rev = await reverse(await entryOf('receipt', line.matchedId));
+    expect(rev.statusCode, rev.body).toBe(201);
+    const after = (await call('GET', `/strata/bank-accounts/${account}/transactions`)).json().data.find((t: { id: string }) => t.id === line.id);
+    expect(after).toMatchObject({ status: 'unmatched', matchedId: null });
+    expect((await asTenant(h.db, h.tenants[0]!, 'SELECT status FROM strata.payments WHERE id = $1', [line.matchedId])).rows[0].status).toBe('reversed');
+  });
+
+  it('manual journals cannot touch 1200/1210, and supplier entries are reversed at source', async () => {
+    const manual = await call('POST', '/strata/journals', { schemeId, entryDate: today, memo: 'Write down', lines: [{ accountCode: '1200', lotId: lots[2], creditCents: 500 }, { accountCode: '5900', debitCents: 500 }] });
+    expect(manual.statusCode).toBe(422);
+    expect(manual.json().errors[0]).toMatchObject({ code: 'RECEIVABLE_ACCOUNT', path: '/lines/0/accountCode' });
+    const paid = await inTenant(() => ledger.supplierPayment({ schemeId, supplierId, amountCents: 1_000, date: today }));
+    const rev = await reverse(paid);
+    expect(rev.statusCode).toBe(409);
+    expect(rev.json().code).toBe('REVERSE_AT_SOURCE');
   });
 });

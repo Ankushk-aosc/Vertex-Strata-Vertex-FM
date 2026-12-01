@@ -34,7 +34,7 @@ const runSchema = z.object({ periodDueDate: date }).strict();
 const sundrySchema = z.object({ schemeId: z.string().uuid(), lotId: z.string().uuid().optional(), debtorContactId: z.string().uuid().optional(), description: z.string().min(1).max(200), amount: money, dueDate: date }).strict();
 const receiptSchema = z.object({ schemeId: z.string().uuid(), lotId: z.string().uuid(), amount: money, receivedAt: date.optional(), method: z.enum(['manual', 'bank_transfer', 'bpay_like']).optional() }).strict();
 const statementSchema = z.object({ format: z.literal('csv'), content: z.string().min(10).max(5_000_000), statementDate: date.optional() }).strict();
-const matchSchema = z.object({ lotId: z.string().uuid().optional() }).strict();
+const matchSchema = z.object({ lotId: z.string().uuid().optional(), paymentId: z.string().uuid().optional() }).strict().refine((b) => !(b.lotId && b.paymentId), { message: 'give lotId or paymentId, not both', path: ['paymentId'] });
 const excludeSchema = z.object({ reason: z.string().max(500).optional() }).strict();
 const recSchema = z.object({ period: z.string().regex(/^\d{4}-\d{2}(-01)?$/) }).strict();
 const checkoutSchema = z.object({ chargeIds: z.array(z.string().uuid()).max(50).optional() }).strict();

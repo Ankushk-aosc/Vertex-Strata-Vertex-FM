@@ -6,6 +6,11 @@
  *   3. bank_fee      — a debit whose description names a fee → DR 5900 / CR 1000 (matched);
  *   4. suggested     — a reference one transposition away from a lot's CRN (fails Luhn) → suggested to that lot;
  *   otherwise unmatched. Staff confirm suggestions (match), match by hand, or exclude.
+ * FIX-09: a credit for a lot first looks for a receipt already booked for that lot and not yet seen on the bank
+ * (status succeeded, same amount, received up to 30 days before or 7 days after the bank date; the oldest first). If
+ * there is one, the line is matched to it (rule existing_receipt) and no second receipt is recorded; only otherwise is
+ * a new receipt recorded. A manual match can also name the receipt (paymentId). The window is a default used, not
+ * signed off. Every line needs a Transaction Id, unique within the statement (422 otherwise, never a 500).
  * Reconciliation (movement basis): difference = statement movement − (GL 1000 movement − receipts not yet seen on the
  * bank). It balances only with difference 0 and no unmatched/suggested lines; locking then closes the period, so
  * further postings to it are rejected (FT-ST-11, SM-28).
@@ -76,9 +81,14 @@ export function parseStatementCsv(csv: string): ParsedLine[] {
     const [w, f = ''] = s.trim().replace('-', '').split('.');
     return (neg ? -1 : 1) * (Number(w) * 100 + Number(f.padEnd(2, '0')));
   };
+  const seen = new Set<string>();
   return data.map((r, i) => {
     if (r.length !== 6 || !/^\d{4}-\d{2}-\d{2}$/.test(r[0]!)) throw Errors.validation([{ path: `/content/${i + 2}`, code: 'INVALID_LINE', message: 'expected 6 columns starting with a YYYY-MM-DD date' }]);
-    return { date: r[0]!, description: r[1]!, reference: r[2]!.trim(), amountCents: cents(r[3]!, i, 'amount'), balanceCents: cents(r[4]!, i, 'balance'), bankRef: r[5]!.trim() };
+    const bankRef = r[5]!.trim();
+    if (!bankRef) throw Errors.validation([{ path: `/content/${i + 2}/transactionId`, code: 'REQUIRED', message: 'every line needs a Transaction Id' }]);
+    if (seen.has(bankRef)) throw Errors.validation([{ path: `/content/${i + 2}/transactionId`, code: 'DUPLICATE_IN_FILE', message: `Transaction Id ${bankRef} appears more than once in the file` }]);
+    seen.add(bankRef);
+    return { date: r[0]!, description: r[1]!, reference: r[2]!.trim(), amountCents: cents(r[3]!, i, 'amount'), balanceCents: cents(r[4]!, i, 'balance'), bankRef };
   });
 }
 
@@ -169,6 +179,12 @@ export class BankService {
     if (amount > 0 && /^\d{6,}$/.test(ref) && isValidCrn(ref)) {
       const lot = await this.tx.selectFrom('strata.lots').select(['id']).where('scheme_id', '=', schemeId).where('crn', '=', ref).where('deleted_at', 'is', null).executeTakeFirst();
       if (lot) {
+        const existing = await this.bookedReceipt(schemeId, lot.id as string, amount, isoDate(t.txn_date));
+        if (existing) {
+          await this.tx.updateTable('strata.payments').set({ status: 'reconciled' }).where('id', '=', existing).execute();
+          await set('matched', 'existing_receipt', 'payment', existing);
+          return 'matched';
+        }
         const r = await this.finance.receive({ schemeId, lotId: lot.id as string, amountCents: amount, receivedAt: isoDate(t.txn_date), method: 'bpay_like', provider: 'bank', providerRef: t.bank_ref });
         await this.tx.updateTable('strata.payments').set({ status: 'reconciled' }).where('id', '=', r.payment.id).execute();
         await set('matched', 'crn', 'payment', r.payment.id);
@@ -192,6 +208,30 @@ export class BankService {
     return 'unmatched';
   }
 
+  /**
+   * FIX-09: a receipt already booked for the lot that the bank has not shown yet — same amount, status succeeded,
+   * received from 30 days before to 7 days after the bank date — oldest first, row-locked so two imports cannot both
+   * take it. Null when there is none.
+   */
+  private async bookedReceipt(schemeId: string, lotId: string, amountCents: number, bankDate: string): Promise<string | null> {
+    const p = await this.tx
+      .selectFrom('strata.payments')
+      .select('id')
+      .where('scheme_id', '=', schemeId)
+      .where('lot_id', '=', lotId)
+      .where('amount_cents', '=', amountCents)
+      .where('status', '=', 'succeeded')
+      .where(sql<boolean>`received_at >= ${bankDate}::date - interval '30 days'`)
+      .where(sql<boolean>`received_at < ${bankDate}::date + interval '8 days'`)
+      .orderBy('received_at')
+      .orderBy('id')
+      .limit(1)
+      .forUpdate()
+      .skipLocked()
+      .executeTakeFirst();
+    return (p?.id as string | undefined) ?? null;
+  }
+
   async transactions(bankAccountId: string, status?: string) {
     await this.account(bankAccountId);
     let q = this.tx.selectFrom('strata.bank_transactions').selectAll().where('bank_account_id', '=', bankAccountId);
@@ -211,18 +251,45 @@ export class BankService {
     if (p?.status === 'closed') throw new AppError(409, 'PERIOD_CLOSED', { detail: 'The period is closed and reconciled' });
   }
 
-  /** Confirms a suggestion or matches a credit to a lot by hand: records the receipt for that lot. */
-  async match(id: string, input: { lotId?: string }) {
+  /**
+   * Confirms a suggestion or matches a credit by hand. With paymentId: matches the line to that receipt (same scheme,
+   * same amount, not yet seen on the bank) and records nothing new. With a lot (given, or the suggestion's): matches
+   * the receipt already booked for that lot if there is one (FIX-09), otherwise records the receipt for that lot.
+   */
+  async match(id: string, input: { lotId?: string; paymentId?: string }) {
     const { t, schemeId } = await this.txn(id);
     if (t.status === 'matched' || t.status === 'excluded') throw new AppError(409, 'INVALID_STATE_TRANSITION', { detail: `The transaction is already ${t.status}` });
     await this.assertOpenPeriod(schemeId, isoDate(t.txn_date));
-    const lotId = input.lotId ?? (t.status === 'suggested' && t.matched_type === 'lot' ? (t.matched_id as string) : undefined);
-    if (!lotId) throw Errors.validation([{ path: '/lotId', code: 'REQUIRED', message: 'give the lot this credit belongs to' }]);
-    if (n(t.amount_cents) <= 0) throw Errors.validation([{ path: '/lotId', code: 'NOT_A_CREDIT', message: 'only credits can be matched to a lot' }]);
-    const r = await this.finance.receive({ schemeId, lotId, amountCents: n(t.amount_cents), receivedAt: isoDate(t.txn_date), method: 'bank_transfer', provider: 'bank', providerRef: t.bank_ref });
-    await this.tx.updateTable('strata.payments').set({ status: 'reconciled' }).where('id', '=', r.payment.id).execute();
-    await this.tx.updateTable('strata.bank_transactions').set({ status: 'matched', match_rule: input.lotId ? 'manual' : 'suggestion_confirmed', matched_type: 'payment', matched_id: r.payment.id }).where('id', '=', id).execute();
-    await this.changes.record(this.tx, { action: 'strata.bank_transaction.matched', entityType: 'bank_transaction', entityId: id, after: { lotId, paymentId: r.payment.id } }, { type: 'strata.bank_transaction.matched', subject: { type: 'bank_transaction', id }, data: { bankTransactionId: id, lotId, paymentId: r.payment.id } });
+    const amount = n(t.amount_cents);
+    if (amount <= 0) throw Errors.validation([{ path: input.paymentId ? '/paymentId' : '/lotId', code: 'NOT_A_CREDIT', message: 'only credits can be matched to a receipt' }]);
+    let paymentId: string;
+    let lotId: string | null;
+    let rule: string;
+    if (input.paymentId) {
+      const p = await this.tx.selectFrom('strata.payments').select(['id', 'lot_id', 'amount_cents', 'status']).where('id', '=', input.paymentId).where('scheme_id', '=', schemeId).forUpdate().executeTakeFirst();
+      if (!p) throw Errors.validation([{ path: '/paymentId', code: 'NOT_FOUND', message: 'receipt not found in this scheme' }]);
+      if (p.status !== 'succeeded') throw Errors.validation([{ path: '/paymentId', code: 'NOT_OPEN', message: `the receipt is ${p.status}; only a receipt not yet seen on the bank can be matched` }]);
+      if (n(p.amount_cents) !== amount) throw Errors.validation([{ path: '/paymentId', code: 'AMOUNT_MISMATCH', message: `the receipt is ${n(p.amount_cents)} c and the bank line ${amount} c` }]);
+      paymentId = p.id as string;
+      lotId = (p.lot_id as string | null) ?? null;
+      rule = 'manual_receipt';
+    } else {
+      const lot = input.lotId ?? (t.status === 'suggested' && t.matched_type === 'lot' ? (t.matched_id as string) : undefined);
+      if (!lot) throw Errors.validation([{ path: '/lotId', code: 'REQUIRED', message: 'give the lot this credit belongs to, or the receipt (paymentId)' }]);
+      lotId = lot;
+      const existing = await this.bookedReceipt(schemeId, lot, amount, isoDate(t.txn_date));
+      if (existing) {
+        paymentId = existing;
+        rule = 'existing_receipt';
+      } else {
+        const r = await this.finance.receive({ schemeId, lotId: lot, amountCents: amount, receivedAt: isoDate(t.txn_date), method: 'bank_transfer', provider: 'bank', providerRef: t.bank_ref });
+        paymentId = r.payment.id as string;
+        rule = input.lotId ? 'manual' : 'suggestion_confirmed';
+      }
+    }
+    await this.tx.updateTable('strata.payments').set({ status: 'reconciled' }).where('id', '=', paymentId).execute();
+    await this.tx.updateTable('strata.bank_transactions').set({ status: 'matched', match_rule: rule, matched_type: 'payment', matched_id: paymentId }).where('id', '=', id).execute();
+    await this.changes.record(this.tx, { action: 'strata.bank_transaction.matched', entityType: 'bank_transaction', entityId: id, after: { lotId, paymentId, rule } }, { type: 'strata.bank_transaction.matched', subject: { type: 'bank_transaction', id }, data: { bankTransactionId: id, lotId, paymentId } });
     return txnDto((await this.tx.selectFrom('strata.bank_transactions').selectAll().where('id', '=', id).executeTakeFirstOrThrow()) as Row);
   }
 

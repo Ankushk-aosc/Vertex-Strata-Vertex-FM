@@ -59,7 +59,7 @@ export class LedgerController {
   postJournal(@Body(new ZodPipe(journalSchema)) body: z.infer<typeof journalSchema>) {
     return this.tenantTx.run(async () => {
       await this.ledger.schemeInReach(body.schemeId, 'strata.journal.post'); // BRD SF-05
-      return { id: await this.ledger.post({ ...body, sourceType: 'manual' }) };
+      return { id: await this.ledger.postManual(body) };
     });
   }
 
@@ -69,7 +69,7 @@ export class LedgerController {
   reverse(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(reverseSchema)) body: z.infer<typeof reverseSchema>) {
     return this.tenantTx.run(async () => {
       await this.ledger.entryInReach(id, 'strata.journal.post'); // BRD SF-05
-      return { id: await this.ledger.reverse(id, body.date, body.memo), reversalOf: id };
+      return { id: await this.ledger.reverseByUser(id, body.date, body.memo), reversalOf: id };
     });
   }
 
