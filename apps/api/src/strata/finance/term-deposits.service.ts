@@ -115,7 +115,11 @@ export class TermDepositsService {
       .where('a.code', '=', '1000')
       .executeTakeFirst();
     const available = Number(cash?.cents ?? 0);
-    if (available < input.principalCents) throw new AppError(422, 'INSUFFICIENT_TRUST_CASH', { detail: `Trust cash is ${available} c; the deposit needs ${input.principalCents} c` });
+    if (available < input.principalCents) {
+      const { currency } = await this.currency();
+      const money = (c: number) => `${currency} ${(c / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      throw new AppError(422, 'INSUFFICIENT_TRUST_CASH', { detail: `Not enough trust cash: the scheme has ${money(available)} and the deposit needs ${money(input.principalCents)}` });
+    }
     const id = randomUUID();
     const entryId = await this.ledger.post({
       schemeId,

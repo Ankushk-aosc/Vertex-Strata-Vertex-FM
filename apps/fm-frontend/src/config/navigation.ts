@@ -92,9 +92,8 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     defaultTo: '/app/fm/inspections',
     icon: ShieldCheck,
     description: 'Statutory compliance tracking, safety audits, and contractor SLA monitoring.',
-    isDemo: true,
     subModules: [
-      { name: 'Inspections', to: '/app/fm/inspections', icon: CheckSquare, isDemo: true },
+      { name: 'Inspections', to: '/app/fm/inspections', icon: CheckSquare },
       { name: 'Compliance', to: '/app/fm/sla', icon: ShieldCheck },
     ],
   },

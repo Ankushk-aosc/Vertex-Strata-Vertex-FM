@@ -68,7 +68,7 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
       { name: 'Demo · Arrears & Recovery', to: '/app/finance/arrears', icon: AlertTriangle, isDemo: true },
       { name: 'Demo · Invoices & AP', to: '/app/finance/invoices', icon: FileCheck, isDemo: true },
       { name: 'Trust General Ledger', to: '/app/finance/gl', icon: FileText },
-      { name: 'Term Deposits (NAB/MAC)', to: '/app/finance/term-deposits', icon: Landmark, isDemo: true },
+      { name: 'Term Deposits', to: '/app/finance/term-deposits', icon: Landmark },
     ],
   },
   {
