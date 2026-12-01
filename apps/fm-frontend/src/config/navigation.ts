@@ -48,6 +48,8 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     defaultTo: '/app/fm/dashboard',
     icon: LayoutDashboard,
     description: 'Executive overview, real-time KPI metrics, and operational health.',
+    // FIX-10: every panel is sample data until the dashboard is wired to the API.
+    isDemo: true,
     // Single page: No horizontal sub-tabs
   },
   {

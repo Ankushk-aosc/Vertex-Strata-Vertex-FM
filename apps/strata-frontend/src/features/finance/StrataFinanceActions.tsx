@@ -569,8 +569,11 @@ export const ImportStatementModal: React.FC<{ accountId: string; onClose: () => 
 
 const TXN_FAMILY = { matched: 'done', excluded: 'info', suggested: 'warning', unmatched: 'error' } as const;
 
-/** The account's statement lines, with matching, excluding and month reconciliation. */
-export const BankLinesPanel: React.FC<{ schemeId: string; accountId: string; onChanged: () => void; reloadToken: number }> = ({ schemeId, accountId, onChanged, reloadToken }) => {
+/**
+ * The account's statement lines, with matching, excluding and month reconciliation. `canEdit` (strata.bank.reconcile):
+ * without it the panel is read-only, with no Match, Exclude or Reconcile (FIX-10).
+ */
+export const BankLinesPanel: React.FC<{ schemeId: string; accountId: string; canEdit: boolean; onChanged: () => void; reloadToken: number }> = ({ schemeId, accountId, canEdit, onChanged, reloadToken }) => {
   const [filter, setFilter] = useState<'open' | 'all'>('open');
   const [txns, setTxns] = useState<BankTxn[] | null>(null);
   const [lots, setLots] = useState<LotOption[]>([]);
@@ -646,7 +649,7 @@ export const BankLinesPanel: React.FC<{ schemeId: string; accountId: string; onC
           <table className="w-full border-collapse">
             <thead>
               <tr className="border-b border-[#E5EEF5] bg-[#F8FAFC]">
-                {['Date', 'Description', 'Reference', 'Amount', 'Status', 'Action'].map((h) => (
+                {['Date', 'Description', 'Reference', 'Amount', 'Status', ...(canEdit ? ['Action'] : [])].map((h) => (
                   <th key={h} className="py-2 px-2 text-left text-[11px] font-bold uppercase tracking-wider text-[#102747]">
                     {h}
                   </th>
@@ -672,6 +675,7 @@ export const BankLinesPanel: React.FC<{ schemeId: string; accountId: string; onC
                       {t.matchRule && <div className="text-[10px] text-[#71849A] mt-0.5">{MATCH_RULE_TEXT[t.matchRule] ?? t.matchRule}</div>}
                       {suggestedLot && <div className="text-[10px] text-[#8A5A00] mt-0.5">Suggested: {lotText(suggestedLot)}</div>}
                     </td>
+                    {canEdit && (
                     <td className="py-2 px-2 text-xs">
                       {open && (
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -727,6 +731,7 @@ export const BankLinesPanel: React.FC<{ schemeId: string; accountId: string; onC
                         </div>
                       )}
                     </td>
+                    )}
                   </tr>
                 );
               })}
@@ -734,6 +739,7 @@ export const BankLinesPanel: React.FC<{ schemeId: string; accountId: string; onC
           </table>
         </div>
       )}
+      {canEdit && (
       <div className="flex flex-wrap items-end gap-2 pt-3 border-t border-[#F0F5FA]">
         <div>
           <label htmlFor="bk-month" className={label}>
@@ -762,6 +768,7 @@ export const BankLinesPanel: React.FC<{ schemeId: string; accountId: string; onC
           </p>
         )}
       </div>
+      )}
     </div>
   );
 };

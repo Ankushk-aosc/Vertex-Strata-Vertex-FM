@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { DemoDataBanner, DemoDataTag } from '../../components/common/DemoData';
 import {
   Building2,
   Users,
@@ -122,6 +123,11 @@ export const StrataDashboard: React.FC = () => {
 
   return (
     <div className="space-y-4 max-w-[1440px] mx-auto select-none">
+      <DemoDataBanner>
+        Only the Total Buildings, Total Lots and Outstanding Levies cards come from your live data. Panels marked DEMO DATA
+        show sample figures and are not your portfolio.
+      </DemoDataBanner>
+
       {/* 1. Hero Banner */}
       <div className="relative w-full h-[170px] min-h-[170px] rounded-2xl overflow-hidden border border-[#D5E5F2] shadow-[0_2px_8px_rgba(8,41,74,0.04)] flex items-center justify-between bg-white">
         {/* Right Background Image */}
@@ -392,7 +398,7 @@ export const StrataDashboard: React.FC = () => {
               <h2 className="text-sm font-bold text-[#102747] font-sans">
                 Portfolio Overview
               </h2>
-              <SampleTag />
+              <DemoDataTag />
             </div>
             <button
               onClick={() => navigate('/app/property/schemes')}
@@ -475,7 +481,7 @@ export const StrataDashboard: React.FC = () => {
               <h2 className="text-sm font-bold text-[#008F87] pb-1 border-b-2 border-[#00B5A4] font-sans">
                 Strata Performance
               </h2>
-              <SampleTag />
+              <DemoDataTag />
             </div>
 
             {/* Legend */}
@@ -597,7 +603,7 @@ export const StrataDashboard: React.FC = () => {
               <h2 className="text-sm font-bold text-[#102747] font-sans">
                 Your Buildings
               </h2>
-              <SampleTag />
+              <DemoDataTag />
             </div>
             <button
               onClick={() => navigate('/app/property/schemes')}
@@ -737,9 +743,3 @@ export const StrataDashboard: React.FC = () => {
   );
 };
 
-/** Marks a panel whose figures are samples, not API data. */
-const SampleTag: React.FC = () => (
-  <span className="ml-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
-    Sample data
-  </span>
-);

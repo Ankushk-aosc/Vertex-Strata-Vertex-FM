@@ -23,6 +23,10 @@ None was found to be reachable in the current code; that is a judgement from rea
 Removed rather than excepted: the npm CLI bundled in `node:22-alpine` (pacote, sigstore, brace-expansion,
 ip-address, picomatch findings) is deleted from the runtime image, which runs `node` only.
 
+Fixed rather than excepted (2026-12-01, FIX-10): GHSA-ghv9-86vm-4v8m (critical), cross-spawn 7.0.6 via
+`node-pg-migrate` → `glob` → `foreground-child`, published after the gates were added. A `pnpm.overrides` entry
+moves it to cross-spawn 7.1.2; remove the override once node-pg-migrate is upgraded.
+
 Fixed rather than excepted: Semgrep `gcm-no-tag-length` in `apps/api/src/core/field-crypto.ts`. GCM tags are now
 pinned to 16 bytes; a test shows a truncated 4-byte tag used to decrypt successfully.
 

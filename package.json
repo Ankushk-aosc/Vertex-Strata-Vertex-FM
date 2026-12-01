@@ -33,6 +33,9 @@
     "typescript": "~5.9.0"
   },
   "pnpm": {
+    "overrides": {
+      "cross-spawn@>=7.0.0 <7.1.0": "^7.1.2"
+    },
     "auditConfig": {
       "ignoreGhsas": [
         "GHSA-5j98-mcp5-4vw2",

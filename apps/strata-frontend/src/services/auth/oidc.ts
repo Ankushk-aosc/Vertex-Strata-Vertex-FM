@@ -20,6 +20,49 @@ export function safeReturnTo(value: unknown): string {
 
 let manager: UserManager | null = null;
 
+/**
+ * FIX-10 sign-out. The ID token is kept apart from the stored user, so a 401 (forgetSession) never loses the hint
+ * Keycloak needs to end its session without asking. SIGNED_OUT_KEY is written to localStorage on sign-out: every other
+ * tab of this app sees the change and forgets its own (per-tab) session, so no tab stays signed in.
+ */
+const ID_TOKEN_HINT_KEY = 'vertex.oidc.idTokenHint';
+export const SIGNED_OUT_KEY = 'vertex.oidc.signedOut';
+
+function saveHint(idToken: string | undefined): void {
+  try {
+    if (idToken) window.sessionStorage.setItem(ID_TOKEN_HINT_KEY, idToken);
+  } catch {
+    /* storage blocked: the stored user still carries the hint */
+  }
+}
+
+function readHint(): string | undefined {
+  try {
+    return window.sessionStorage.getItem(ID_TOKEN_HINT_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function clearHint(): void {
+  try {
+    window.sessionStorage.removeItem(ID_TOKEN_HINT_KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+/** Another tab signed out: forget this tab's session too and show the sign-in page. Tabs with no session ignore it. */
+export async function onSignedOutElsewhere(e: Pick<StorageEvent, 'key' | 'newValue'>): Promise<void> {
+  if (e.key !== SIGNED_OUT_KEY || !e.newValue) return;
+  const um = userManager();
+  const had = await um.getUser().catch(() => null);
+  if (!had && !readHint()) return;
+  await um.removeUser().catch(() => undefined);
+  clearHint();
+  if (!window.location.pathname.startsWith('/login')) window.location.assign('/login');
+}
+
 function userManager(): UserManager {
   if (!manager) {
     const cfg = getVertexConfig();
@@ -34,6 +77,8 @@ function userManager(): UserManager {
       userStore: new WebStorageStateStore({ store: window.sessionStorage }),
       automaticSilentRenew: false,
     });
+    manager.events.addUserLoaded((user) => saveHint(user.id_token));
+    window.addEventListener('storage', (e) => void onSignedOutElsewhere(e));
   }
   return manager;
 }
@@ -80,14 +125,28 @@ export const MFA_CODES: ReadonlySet<string> = new Set(['MFA_REQUIRED', 'STEP_UP_
 /** Completes the redirect back from Keycloak and returns the safe path to go to. */
 export async function completeSignIn(): Promise<string> {
   const user = await userManager().signinRedirectCallback();
+  saveHint(user.id_token);
   return safeReturnTo((user.state as { returnTo?: string } | undefined)?.returnTo);
 }
 
-/** Forgets the local session (used when the API answers 401). */
+/** Forgets the local session (used when the API answers 401). The ID-token hint stays, for a later sign-out. */
 export async function forgetSession(): Promise<void> {
   await userManager().removeUser();
 }
 
-export function signOut(): Promise<void> {
-  return userManager().signoutRedirect();
+/**
+ * Ends the Keycloak session, not only this tab's (FIX-10): sends the ID token as id_token_hint so Keycloak signs the user
+ * out without a confirmation page, tells this app's other tabs to forget their sessions, then returns to the app.
+ */
+export async function signOut(): Promise<void> {
+  const um = userManager();
+  const user = await um.getUser().catch(() => null);
+  const hint = user?.id_token ?? readHint();
+  try {
+    window.localStorage.setItem(SIGNED_OUT_KEY, String(Date.now()));
+  } catch {
+    /* storage blocked: other tabs keep their session until it expires */
+  }
+  clearHint();
+  await um.signoutRedirect(hint ? { id_token_hint: hint } : undefined);
 }
