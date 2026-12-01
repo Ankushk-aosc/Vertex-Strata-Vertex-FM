@@ -58,7 +58,7 @@ const iso = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : 
 
 /**
  * FE-06 scheme health on the dashboard, by the share of the scheme's lots with an overdue charge: up to 5 % healthy,
- * up to 15 % attention, above that critical. The thresholds are a default used, not signed off (product owner).
+ * up to 15 % attention, above that critical. Thresholds approved by the product owner on 2026-12-01.
  */
 export const HEALTH_ATTENTION_PCT = 5;
 export const HEALTH_CRITICAL_PCT = 15;

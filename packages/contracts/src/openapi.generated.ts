@@ -7535,7 +7535,7 @@ export interface paths {
                                 registrationNo: string;
                                 arrearsCents: number;
                             }[];
-                            /** @description Every scheme in reach with its health (FE-06; share of lots with an overdue charge, up to 5 % healthy, up to 15 % attention, above critical; default used, not signed off) */
+                            /** @description Every scheme in reach with its health (FE-06; share of lots with an overdue charge, up to 5 % healthy, up to 15 % attention, above critical; thresholds approved by the product owner 2026-12-01) */
                             schemes: {
                                 /** Format: uuid */
                                 schemeId: string;
