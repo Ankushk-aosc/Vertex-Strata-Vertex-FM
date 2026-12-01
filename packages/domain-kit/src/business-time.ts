@@ -48,8 +48,26 @@ function offsetAt(at: Date, timeZone: string): number {
   return Date.UTC(y!, m! - 1, d!, p.hour, p.minute, p.second) - Math.floor(at.getTime() / 1000) * 1000;
 }
 
+/**
+ * zonedInstant is a pure function of (date, hhmm, timeZone) but costs several Intl.formatToParts calls; the business-time
+ * loops call it for every window edge of every day, so results are memoised (bounded: cleared when full).
+ */
+const zonedCache = new Map<string, number>();
+const ZONED_CACHE_MAX = 50_000;
+
 /** The instant of a local wall time. Non-existent times (DST gap) move forward; ambiguous times take the earlier instant. */
 export function zonedInstant(date: string, hhmm: string, timeZone: string): Date {
+  const key = `${timeZone}|${date}|${hhmm}`;
+  let t = zonedCache.get(key);
+  if (t === undefined) {
+    t = computeZonedInstant(date, hhmm, timeZone);
+    if (zonedCache.size >= ZONED_CACHE_MAX) zonedCache.clear();
+    zonedCache.set(key, t);
+  }
+  return new Date(t);
+}
+
+function computeZonedInstant(date: string, hhmm: string, timeZone: string): number {
   const [y, m, d] = date.split('-').map(Number);
   const [hh, mm] = hhmm.split(':').map(Number);
   const wall = Date.UTC(y!, m! - 1, d!, hh!, mm!);
@@ -62,8 +80,8 @@ export function zonedInstant(date: string, hhmm: string, timeZone: string): Date
   // Ambiguous (fall-back): prefer the earlier of the two candidates that both map to the wall time.
   const earlier = t - 3_600_000;
   const lp = localParts(new Date(earlier), timeZone);
-  if (lp.date === date && lp.hour === hh && lp.minute === mm) return new Date(earlier);
-  return new Date(t);
+  if (lp.date === date && lp.hour === hh && lp.minute === mm) return earlier;
+  return t;
 }
 
 const nextDate = (date: string) => {
