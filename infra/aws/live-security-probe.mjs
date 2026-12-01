@@ -158,12 +158,13 @@ for (const [name, url] of Object.entries(webs)) {
   const paths = ['/.env', '/.git/config', '/package.json', '/config.js.map', '/server-status', '/.DS_Store'];
   const exposed = [];
   for (const [name, url] of Object.entries(webs)) {
+    const html = (await req(`${url}/`)).text;
     for (const p of paths) {
       const r = await req(url + p);
-      // The SPA answers unknown paths with index.html; that is not an exposed file.
-      if (r.status === 200 && !/<div id="root">/.test(r.text)) exposed.push(`${name}${p}`);
+      // The SPA answers unknown paths with its own index.html; that is not an exposed file. Anything else served
+      // with 200 is: compare with the shell byte for byte (the shell's markup differs between the product apps).
+      if (r.status === 200 && r.text !== html) exposed.push(`${name}${p}`);
     }
-    const html = (await req(`${url}/`)).text;
     for (const src of [...html.matchAll(/src="([^"]+\.js)"/g)].map((m) => m[1])) {
       const js = await req(new URL(src, url).href);
       if (/sourceMappingURL=/.test(js.text.slice(-300))) exposed.push(`${name} ${src} references a source map`);

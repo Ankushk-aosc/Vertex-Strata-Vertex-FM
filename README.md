@@ -17,6 +17,12 @@ pnpm auth:sync-clients   # once: adds the vertex-strata / vertex-fm OIDC clients
 pnpm dev                 # api :3000, Strata app :5173, FM app :5174, mocks :4010
 ```
 
+The supplied frontends (`apps/strata-frontend`, `apps/fm-frontend`) run on the same ports instead:
+`pnpm --filter @vertex/strata-frontend dev` / `pnpm --filter @vertex/fm-frontend dev`. All of it in containers (API
+plus both frontends): `docker compose -f compose.yaml -f infra/docker-compose.stack.yml up -d --build`.
+Deploying them (Docker, AWS Amplify, S3 + CloudFront, ECS, single server):
+[docs/13-devops/FRONTEND_DEPLOYMENT.md](docs/13-devops/FRONTEND_DEPLOYMENT.md).
+
 ### Signing in (local)
 
 Every API route needs a Keycloak access token except the probes. Seeded users (all synthetic) are listed in [seed/identity.json](seed/identity.json); their shared password is `SEED_USER_PASSWORD` in [.env.example](.env.example).

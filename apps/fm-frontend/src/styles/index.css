@@ -1,0 +1,133 @@
+/* Inter is bundled (self-hosted): the web image's CSP allows fonts from 'self' only, so no Google Fonts. */
+@import '@fontsource-variable/inter';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-navy: #08294A;
+    --color-blue: #0D4775;
+    --color-primary-teal: #00B5A4;
+
+    --color-dark-teal: #008F87;
+    --color-bright-teal: #27C6B8;
+    --color-light-teal: #68E0D6;
+    --color-accent-blue: #1493B8;
+    --color-soft-blue: #B8E9F2;
+    --color-pale-teal: #DDF5F4;
+
+    --color-success: #00A878;
+    --color-warning: #E59A28;
+    --color-error: #E65B51;
+    --color-info: #1493B8;
+
+    --color-card: #FFFFFF;
+    --color-background: #F4F8FC;
+    --color-surface: #EAF3F8;
+
+    --color-heading: #102747;
+    --color-text: #334B68;
+    --color-muted: #71849A;
+
+    /* Theme alias variables */
+    --brand: #00B5A4;
+    --brand-50: #DDF5F4;
+    --brand-100: #B8E9F2;
+    --brand-500: #00B5A4;
+    --brand-600: #008F87;
+    --brand-700: #0D4775;
+    --surface-bg: #F4F8FC;
+    --card-bg: #FFFFFF;
+    --card-border: #E2E8F0;
+  }
+
+  .dark {
+    --color-navy: #08294A;
+    --color-blue: #0D4775;
+    --color-primary-teal: #00B5A4;
+    --brand: #27C6B8;
+    --brand-50: #08294A;
+    --brand-100: #0D4775;
+    --brand-500: #00B5A4;
+    --brand-600: #008F87;
+    --brand-700: #0D4775;
+    --surface-bg: #061527;
+    --card-bg: #08203d;
+    --card-border: #102e52;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    letter-spacing: -0.011em;
+  }
+
+  .dark body {
+    color: #f1f5f9;
+  }
+}
+
+/* Polished scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Accessible focus ring */
+*:focus-visible {
+  outline: 2px solid var(--color-primary-teal);
+  outline-offset: 1px;
+}
+
+/* Hide scrollbar utility */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Custom curved & inset sidebar scrollbar */
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background: #00B5A4;
+  border-radius: 9999px;
+  box-shadow: 0 0 6px rgba(0, 181, 164, 0.4);
+}
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #27C6B8;
+}
+.sidebar-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #00B5A4 transparent;
+}
+
+/* Card hover transitions */
+.transition-card {
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}

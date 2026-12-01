@@ -39,7 +39,8 @@ for product in strata fm; do
   for _ in $(seq 1 30); do [ "$(status "$web/healthz")" = 200 ] && break; sleep 5; done
   check "$product web liveness" '[ "$(status "$web/healthz")" = 200 ]'
   check "$product config.js names client vertex-$product and the API" 'body "$web/config.js" | grep -q "\"apiBaseUrl\":\"https://api.$domain/api/v1\"" && body "$web/config.js" | grep -q "\"oidcClientId\":\"vertex-$product\""'
-  check "$product deep link serves the app shell" 'body "$web/some/deep/link" | grep -q "<div id=\"root\">"'
+  # Any root element counts: the supplied frontends (apps/*-frontend) render <div id="root" class="h-full">.
+  check "$product deep link serves the app shell" 'body "$web/some/deep/link" | grep -q "<div id=\"root\"[ >]"'
   check "$product CSP allows only the API, auth and storage origins" 'curl -fsSI --max-time 15 "$web/" | grep -i "content-security-policy" | grep -q "connect-src '"'"'self'"'"' https://api.$domain https://auth.$domain https://s3\."'
 done
 

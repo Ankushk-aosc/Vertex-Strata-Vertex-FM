@@ -25,8 +25,12 @@ log "building images ($tag)"
 cd "$src"
 docker build -q -f apps/api/Dockerfile -t "vertex-api:$tag" . && log "vertex-api built"
 docker build -q -f apps/mocks/Dockerfile -t "vertex-mocks:$tag" . && log "vertex-mocks built"
-docker build -q -f infra/web/Dockerfile --build-arg APP=vertex-strata --build-arg PKG=@vertex/strata-app -t "vertex-strata-web:$tag" . && log "vertex-strata-web built"
-docker build -q -f infra/web/Dockerfile --build-arg APP=vertex-fm --build-arg PKG=@vertex/fm-app -t "vertex-fm-web:$tag" . && log "vertex-fm-web built"
+# Which app folder each product image is built from: the original apps by default; STRATA_WEB_APP=strata-frontend
+# and FM_WEB_APP=fm-frontend ship the supplied frontends instead (docs/13-devops/FRONTEND_DEPLOYMENT.md).
+strata_app="${STRATA_WEB_APP:-vertex-strata}" fm_app="${FM_WEB_APP:-vertex-fm}"
+pkg_of() { sed -n 's/^  "name": "\(.*\)",$/\1/p' "apps/$1/package.json"; }
+docker build -q -f infra/web/Dockerfile --build-arg APP="$strata_app" --build-arg PKG="$(pkg_of "$strata_app")" -t "vertex-strata-web:$tag" . && log "vertex-strata-web built ($strata_app)"
+docker build -q -f infra/web/Dockerfile --build-arg APP="$fm_app" --build-arg PKG="$(pkg_of "$fm_app")" -t "vertex-fm-web:$tag" . && log "vertex-fm-web built ($fm_app)"
 
 log "files -> /opt/vertex"
 install -d -m 700 /opt/vertex
