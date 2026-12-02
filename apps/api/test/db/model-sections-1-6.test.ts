@@ -176,10 +176,12 @@ describe('VX-025 Strata Arrears Engine', () => {
     expect(releaseRes.statusCode).toBe(201);
     expect(releaseRes.json().status).toBe('open');
 
-    // Payment plan
+    // Payment plan. The API rejects an instalment due before today (IN_THE_PAST), so the date is relative to the run
+    // date (30 days ahead, so no time zone can make it "yesterday"); a fixed date started failing once it had passed.
+    const planDueDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
     const planRes = await h.call('POST', `/strata/lots/${lotId}/payment-plans`, {
       role: 'strata_manager',
-      body: { instalments: [{ dueDate: '2026-12-01', amountCents: 25000 }] },
+      body: { instalments: [{ dueDate: planDueDate, amountCents: 25000 }] },
     });
     expect(planRes.statusCode).toBe(201);
     expect(planRes.json().status).toBe('active');
