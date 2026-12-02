@@ -54,8 +54,8 @@ describe('compliance status (BR-SUP-01, SM-20/21)', () => {
   it('validates records: future expiry, minimum cover, known type (WF-20)', async () => {
     const s = (await sup('POST', '/suppliers', { name: 'Validation Co' })).json();
     expect((await sup('POST', `/suppliers/${s.id}/compliance-records`, { typeCode: 'PUBLIC_LIABILITY', expiryDate: '2020-01-01', coverCents: PL_MIN })).statusCode).toBe(422);
-    expect((await sup('POST', `/suppliers/${s.id}/compliance-records`, { typeCode: 'PUBLIC_LIABILITY', expiryDate: '2027-01-01', coverCents: 1 })).statusCode).toBe(422);
-    expect((await sup('POST', `/suppliers/${s.id}/compliance-records`, { typeCode: 'NOPE', expiryDate: '2027-01-01' })).statusCode).toBe(422);
+    expect((await sup('POST', `/suppliers/${s.id}/compliance-records`, { typeCode: 'PUBLIC_LIABILITY', expiryDate: '2099-12-31', coverCents: 1 })).statusCode).toBe(422);
+    expect((await sup('POST', `/suppliers/${s.id}/compliance-records`, { typeCode: 'NOPE', expiryDate: '2099-12-31' })).statusCode).toBe(422);
   });
 
   it('expiring at ≤ 30 days', async () => {
