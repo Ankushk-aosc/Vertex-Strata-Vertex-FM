@@ -118,6 +118,13 @@ export const configSchema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   /** Real provider endpoint (Messages API); used only with ANTHROPIC_API_KEY. Provider approval is decision D-15. */
   AI_PROVIDER_URL: url.default('https://api.anthropic.com'),
+  /**
+   * Groq (OpenAI-compatible chat completions), chosen by the product owner on 2026-12-02 for the demo (D-15). Used only
+   * when GROQ_API_KEY is set; tried after Anthropic and before the fallback.
+   */
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_API_URL: url.default('https://api.groq.com/openai/v1'),
+  AI_GROQ_MODEL: z.string().default('llama-3.3-70b-versatile'),
   /** Fallback provider (the scripted mock LLM locally). Unset = no fallback. */
   AI_FALLBACK_URL: url.optional(),
   /** Resident-app status webhooks (INT-T-14): the mock resident app's receiver and its HMAC secret. */

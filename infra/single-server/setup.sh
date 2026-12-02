@@ -59,6 +59,7 @@ MAILPIT_PASSWORD_HASH=
 KEYCLOAK_ADMIN_CLIENT_SECRET=
 MOCK_RESIDENT_CLIENT_SECRET=
 ANTHROPIC_API_KEY=
+GROQ_API_KEY=
 ENV
 fi
 # Read values from .env one by one (never source it: the Caddy hash contains $$).
