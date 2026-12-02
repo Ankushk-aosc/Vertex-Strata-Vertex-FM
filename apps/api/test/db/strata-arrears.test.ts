@@ -308,7 +308,7 @@ describe('scheme scope and tenant isolation', () => {
     expect((await as('POST', `/strata/schemes/${s.schemeId}/arrears/evaluate`)).statusCode).toBe(404);
     expect((await as('POST', `/strata/arrears-cases/${c.id}/hold`, {})).statusCode).toBe(404);
     expect((await as('POST', `/strata/arrears-cases/${c.id}/refer`)).statusCode).toBe(404);
-    expect((await as('POST', `/strata/lots/${s.lotId}/payment-plans`, { instalments: [{ dueDate: '2026-12-01', amountCents: 100 }] })).statusCode).toBe(404);
+    expect((await as('POST', `/strata/lots/${s.lotId}/payment-plans`, { instalments: [{ dueDate: addDays(today, 7), amountCents: 100 }] })).statusCode).toBe(404);
     expect((await as('GET', `/strata/schemes/${other.id}/arrears-cases`)).statusCode).toBe(200); // their own scheme works
     expect((await h.call('POST', `/strata/arrears-cases/${c.id}/hold`, { role: 'strata_manager', tenant: 1, body: {} })).statusCode).toBe(404);
   });

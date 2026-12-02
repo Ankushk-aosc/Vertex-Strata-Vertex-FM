@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { addDays, localDate } from '@vertex/domain-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AiGateway, MessagesApiProvider } from '../../src/ai/ai.gateway';
 import { ArrearsEscalationJob } from '../../src/strata/arrears/arrears.service';
@@ -176,10 +177,11 @@ describe('VX-025 Strata Arrears Engine', () => {
     expect(releaseRes.statusCode).toBe(201);
     expect(releaseRes.json().status).toBe('open');
 
-    // Payment plan
+    // Payment plan: instalments may not be due before today in the tenant's zone, so derive the date from today.
+    const tz = (await h.db.query('SELECT timezone FROM platform.tenants WHERE id = $1', [h.tenants[0]])).rows[0].timezone as string;
     const planRes = await h.call('POST', `/strata/lots/${lotId}/payment-plans`, {
       role: 'strata_manager',
-      body: { instalments: [{ dueDate: '2026-12-01', amountCents: 25000 }] },
+      body: { instalments: [{ dueDate: addDays(localDate(new Date(), tz), 30), amountCents: 25000 }] },
     });
     expect(planRes.statusCode).toBe(201);
     expect(planRes.json().status).toBe('active');
