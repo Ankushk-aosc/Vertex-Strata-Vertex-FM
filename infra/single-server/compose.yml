@@ -48,6 +48,7 @@ x-api-env: &api-env
   COLLECTIONS_WEBHOOK_SECRET: ${COLLECTIONS_WEBHOOK_SECRET}
   RESIDENT_APP_WEBHOOK_SECRET: ${RESIDENT_APP_WEBHOOK_SECRET}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
   # Local test only: trust Caddy's internal CA (TLS_MODE=internal). Empty on the real server (Let's Encrypt).
   NODE_EXTRA_CA_CERTS: ${EXTRA_CA_FILE:-}
 

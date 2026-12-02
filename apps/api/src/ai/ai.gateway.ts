@@ -1,7 +1,9 @@
 /**
- * AI gateway, provider layer (VX-066 part; ADR-010, docs/09-ai). Every provider speaks the Anthropic Messages API:
+ * AI gateway, provider layer (VX-066 part; ADR-010, docs/09-ai). Providers, tried in this order:
  *   - "anthropic": the real API at AI_PROVIDER_URL, used only when ANTHROPIC_API_KEY is set. BLOCKED for the POC:
  *     no key / provider approval yet (decision D-15), so this path is not exercised against the real service;
+ *   - "groq": OpenAI-compatible chat completions at GROQ_API_URL, used only when GROQ_API_KEY is set (chosen by the
+ *     product owner for the demo on 2026-12-02, D-15);
  *   - "mock": apps/mocks POST /llm/v1/messages (scripted replies), the fallback when AI_FALLBACK_URL is set (default
  *     locally; must be set explicitly in production).
  * Each call has a timeout; a non-2xx, a timeout, an unreachable host or a malformed body moves to the next provider.
@@ -43,7 +45,7 @@ export class ProviderError extends Error {
   }
 }
 
-export class MessagesApiProvider {
+export class MessagesApiProvider implements LlmProvider {
   constructor(
     readonly name: string,
     private readonly baseUrl: string,
@@ -79,6 +81,53 @@ export class MessagesApiProvider {
   }
 }
 
+/** A model provider in the chain. */
+export interface LlmProvider {
+  readonly name: string;
+  complete(system: string, messages: ChatMessage[]): Promise<ProviderReply>;
+}
+
+/**
+ * OpenAI-compatible chat completions (Groq: POST {baseUrl}/chat/completions with a Bearer key). The system prompt is
+ * the first message. Same failure rules as MessagesApiProvider: any non-2xx, timeout, unreachable host or malformed
+ * body is a ProviderError, so the chain moves on and never invents an answer.
+ */
+export class ChatCompletionsProvider implements LlmProvider {
+  constructor(
+    readonly name: string,
+    private readonly baseUrl: string,
+    private readonly model: string,
+    private readonly apiKey: string,
+    private readonly timeoutMs = 20_000,
+  ) {}
+
+  async complete(system: string, messages: ChatMessage[]): Promise<ProviderReply> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${this.apiKey}` },
+        body: JSON.stringify({ model: this.model, max_tokens: 1024, messages: [{ role: 'system', content: system }, ...messages] }),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (e) {
+      const timedOut = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
+      throw new ProviderError(timedOut ? 'timeout' : 'unavailable', `${this.name}: ${timedOut ? 'timed out' : 'unreachable'}`);
+    }
+    if (!res.ok) throw new ProviderError('http_error', `${this.name}: HTTP ${res.status}`);
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      throw new ProviderError('malformed', `${this.name}: response is not JSON`);
+    }
+    const b = body as { model?: unknown; choices?: Array<{ message?: { content?: unknown } }>; usage?: { prompt_tokens?: unknown; completion_tokens?: unknown } };
+    const text = b.choices?.[0]?.message?.content;
+    if (typeof text !== 'string' || !text) throw new ProviderError('malformed', `${this.name}: no text content in the response`);
+    return { text, model: typeof b.model === 'string' ? b.model : this.model, inputTokens: Number(b.usage?.prompt_tokens ?? 0), outputTokens: Number(b.usage?.completion_tokens ?? 0) };
+  }
+}
+
 export const SYSTEM_PROMPT =
   'You are the Vertex assistant for strata and facilities staff. Answer briefly. If you are not sure, say so. You cannot change data; you may only suggest next steps.';
 
@@ -88,7 +137,7 @@ const serviceRequestArgs = z.object({ propertyId: z.string().uuid(), locationId:
 export class AiGateway {
   private readonly log = new Logger('AiGateway');
   /** Ordered provider chain (built from config; tests may replace it). */
-  providers: MessagesApiProvider[];
+  providers: LlmProvider[];
 
   constructor(
     private readonly tenantTx: TenantTransaction,
@@ -98,6 +147,7 @@ export class AiGateway {
   ) {
     this.providers = [];
     if (config.ANTHROPIC_API_KEY) this.providers.push(new MessagesApiProvider('anthropic', config.AI_PROVIDER_URL, config.AI_MODEL_MAIN, config.ANTHROPIC_API_KEY, config.AI_TIMEOUT_MS));
+    if (config.GROQ_API_KEY) this.providers.push(new ChatCompletionsProvider('groq', config.GROQ_API_URL, config.AI_GROQ_MODEL, config.GROQ_API_KEY, config.AI_TIMEOUT_MS));
     if (config.AI_FALLBACK_URL) this.providers.push(new MessagesApiProvider('mock', config.AI_FALLBACK_URL, 'mock', undefined, config.AI_TIMEOUT_MS));
   }
 
