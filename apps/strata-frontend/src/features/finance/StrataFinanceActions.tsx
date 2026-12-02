@@ -46,7 +46,7 @@ export function todayText(): string {
 }
 
 /** One Idempotency-Key per attempt: kept when the answer was lost, replaced after a definite answer. */
-function useAttemptKey() {
+export function useAttemptKey() {
   const key = useRef(newIdempotencyKey());
   return {
     current: () => key.current,

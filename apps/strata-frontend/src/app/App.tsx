@@ -11,8 +11,8 @@ import { AppShell } from './layouts/AppShell';
 import { StrataDashboard } from '../features/dashboard/StrataDashboard';
 import { AgedDebtorsPage } from '../features/reports/AgedDebtors';
 import { StrataPropertyLive } from '../features/properties/StrataPropertyLive';
-import { FinancialManagement } from '../features/finance/FinancialManagement';
 import { StrataFinanceLive } from '../features/finance/StrataFinanceLive';
+import { StrataFinanceMore } from '../features/finance/StrataFinanceMore';
 import { OperationsManagement } from '../features/meetings/OperationsManagement';
 import { CommunicationEngagement } from '../features/owners/CommunicationEngagement';
 import { ReportsAdministration } from '../features/reports/ReportsAdministration';
@@ -76,12 +76,12 @@ export const App: React.FC = () => {
 
                 {/* 3. Financial Management */}
                 <Route path="finance" element={<Navigate to="/app/finance/budgets" replace />} />
-                <Route path="finance/budgets" element={<FinancialManagement key="fin-budgets" initialTab="budgets" />} />
+                <Route path="finance/budgets" element={<StrataFinanceMore key="fin-budgets" tab="budgets" />} />
                 <Route path="finance/levies" element={<StrataFinanceLive key="fin-levies" tab="levies" />} />
                 <Route path="finance/receipts" element={<StrataFinanceLive key="fin-receipts" tab="receipts" />} />
                 <Route path="finance/bank-rec" element={<StrataFinanceLive key="fin-bank-rec" tab="bank-rec" />} />
-                <Route path="finance/arrears" element={<FinancialManagement key="fin-arrears" initialTab="arrears" />} />
-                <Route path="finance/invoices" element={<FinancialManagement key="fin-invoices" initialTab="invoices" />} />
+                <Route path="finance/arrears" element={<StrataFinanceMore key="fin-arrears" tab="arrears" />} />
+                <Route path="finance/invoices" element={<StrataFinanceMore key="fin-invoices" tab="invoices" />} />
                 <Route path="finance/gl" element={<StrataFinanceLive key="fin-gl" tab="gl" />} />
                 <Route path="finance/term-deposits" element={<TermDeposits />} />
                 {/* Backward compatibility aliases */}
