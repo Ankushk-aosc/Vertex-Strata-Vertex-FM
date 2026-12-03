@@ -1,256 +1,151 @@
-import React, { useState } from 'react';
-import { CheckCircle2, Clock, Plus, Kanban, List, User, X } from 'lucide-react';
-import { cn } from '../../lib/utils';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, ClipboardList, RefreshCw } from 'lucide-react';
+import { useCan } from '../../lib/myPermissions';
+import { problemText } from '../../lib/apiClient';
+import type { ApiWorkOrder } from '../../lib/fmApi';
+import { approvalRef, type ApiApproval } from '../../lib/fmWorkApi';
+import { LANE_TEXT, fetchMyOpenWorkOrders, fetchMyPendingApprovals, laneOf, type WorkLane } from '../../lib/fmMyWork';
 
-interface FMTask {
-  id: string;
-  title: string;
-  entityRef: string;
-  assignee: string;
-  dueDate: string;
-  status: 'todo' | 'in_progress' | 'done';
-  priority: 'high' | 'medium' | 'low';
-}
+const card = 'bg-white rounded-xl border border-[#E5EEF5] p-3.5 shadow-[0_1px_3px_rgba(8,41,74,0.03)] block hover:border-[#00B5A4]';
+const small = 'px-2 py-1 rounded-lg border border-[#D5E5F2] bg-white hover:bg-[#F4F8FC] text-[#102747] font-bold text-[11px] disabled:opacity-50 inline-flex items-center gap-1';
+const STATUS_TEXT: Record<string, string> = {
+  new: 'New',
+  assigned: 'Assigned',
+  accepted: 'Accepted',
+  in_progress: 'In progress',
+  on_hold: 'On hold',
+  awaiting_approval: 'Awaiting approval',
+};
+const SLA_BADGE: Record<string, string> = { breached: 'bg-rose-50 text-rose-700 border-rose-200', at_risk: 'bg-amber-50 text-amber-700 border-amber-200' };
+const money = (cents: number, currency: string) => new Intl.NumberFormat('en-AU', { style: 'currency', currency }).format(cents / 100);
+const dueText = (iso: string | null | undefined) => (iso ? `due ${new Date(iso).toLocaleString('en-AU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'no due date');
 
-const INITIAL_TASKS: FMTask[] = [
-  {
-    id: 'tsk-1',
-    title: 'Verify Apex HVAC public liability renewal certificate',
-    entityRef: 'SUP-012 • Suppliers',
-    assignee: 'Ishika Bhatia',
-    dueDate: '2026-11-27',
-    status: 'todo',
-    priority: 'high',
-  },
-  {
-    id: 'tsk-2',
-    title: 'Review NTE variation quote for Chiller #1 compressor',
-    entityRef: 'WO-2026-0842 • Work Orders',
-    assignee: 'Ishika Bhatia',
-    dueDate: '2026-11-28',
-    status: 'in_progress',
-    priority: 'high',
-  },
-  {
-    id: 'tsk-3',
-    title: 'Publish 10-Year CAPEX Lifecycle Plan to Client Portal',
-    entityRef: 'LP-2026 • Lifecycle',
-    assignee: 'Marcus Vance',
-    dueDate: '2026-12-02',
-    status: 'todo',
-    priority: 'medium',
-  },
-  {
-    id: 'tsk-4',
-    title: 'Confirm AFSS sign-off with Fire Safety Engineer',
-    entityRef: 'INSP-044 • Inspections',
-    assignee: 'Ishika Bhatia',
-    dueDate: '2026-11-25',
-    status: 'done',
-    priority: 'medium',
-  },
-];
+const Alert: React.FC<{ text: string | null }> = ({ text }) =>
+  text ? (
+    <p role="alert" className="p-2 rounded-lg border border-red-200 bg-red-50 text-[11px] text-red-700 font-medium">
+      {text}
+    </p>
+  ) : null;
 
+const Lane: React.FC<{ title: string; count: number | null; children: React.ReactNode }> = ({ title, count, children }) => (
+  <section aria-label={title} className="bg-[#F7FAFD] rounded-2xl border border-[#E5EEF5] p-3 space-y-2.5 min-h-[180px]">
+    <h2 className="flex items-center justify-between text-xs font-bold text-[#102747] px-1">
+      {title}
+      {count !== null && <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5EEF5] text-[10px]">{count}</span>}
+    </h2>
+    {children}
+  </section>
+);
+
+/**
+ * "My Work" (no tasks API): open work orders in the user's reach from GET /fm/me/work-orders (a technician or
+ * contractor sees only their own) and the approvals waiting for this user. Each card opens the real record.
+ */
 export const TasksBoard: React.FC = () => {
-  const [tasks, setTasks] = useState<FMTask[]>(INITIAL_TASKS);
-  const [view, setView] = useState<'kanban' | 'list'>('kanban');
-  const [showNew, setShowNew] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newEntity, setNewEntity] = useState('WO-2026-0845');
+  const { can, loaded } = useCan();
+  const canRead = can('fm.workorder.read');
+  const [tick, setTick] = useState(0);
+  const [wos, setWos] = useState<ApiWorkOrder[] | null>(null);
+  const [woError, setWoError] = useState<string | null>(null);
+  const [approvals, setApprovals] = useState<ApiApproval[] | null>(null);
+  const [apprError, setApprError] = useState<string | null>(null);
 
-  const moveStatus = (id: string, status: FMTask['status']) => {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
-  };
+  useEffect(() => {
+    let active = true;
+    setApprovals(null);
+    setApprError(null);
+    fetchMyPendingApprovals()
+      .then((a) => active && setApprovals(a))
+      .catch((e) => active && setApprError(problemText(e, 'Approvals could not be loaded.')));
+    return () => {
+      active = false;
+    };
+  }, [tick]);
 
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
-    setTasks((prev) => [
-      {
-        id: `tsk-${Date.now()}`,
-        title: newTitle.trim(),
-        entityRef: newEntity.trim() || 'General FM',
-        assignee: 'Ishika Bhatia',
-        dueDate: new Date().toISOString().slice(0, 10),
-        status: 'todo',
-        priority: 'medium',
-      },
-      ...prev,
-    ]);
-    setNewTitle('');
-    setShowNew(false);
-  };
+  useEffect(() => {
+    if (!canRead) return;
+    let active = true;
+    setWos(null);
+    setWoError(null);
+    fetchMyOpenWorkOrders()
+      .then((w) => active && setWos(w))
+      .catch((e) => active && setWoError(problemText(e, 'Work orders could not be loaded.')));
+    return () => {
+      active = false;
+    };
+  }, [canRead, tick]);
 
-  const columns: { id: FMTask['status']; label: string }[] = [
-    { id: 'todo', label: 'To Do' },
-    { id: 'in_progress', label: 'In Progress' },
-    { id: 'done', label: 'Completed' },
-  ];
+  const lanes: WorkLane[] = ['todo', 'waiting', 'unassigned'];
+  const inLane = (lane: WorkLane) => (wos ?? []).filter((w) => laneOf(w.status) === lane);
 
   return (
     <div className="bg-white rounded-xl border border-[#E5EEF5] p-5 sm:p-6 shadow-[0_1px_3px_rgba(8,41,74,0.03)] space-y-5 font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-[#F0F5FA]">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#102747]">My Work & Follow-up Tasks</h1>
-          <p className="text-xs text-[#71849A] mt-0.5 font-medium">
-            Staff action items linked to Work Orders, Compliance, Inspections, and Approvals
-          </p>
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#102747]">My Work</h1>
+          <p className="text-xs text-[#71849A] mt-0.5 font-medium">Open work orders in your reach and approvals waiting for you, from the live records.</p>
         </div>
-
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-[#E5EEF5] p-0.5 bg-[#F4F8FC]">
-            <button
-              onClick={() => setView('kanban')}
-              className={cn(
-                'px-2.5 py-1 rounded-md text-xs font-bold flex items-center gap-1 cursor-pointer',
-                view === 'kanban' ? 'bg-white text-[#008F87] shadow-2xs' : 'text-[#71849A]'
-              )}
-            >
-              <Kanban className="w-3.5 h-3.5" /> Board
-            </button>
-            <button
-              onClick={() => setView('list')}
-              className={cn(
-                'px-2.5 py-1 rounded-md text-xs font-bold flex items-center gap-1 cursor-pointer',
-                view === 'list' ? 'bg-white text-[#008F87] shadow-2xs' : 'text-[#71849A]'
-              )}
-            >
-              <List className="w-3.5 h-3.5" /> List
-            </button>
-          </div>
-          <button
-            onClick={() => setShowNew(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#00B5A4] hover:bg-[#008F87] text-white rounded-lg text-xs font-bold shadow-2xs transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4" /> New Task
-          </button>
-        </div>
+        <button type="button" className={small} onClick={() => setTick((t) => t + 1)}>
+          <RefreshCw className="w-3 h-3" /> Refresh
+        </button>
       </div>
 
-      {view === 'kanban' ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {columns.map((col) => {
-            const colTasks = tasks.filter((t) => t.status === col.id);
-            return (
-              <div key={col.id} className="rounded-xl bg-[#F9FBFD] border border-[#E5EEF5] p-3.5 space-y-3">
-                <div className="flex items-center justify-between text-xs font-bold text-[#102747]">
-                  <span>{col.label}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5EEF5] text-[10px]">
-                    {colTasks.length}
-                  </span>
-                </div>
-                <div className="space-y-2.5">
-                  {colTasks.map((t) => (
-                    <div key={t.id} className="bg-white p-3.5 rounded-xl border border-[#E5EEF5] shadow-2xs space-y-2 text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold text-[#1493B8]">{t.entityRef}</span>
-                        <span
-                          className={cn(
-                            'px-1.5 py-0.5 rounded text-[10px] font-bold uppercase',
-                            t.priority === 'high' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'
-                          )}
-                        >
-                          {t.priority}
-                        </span>
-                      </div>
-                      <p className="font-bold text-[#102747] leading-snug">{t.title}</p>
-                      <div className="flex items-center justify-between text-[11px] text-[#71849A] pt-1">
-                        <span className="inline-flex items-center gap-1">
-                          <User className="w-3 h-3" /> {t.assignee}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> {t.dueDate}
-                        </span>
-                      </div>
-                      <div className="flex gap-1.5 pt-2 border-t border-[#F0F5FA]">
-                        {col.id !== 'done' && (
-                          <button
-                            onClick={() => moveStatus(t.id, col.id === 'todo' ? 'in_progress' : 'done')}
-                            className="flex-1 py-1 rounded bg-[#E6F8F6] text-[#008F87] font-bold text-[11px] hover:bg-[#00B5A4] hover:text-white transition cursor-pointer"
-                          >
-                            {col.id === 'todo' ? 'Start' : 'Complete'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="divide-y divide-[#F0F5FA] border border-[#E5EEF5] rounded-xl overflow-hidden">
-          {tasks.map((t) => (
-            <div key={t.id} className="flex items-center justify-between px-4 py-3 text-xs">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => moveStatus(t.id, t.status === 'done' ? 'todo' : 'done')}
-                  className={cn(
-                    'w-5 h-5 rounded-full flex items-center justify-center border cursor-pointer',
-                    t.status === 'done' ? 'bg-[#00B5A4] border-[#00B5A4] text-white' : 'border-[#D5E5F2]'
-                  )}
-                  aria-label="Toggle task complete"
-                >
-                  {t.status === 'done' && <CheckCircle2 className="w-3.5 h-3.5" />}
-                </button>
-                <div>
-                  <div className={cn('font-bold text-[#102747]', t.status === 'done' && 'line-through text-[#71849A]')}>
-                    {t.title}
-                  </div>
-                  <div className="text-[11px] text-[#71849A]">
-                    {t.entityRef} • Assigned to {t.assignee} • Due {t.dueDate}
-                  </div>
-                </div>
-              </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F4F8FC] text-[#334B68] uppercase">
-                {t.status.replace('_', ' ')}
-              </span>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <Lane title="Approvals for me" count={approvals?.length ?? null}>
+          <Alert text={apprError} />
+          {!approvals && !apprError && <p role="status" className="text-[11px] text-[#71849A] px-1">Loading…</p>}
+          {approvals?.length === 0 && <p className="text-[11px] text-[#71849A] px-1">Nothing is waiting for your approval.</p>}
+          {approvals?.map((a) => (
+            <Link key={a.id} to="/app/common/approvals" className={card}>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#71849A]">{approvalRef(a)}</p>
+              <p className="text-xs font-bold text-[#102747] mt-0.5">{a.title}</p>
+              <p className="text-[11px] text-[#334B68] mt-1 flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3 text-[#00B5A4]" />
+                {a.amount ? money(a.amount.amountCents, a.amount.currency) : 'Decide'}
+              </p>
+            </Link>
           ))}
-        </div>
-      )}
+        </Lane>
 
-      {showNew && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <form onSubmit={handleCreate} className="bg-white rounded-xl border border-[#E5EEF5] shadow-xl w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#102747]">Create Follow-up Task</h3>
-              <button type="button" onClick={() => setShowNew(false)} className="text-[#71849A]">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-[#334B68] mb-1">Task Title *</label>
-                <input
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Follow up contractor sign-off"
-                  className="w-full px-3 py-2 rounded-lg border border-[#D5E5F2]"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-[#334B68] mb-1">Linked Record</label>
-                <input
-                  value={newEntity}
-                  onChange={(e) => setNewEntity(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#D5E5F2]"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setShowNew(false)} className="px-3 py-2 rounded-lg border text-xs font-bold">
-                Cancel
-              </button>
-              <button type="submit" className="px-4 py-2 rounded-lg bg-[#00B5A4] text-white text-xs font-bold">
-                Create Task
-              </button>
-            </div>
-          </form>
-        </div>
+        {loaded && !canRead ? (
+          <div className="lg:col-span-3 text-xs text-[#71849A] p-3" role="note">
+            Your role does not include work orders.
+          </div>
+        ) : (
+          lanes.map((lane) => {
+            const rows = inLane(lane);
+            return (
+              <Lane key={lane} title={LANE_TEXT[lane]} count={wos ? rows.length : null}>
+                {lane === 'todo' && <Alert text={woError} />}
+                {!wos && !woError && <p role="status" className="text-[11px] text-[#71849A] px-1">Loading…</p>}
+                {wos && rows.length === 0 && <p className="text-[11px] text-[#71849A] px-1">None.</p>}
+                {rows.map((w) => (
+                  <Link key={w.id} to={`/app/fm/work-orders/${w.id}`} className={card}>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#71849A] flex items-center justify-between gap-2">
+                      <span>
+                        {w.number} · {w.priority} · {STATUS_TEXT[w.status] ?? w.status}
+                      </span>
+                      {w.slaState && SLA_BADGE[w.slaState] && <span className={`px-1.5 py-0.5 rounded-full border text-[9px] ${SLA_BADGE[w.slaState]}`}>{w.slaState === 'breached' ? 'SLA breached' : 'SLA at risk'}</span>}
+                    </p>
+                    <p className="text-xs font-bold text-[#102747] mt-0.5 line-clamp-2">{w.description}</p>
+                    <p className="text-[11px] text-[#334B68] mt-1">
+                      {[w.assignment?.assigneeName, dueText(w.completeDueAt)].filter(Boolean).join(' · ')}
+                    </p>
+                  </Link>
+                ))}
+              </Lane>
+            );
+          })
+        )}
+      </div>
+      {approvals?.length === 0 && wos?.length === 0 && (
+        <p className="text-xs text-[#71849A] flex items-center gap-2">
+          <ClipboardList className="w-4 h-4" /> You are all caught up.
+        </p>
       )}
     </div>
   );
 };
+
+export default TasksBoard;

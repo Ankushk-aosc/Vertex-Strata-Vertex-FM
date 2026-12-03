@@ -125,6 +125,13 @@ export const configSchema = z.object({
   GROQ_API_KEY: z.string().optional(),
   GROQ_API_URL: url.default('https://api.groq.com/openai/v1'),
   AI_GROQ_MODEL: z.string().default('llama-3.3-70b-versatile'),
+  /**
+   * AI-02: Claude on Amazon Bedrock through the Converse API, signed with the default AWS credential chain (the
+   * server's IAM role; no key). Used only when AI_BEDROCK_MODEL is set (a model or inference-profile id, e.g.
+   * eu.anthropic.claude-haiku-5-5). Tried after Anthropic and before Groq. Model choice: default used, not signed off.
+   */
+  AI_BEDROCK_MODEL: z.string().optional(),
+  AI_BEDROCK_REGION: z.string().min(1).default('eu-north-1'),
   /** Fallback provider (the scripted mock LLM locally). Unset = no fallback. */
   AI_FALLBACK_URL: url.optional(),
   /** Resident-app status webhooks (INT-T-14): the mock resident app's receiver and its HMAC secret. */

@@ -1,154 +1,113 @@
 import React, { useState } from 'react';
-import { Sparkles, Send, Trash2, Mail, CheckCircle2, FileText } from 'lucide-react';
+import { Copy, Sparkles } from 'lucide-react';
+import { useCan } from '../../services/api/myPermissions';
+import { ApiProblemError, apiWriteErrorMessage } from '../../services/api/vertexApi';
+import { draftReply, inboundRoom, isAiUnavailable } from '../../services/api/aiApi';
 
-interface DraftItem {
-  id: string;
-  subject: string;
-  from: string;
-  lot: string;
-  receivedAt: string;
-  incomingEmail: string;
-  aiDraft: string;
-  citations: string[];
-}
+const card = 'bg-white rounded-xl border border-[#E5EEF5] p-5 shadow-[0_1px_3px_rgba(8,41,74,0.03)]';
+const input = 'w-full px-2.5 py-2 bg-white border border-[#D5E5F2] rounded-lg text-xs text-[#102747] focus:outline-none focus:ring-1 focus:ring-[#00B5A4]';
+const labelCls = 'block text-[11px] font-bold text-[#334B68] mb-1';
+const primary = 'bg-[#00B5A4] hover:bg-[#009B8C] text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-2 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed';
+const secondary = 'px-3.5 py-2 rounded-xl border border-[#D5E5F2] bg-white hover:bg-[#F4F8FC] text-[#102747] font-bold text-xs disabled:opacity-50 flex items-center gap-2';
 
-const MOCK_DRAFTS: DraftItem[] = [
-  {
-    id: 'DRF-401',
-    subject: 'Re: Pet Approval Application — Lot 14 (SP-52891)',
-    from: 'claire.henderson@gmail.com',
-    lot: 'Lot 14 · SP-52891 Pacific Heights',
-    receivedAt: 'Today, 09:42 AM',
-    incomingEmail:
-      'Hi Ishika,\n\nWe recently adopted a 6kg cavoodle and would like to know the process for registering him with the Owners Corporation under the current building by-laws.\n\nThanks,\nClaire',
-    aiDraft:
-      'Hi Claire,\n\nThank you for reaching out regarding your pet registration for Lot 14 at SP-52891 Pacific Heights.\n\nUnder Special By-Law 14 (Keeping of Animals), owners may keep one small domestic dog under 10kg provided written notice and vaccination records are lodged with the Strata Committee.\n\nPlease reply with a copy of your pet’s vaccination certificate and council registration so we can table it for formal acknowledgement at the next committee meeting.\n\nKind regards,\nIshika Bhatia\nVertex Strata Management',
-    citations: ['Special By-Law 14 (Sec 3.2)', 'NSW Strata Schemes Management Act s137B'],
-  },
-  {
-    id: 'DRF-402',
-    subject: 'Re: Q4 Capital Works Levy Due Date Extension Request',
-    from: 'm.patel@harbourassets.com.au',
-    lot: 'Lot 22 · CTS-41920 Aria Victoria',
-    receivedAt: 'Yesterday, 04:15 PM',
-    incomingEmail:
-      'Hello,\n\nCan we request a 14-day payment extension on our Q4 Capital Works levy instalment due 1 Dec? Happy to set up a direct debit.',
-    aiDraft:
-      'Dear M. Patel,\n\nThank you for contacting us regarding your Q4 Capital Works levy for Lot 22.\n\nUnder our Arrears & Payment Plan Policy, short-term payment arrangements up to 30 days can be approved without referral to debt recovery, noting statutory interest (10% p.a.) accrues from 30 days past the due date.\n\nI have attached a Direct Debit Authority form for your completion.\n\nWarm regards,\nIshika Bhatia',
-    citations: ['Arrears Policy L1', 'VIC Owners Corporations Act s32'],
-  },
-];
-
+/**
+ * Draft a reply with the AI assistant (POST /ai/conversations, POST /ai/conversations/{id}/messages;
+ * ai.assistant.use). The user pastes an inbound message; the draft shown is the model's own answer, for the user to
+ * edit and copy. Nothing is sent to the owner from here.
+ */
 export const DraftReplyReview: React.FC = () => {
-  const [selectedId, setSelectedId] = useState(MOCK_DRAFTS[0].id);
-  const [drafts, setDrafts] = useState<Record<string, string>>({
-    'DRF-401': MOCK_DRAFTS[0].aiDraft,
-    'DRF-402': MOCK_DRAFTS[1].aiDraft,
-  });
-  const [sentIds, setSentIds] = useState<string[]>([]);
+  const { can, loaded } = useCan();
+  const [inbound, setInbound] = useState('');
+  const [notes, setNotes] = useState('');
+  const [draft, setDraft] = useState('');
+  const [model, setModel] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const room = inboundRoom(notes);
+  const tooLong = inbound.trim().length > room;
 
-  const active = MOCK_DRAFTS.find((d) => d.id === selectedId) || MOCK_DRAFTS[0];
+  const generate = async () => {
+    setBusy(true);
+    setError(null);
+    setCopied(false);
+    try {
+      const r = await draftReply(inbound, notes);
+      setDraft(r.message.content);
+      setModel(r.model);
+    } catch (e) {
+      setError(isAiUnavailable(e) ? 'AI is not configured or is unavailable right now, so no draft was written. Ask your administrator to set up an AI provider, or try again shortly.' : e instanceof ApiProblemError
+            ? apiWriteErrorMessage(e, 'The draft could not be generated.')
+            : 'The Vertex API could not be reached, so no draft was written. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  return (
-    <div className="space-y-5 font-sans">
-      <div>
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[11px] font-bold mb-1">
-          <Sparkles className="w-3.5 h-3.5" /> AI Copilot · SCR-302
-        </div>
-        <h1 className="text-xl font-extrabold text-[#102747]">AI Draft Reply Review</h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Review, edit, and approve AI-generated owner email replies grounded in scheme by-laws.
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(draft);
+      setCopied(true);
+    } catch {
+      setError('The draft could not be copied. Select the text and copy it instead.');
+    }
+  };
+
+  if (loaded && !can('ai.assistant.use')) {
+    return (
+      <div className={card}>
+        <h1 className="text-xl font-extrabold text-[#102747]">AI Draft Reply</h1>
+        <p role="note" className="text-xs text-[#71849A] mt-2">
+          Your role does not include the AI assistant.
         </p>
       </div>
+    );
+  }
 
-      {/* Draft Selector Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {MOCK_DRAFTS.map((d) => (
-          <button
-            key={d.id}
-            onClick={() => setSelectedId(d.id)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-2 ${
-              selectedId === d.id
-                ? 'bg-[#08294A] text-white border-[#08294A]'
-                : 'bg-white text-[#102747] border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            <Mail className="w-3.5 h-3.5" />
-            {d.lot}
-            {sentIds.includes(d.id) && <CheckCircle2 className="w-3.5 h-3.5 text-[#00B5A4]" />}
-          </button>
-        ))}
+  return (
+    <div className="space-y-4 font-sans">
+      <div>
+        <h1 className="text-xl font-extrabold text-[#102747]">AI Draft Reply</h1>
+        <p className="text-xs text-slate-500 mt-0.5">Paste a message from an owner or resident and the AI assistant drafts a reply for you to check, edit and copy. Always review a draft before sending it.</p>
       </div>
 
-      {/* Split Editor */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Left: Source Email */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
-          <div className="border-b border-slate-100 pb-3">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Incoming Owner Email
-            </span>
-            <h3 className="text-sm font-extrabold text-[#102747] mt-1">{active.subject}</h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              From: <span className="font-semibold text-[#102747]">{active.from}</span> · {active.receivedAt}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className={card + ' space-y-3'}>
+          <div>
+            <label htmlFor="dr-inbound" className={labelCls}>
+              Inbound message
+            </label>
+            <textarea id="dr-inbound" rows={12} className={input} value={inbound} onChange={(e) => setInbound(e.target.value)} placeholder="Paste the email or portal message here" />
+            <p className={`text-[11px] mt-1 ${tooLong ? 'text-red-700 font-bold' : 'text-[#71849A]'}`}>
+              {inbound.trim().length} / {room} characters{tooLong ? ': shorten the message to draft a reply.' : ''}
             </p>
           </div>
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-line leading-relaxed min-h-[240px]">
-            {active.incomingEmail}
-          </div>
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
-              Grounded Citations Used by AI
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {active.citations.map((c) => (
-                <span
-                  key={c}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#DDF5F4] text-[#008F87] text-[11px] font-bold"
-                >
-                  <FileText className="w-3 h-3" /> {c}
-                </span>
-              ))}
-            </div>
+            <label htmlFor="dr-notes" className={labelCls}>
+              Notes for the reply (optional)
+            </label>
+            <textarea id="dr-notes" rows={3} maxLength={600} className={input} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Approve the request; payment plan of 3 months" />
           </div>
+          <button type="button" className={primary} disabled={busy || !inbound.trim() || tooLong} onClick={generate}>
+            <Sparkles className="w-4 h-4" /> {busy ? 'Drafting…' : 'Draft reply'}
+          </button>
         </div>
 
-        {/* Right: Editable AI Draft */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-3 flex-1 flex flex-col">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#008F87]">
-                  AI Proposed Draft
-                </span>
-                <h3 className="text-sm font-extrabold text-[#102747] mt-0.5">Editable Response</h3>
-              </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
-                94% Confidence
-              </span>
-            </div>
-            <textarea
-              value={drafts[active.id] || ''}
-              onChange={(e) => setDrafts((prev) => ({ ...prev, [active.id]: e.target.value }))}
-              className="w-full flex-1 min-h-[260px] p-4 rounded-xl border border-slate-200 text-xs text-[#102747] leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#00B5A4]/30 focus:border-[#00B5A4]"
-            />
+        <div className={card + ' space-y-3'}>
+          {error && (
+            <p role="alert" className="p-2.5 rounded-lg border border-red-200 bg-red-50 text-xs text-red-700 font-medium">
+              {error}
+            </p>
+          )}
+          <div>
+            <label htmlFor="dr-draft" className={labelCls}>
+              Draft reply {model && <span className="font-normal text-[#71849A]">(written by {model}; check it before sending)</span>}
+            </label>
+            <textarea id="dr-draft" rows={16} className={input} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="The AI draft appears here." />
           </div>
-
-          <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-            <button
-              onClick={() => alert('Draft discarded')}
-              className="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" /> Discard
-            </button>
-            <button
-              onClick={() => setSentIds((prev) => (prev.includes(active.id) ? prev : [...prev, active.id]))}
-              className="px-4 py-2 rounded-xl bg-[#00B5A4] hover:bg-[#008F87] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5" />
-              {sentIds.includes(active.id) ? 'Sent to Owner ✓' : 'Approve & Send Reply'}
-            </button>
-          </div>
+          <button type="button" className={secondary} disabled={!draft} onClick={copy}>
+            <Copy className="w-4 h-4" /> {copied ? 'Copied' : 'Copy draft'}
+          </button>
         </div>
       </div>
     </div>

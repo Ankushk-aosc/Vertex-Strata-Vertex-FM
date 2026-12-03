@@ -1,44 +1,109 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Building2, Plus, ChevronRight, ArrowLeft } from 'lucide-react';
 import { KPITile } from '../../components/ui/KPITile';
-import { DataTable } from '../../components/ui/DataTable';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { MoneyText } from '../../components/ui/MoneyText';
-import { mockWorkOrders, mockServiceRequests, mockApprovals } from '../../lib/mockData';
+import { RequireSignIn } from '../auth/SignInGate';
+import { useTenant } from '../../contexts/TenantContext';
+import { problemText } from '../../lib/apiClient';
+import { fetchPortalRequests, type ApiPortalRequest } from '../../lib/fieldApi';
+import { approvalRef, decideApproval, fetchApprovals, type ApiApproval } from '../../lib/fmWorkApi';
+import { useCan } from '../../lib/myPermissions';
 import { CreateServiceRequestModal } from '../fm/modals/CreateServiceRequestModal';
-import { type ServiceRequest } from '../../types/fm';
-import { Building2, Plus, ChevronRight, ArrowLeft } from 'lucide-react';
 
-export const FMCustomerPortal: React.FC = () => {
+const panel = 'bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-soft';
+const STEP_DONE = 'font-bold text-[#008F87]';
+
+/** Submitted → triaged → work order raised → work order completed, from the request's own status and work order. */
+function steps(r: ApiPortalRequest): Array<{ label: string; done: boolean }> {
+  const triaged = r.status !== 'submitted';
+  const woDone = !!r.workOrder && ['completed', 'verified', 'closed'].includes(r.workOrder.status);
+  return [
+    { label: 'Submitted', done: true },
+    { label: r.status === 'rejected' ? 'Rejected' : r.status === 'duplicate' ? 'Duplicate' : 'Triaged', done: triaged },
+    { label: r.workOrder ? `Work order ${r.workOrder.number}` : 'Work order', done: !!r.workOrder },
+    { label: 'Completed', done: woDone },
+  ];
+}
+
+/**
+ * Customer (fm_client) portal: the caller's service requests (GET/POST /fm/portal/requests, fm.request.create) and
+ * the approvals waiting on them (GET /approvals, POST /approvals/{id}/decision, fm.approval.decide).
+ */
+export const FMCustomerPortal: React.FC = () => (
+  <RequireSignIn>
+    <FMCustomerPortalBody />
+  </RequireSignIn>
+);
+
+const FMCustomerPortalBody: React.FC = () => {
   const navigate = useNavigate();
+  const { tenant } = useTenant();
+  const { can, loaded } = useCan();
+  const canRequest = can('fm.request.create');
+  const canDecide = can('fm.approval.decide');
+  const [requests, setRequests] = useState<ApiPortalRequest[] | null>(null);
+  const [approvals, setApprovals] = useState<ApiApproval[]>([]);
+  const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'requests' | 'approvals'>('requests');
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
   const handleBack = () => {
     if (window.history.length > 2) navigate(-1);
     else navigate('/app/fm/dashboard');
   };
-  const [requests, setRequests] = useState(mockServiceRequests);
-  const [workOrders] = useState(mockWorkOrders);
-  const [approvals, setApprovals] = useState(mockApprovals);
-  const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'requests' | 'approvals' | 'reports'>('requests');
 
-  // The modal builds a complete request; its prop type is Partial for the shared modal signature.
-  const handleAddRequest = (newSR: Partial<ServiceRequest>) => {
-    setRequests([newSR as ServiceRequest, ...requests]);
+  const loadRequests = useCallback(async () => {
+    try {
+      setRequests(await fetchPortalRequests());
+    } catch (e) {
+      setError(problemText(e, 'Your requests could not be loaded.'));
+    }
+  }, []);
+
+  const loadApprovals = useCallback(async () => {
+    try {
+      setApprovals(await fetchApprovals('pending'));
+    } catch (e) {
+      setError(problemText(e, 'Approvals could not be loaded.'));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (canRequest) void loadRequests();
+  }, [canRequest, loadRequests]);
+  useEffect(() => {
+    if (canDecide) void loadApprovals();
+  }, [canDecide, loadApprovals]);
+
+  const decide = async (id: string, decision: 'approve' | 'reject') => {
+    setBusyId(id);
+    setError(null);
+    try {
+      await decideApproval(id, decision);
+      await loadApprovals();
+    } catch (e) {
+      setError(problemText(e, 'The decision could not be recorded.'));
+    } finally {
+      setBusyId(null);
+    }
   };
 
-  const handleApproveVariation = (id: string) => {
-    setApprovals(approvals.map((a) => (a.id === id ? { ...a, status: 'approved' } : a)));
-  };
+  const open = (requests ?? []).filter((r) => r.workOrder && !['completed', 'verified', 'closed', 'cancelled'].includes(r.workOrder.status)).length;
+  const waiting = (requests ?? []).filter((r) => r.status === 'submitted').length;
+  const shown = canRequest ? activeTab : 'approvals';
+  const tab = (on: boolean) => `px-4 py-2 rounded-lg transition flex items-center gap-1.5 ${on ? 'bg-[#08294A] text-white font-bold shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800'}`;
 
   return (
     <div className="min-h-screen bg-[#F0F4F8] p-4 sm:p-6 max-w-7xl mx-auto space-y-6 font-sans">
-      {/* Header */}
       <header className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={handleBack}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-            title="Back to FM Portal"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-[#00B5A4]" />
             <span>Back</span>
@@ -47,230 +112,118 @@ export const FMCustomerPortal: React.FC = () => {
             <Building2 className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-sans flex items-center gap-2">
-              Corporate Facilities Portal (SCR-261)
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
-                DEMO
-              </span>
-            </h1>
-            <p className="text-xs text-slate-500">Client Custodian Service Desk: The Pacific Heights Complex</p>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-sans">Facilities Service Portal</h1>
+            <p className="text-xs text-slate-500">{tenant.name || ' '}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setIsRequestModalOpen(true)}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#00B5A4] hover:bg-[#008F87] text-white rounded-lg text-xs font-bold shadow-soft transition"
-          >
+        {canRequest && (
+          <button type="button" onClick={() => setIsRequestModalOpen(true)} className="flex items-center gap-1.5 px-4 py-2 bg-[#00B5A4] hover:bg-[#008F87] text-white rounded-lg text-xs font-bold shadow-soft transition">
             <Plus className="w-4 h-4" />
             <span>Raise Service Request</span>
           </button>
-        </div>
+        )}
       </header>
 
-      {/* Metric Tiles */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <KPITile
-          title="SLA Compliance Rate"
-          value="98.2%"
-          trend={{ percentage: 1.2, direction: 'up', label: 'this month' }}
-        />
-        <KPITile
-          title="Open Work Orders"
-          value={`${workOrders.filter((w) => w.status !== 'completed' && w.status !== 'closed').length} Active`}
-          subtitle="All within SLA thresholds"
-        />
-        <KPITile
-          title="Monthly Spend (Nov 2026)"
-          value="$6,140.00"
-          subtitle="Under budget allowance ($8,500)"
-        />
-      </div>
+      {error && (
+        <p role="alert" className="p-2.5 rounded-lg border border-red-200 bg-red-50 text-xs text-red-700 font-medium">
+          {error}
+        </p>
+      )}
 
-      {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 text-xs font-semibold">
-        <button
-          onClick={() => setActiveTab('requests')}
-          className={`px-4 py-2 rounded-lg transition ${
-            activeTab === 'requests'
-              ? 'bg-[#08294A] text-white font-bold shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800'
-          }`}
-        >
-          My Requests & Jobs ({requests.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('approvals')}
-          className={`px-4 py-2 rounded-lg transition flex items-center gap-1.5 ${
-            activeTab === 'approvals'
-              ? 'bg-[#08294A] text-white font-bold shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800'
-          }`}
-        >
-          <span>Pending Approvals</span>
-          {approvals.filter((a) => a.status === 'pending').length > 0 && (
-            <span className="w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center font-bold">
-              {approvals.filter((a) => a.status === 'pending').length}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => setActiveTab('reports')}
-          className={`px-4 py-2 rounded-lg transition ${
-            activeTab === 'reports'
-              ? 'bg-[#08294A] text-white font-bold shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800'
-          }`}
-        >
-          SLA Performance & Spend
-        </button>
-      </div>
+      {loaded && !canRequest && !canDecide && (
+        <p role="status" className={`${panel} text-xs text-slate-600`}>
+          Your account has no access to the service portal.
+        </p>
+      )}
 
-      {/* Tab 1: Requests & Work Orders */}
-      {activeTab === 'requests' && (
-        <div className="space-y-6">
-          {/* Recent Service Requests Timeline */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-soft">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              Submitted Service Requests
-            </h2>
-
-            <div className="space-y-3">
-              {requests.map((sr) => (
-                <div
-                  key={sr.id}
-                  className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 text-xs space-y-2 hover:border-[#00B5A4] transition"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="font-sans font-bold text-[#102747] text-xs">{sr.number}</span>
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">• {sr.category}</span>
-                    </div>
-                    <StatusBadge status={sr.status} />
-                  </div>
-                  <p className="text-slate-600 dark:text-slate-300">{sr.description}</p>
-                  
-                  {/* Status Progress Stepper */}
-                  <div className="pt-2 flex items-center gap-2 text-[11px] font-mono text-slate-400">
-                    <span className="font-bold text-[#008F87]">1. Submitted ✔</span>
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
-                    <span className={sr.status !== 'new' ? 'font-bold text-[#008F87]' : 'text-slate-400'}>
-                      2. Triaged {sr.status !== 'new' && '✔'}
-                    </span>
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
-                    <span className={sr.status === 'converted' ? 'font-bold text-[#008F87]' : 'text-slate-400'}>
-                      3. Dispatched {sr.status === 'converted' && '✔'}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Active Work Orders */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-soft">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              Live Maintenance Work Orders
-            </h2>
-            <DataTable
-              data={workOrders}
-              keyExtractor={(w) => w.id}
-              columns={[
-                { key: 'number', header: 'WO Number' },
-                { key: 'category', header: 'Category' },
-                { key: 'description', header: 'Scope' },
-                {
-                  key: 'status',
-                  header: 'Status',
-                  render: (w) => <StatusBadge status={w.status} />,
-                },
-                { key: 'assigneeName', header: 'Assigned Supplier' },
-                {
-                  key: 'slaDue',
-                  header: 'Due Target',
-                  render: (w) => new Date(w.slaDue).toLocaleDateString(),
-                },
-              ]}
-            />
-          </div>
+      {canRequest && requests && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <KPITile title="Requests" value={String(requests.length)} subtitle="Requests you can see" />
+          <KPITile title="Awaiting triage" value={String(waiting)} />
+          <KPITile title="Work orders in progress" value={String(open)} />
         </div>
       )}
 
-      {/* Tab 2: Variation Approvals */}
-      {activeTab === 'approvals' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-soft">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            Work Order Variation & Quote Approvals
-          </h2>
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 text-xs font-semibold">
+        {canRequest && (
+          <button type="button" onClick={() => setActiveTab('requests')} className={tab(shown === 'requests')}>
+            My Requests & Jobs{requests ? ` (${requests.length})` : ''}
+          </button>
+        )}
+        {canDecide && (
+          <button type="button" onClick={() => setActiveTab('approvals')} className={tab(shown === 'approvals')}>
+            <span>Pending Approvals</span>
+            {approvals.length > 0 && <span className="w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center font-bold">{approvals.length}</span>}
+          </button>
+        )}
+      </div>
 
+      {shown === 'requests' && canRequest && (
+        <div className={panel}>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Service Requests</h2>
+          {!requests && !error && <p className="text-xs text-slate-500">Loading…</p>}
+          {requests && requests.length === 0 && <p className="text-xs text-slate-500">No service requests yet. Use “Raise Service Request” to log an issue.</p>}
           <div className="space-y-3">
-            {approvals.map((app) => (
-              <div
-                key={app.id}
-                className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs"
-              >
-                <div className="space-y-1">
-                  <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">{app.title}</div>
-                  <div className="text-slate-500">Ref: {app.entityId} • Requested by: {app.requesterName}</div>
-                  <div className="flex items-center gap-4 text-[11px] pt-1">
-                    <span>Requested: <MoneyText cents={app.amountCents} className="font-bold text-slate-900 dark:text-slate-100" /></span>
-                    <span>Remaining Budget: <MoneyText cents={app.budgetRemainingCents} className="text-emerald-600 font-bold" /></span>
+            {requests?.map((sr) => (
+              <div key={sr.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 text-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="font-sans font-bold text-[#102747] text-xs">{sr.number}</span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">• {sr.category}</span>
+                    {sr.propertyName && <span className="text-slate-400">• {sr.propertyName}</span>}
                   </div>
+                  <StatusBadge status={sr.workOrder?.status ?? sr.status} />
                 </div>
-
-                {app.status === 'pending' ? (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => handleApproveVariation(app.id)}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold shadow-sm transition"
-                    >
-                      Approve Variation
-                    </button>
-                    <button
-                      onClick={() => alert('Variation rejected')}
-                      className="px-3.5 py-2 border border-slate-200 dark:border-slate-700 text-rose-600 rounded-lg font-semibold hover:bg-rose-50"
-                    >
-                      Reject
-                    </button>
-                  </div>
-                ) : (
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    APPROVED
-                  </span>
-                )}
+                <p className="text-slate-600 dark:text-slate-300">{sr.description}</p>
+                <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-400">
+                  {steps(sr).map((s, i) => (
+                    <React.Fragment key={s.label}>
+                      {i > 0 && <ChevronRight className="w-3.5 h-3.5 text-slate-300" />}
+                      <span className={s.done ? STEP_DONE : ''}>
+                        {i + 1}. {s.label} {s.done && '✔'}
+                      </span>
+                    </React.Fragment>
+                  ))}
+                </div>
+                {sr.workOrder?.scheduledStart && <p className="text-[11px] text-slate-500">Scheduled {new Date(sr.workOrder.scheduledStart).toLocaleString('en-AU')}</p>}
               </div>
             ))}
           </div>
         </div>
       )}
 
-      {/* Tab 3: Reports */}
-      {activeTab === 'reports' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-soft text-xs">
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            SLA Compliance & Spend Scorecard
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-            <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-xl space-y-2">
-              <span className="font-bold text-slate-700 dark:text-slate-300">Emergency P1 Response Adherence</span>
-              <div className="text-2xl font-black text-emerald-600">100%</div>
-              <p className="text-[11px] text-slate-400">All emergency calls responded to within 60 minutes.</p>
-            </div>
-            <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-xl space-y-2">
-              <span className="font-bold text-slate-700 dark:text-slate-300">First-Time Fix Rate</span>
-              <div className="text-2xl font-black text-emerald-600">92.4%</div>
-              <p className="text-[11px] text-slate-400">Repairs completed without repeat failure within 14 days.</p>
-            </div>
+      {shown === 'approvals' && canDecide && (
+        <div className={panel}>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Work Order Variation & Quote Approvals</h2>
+          {approvals.length === 0 && <p className="text-xs text-slate-500">Nothing is waiting for your approval.</p>}
+          <div className="space-y-3">
+            {approvals.map((a) => (
+              <div key={a.id} className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+                <div className="space-y-1">
+                  <div className="font-bold text-slate-900 dark:text-slate-100 text-sm">{a.title}</div>
+                  <div className="text-slate-500">Ref: {approvalRef(a)}{a.context?.reason ? ` • ${a.context.reason}` : ''}</div>
+                  {a.amount && (
+                    <div className="text-[11px] pt-1">
+                      Requested: <MoneyText cents={a.amount.amountCents} currency={a.amount.currency} className="font-bold text-slate-900 dark:text-slate-100" />
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button type="button" disabled={busyId === a.id} onClick={() => void decide(a.id, 'reject')} className="px-3 py-1.5 rounded-lg border border-slate-300 font-bold disabled:opacity-50">
+                    Reject
+                  </button>
+                  <button type="button" disabled={busyId === a.id} onClick={() => void decide(a.id, 'approve')} className="px-4 py-1.5 rounded-lg bg-[#00B5A4] hover:bg-[#008F87] text-white font-bold disabled:opacity-50">
+                    Approve
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Modal */}
-      <CreateServiceRequestModal
-        isOpen={isRequestModalOpen}
-        onClose={() => setIsRequestModalOpen(false)}
-        onSubmit={handleAddRequest}
-      />
+      <CreateServiceRequestModal isOpen={isRequestModalOpen} onClose={() => setIsRequestModalOpen(false)} onSubmit={(sr) => setRequests((prev) => [sr, ...(prev ?? [])])} />
     </div>
   );
 };

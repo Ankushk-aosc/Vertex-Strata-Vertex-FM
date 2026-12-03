@@ -1,327 +1,240 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, ClipboardList, FileText, Hammer, RefreshCw, XCircle } from 'lucide-react';
+import { MoneyText } from '../../components/common/MoneyText';
+import { useCan } from '../../services/api/myPermissions';
+import { apiErrorMessage, fetchSchemes, type ApiSchemeItem } from '../../services/api/vertexApi';
+import { fetchInvoices, type SupplierInvoice } from '../../services/api/strataFinanceMore';
+import { unkeyedWriteError } from '../finance/StrataFinanceMore';
 import {
-  LayoutGrid,
-  List,
-  Plus,
-  Calendar,
-  User,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  X,
-} from 'lucide-react';
+  DECIDE_PERMISSION,
+  SUBJECT_LINK,
+  SUBJECT_TEXT,
+  decideApproval,
+  fetchMyApprovals,
+  fetchOpenWorks,
+  invoiceNextStep,
+  invoicesToDo,
+  type Approval,
+  type StrataWorkOrder,
+} from '../../services/api/myWorkApi';
 
-type TaskStatus = 'todo' | 'in_progress' | 'done';
+const card = 'bg-white rounded-xl border border-[#E5EEF5] p-4 shadow-[0_1px_3px_rgba(8,41,74,0.03)]';
+const small = 'px-2 py-1 rounded-lg border border-[#D5E5F2] bg-white hover:bg-[#F4F8FC] text-[#102747] font-bold text-[11px] disabled:opacity-50 inline-flex items-center gap-1';
+const link = 'text-[11px] font-bold text-[#00B5A4] hover:underline';
+const WORK_STATUS_TEXT: Record<string, string> = { draft: 'Draft', issued: 'Issued', accepted: 'Accepted', completed: 'Completed' };
+const dateText = (iso: string) => (iso ? new Date(iso).toLocaleDateString('en-AU', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
 
-interface TaskItem {
-  id: string;
-  title: string;
-  scheme: string;
-  assignee: string;
-  dueDate: string;
-  priority: 'Urgent' | 'High' | 'Normal';
-  status: TaskStatus;
-}
+type Section<T> = { rows: T[] | null; error: string | null };
+const empty = <T,>(): Section<T> => ({ rows: null, error: null });
 
-const INITIAL_TASKS: TaskItem[] = [
-  { id: 'TSK-201', title: 'Issue Q4 Levy Notices (48 Lots)', scheme: 'SP-52891 Pacific Heights', assignee: 'Ishika Bhatia', dueDate: '26 Nov 2026', priority: 'Urgent', status: 'todo' },
-  { id: 'TSK-202', title: 'Verify QBE Insurance Certificate Renewal', scheme: 'CTS-41920 Aria Victoria', assignee: 'Dave Vance', dueDate: '27 Nov 2026', priority: 'High', status: 'todo' },
-  { id: 'TSK-203', title: 'Reconcile Unmatched NAB Trust Deposit ($4,210)', scheme: 'SP-77410 Harbourview', assignee: 'Ishika Bhatia', dueDate: '26 Nov 2026', priority: 'High', status: 'in_progress' },
-  { id: 'TSK-204', title: 'Prepare AGM Agenda & Proxy Forms', scheme: 'SP-52891 Pacific Heights', assignee: 'Dave Vance', dueDate: '29 Nov 2026', priority: 'Normal', status: 'in_progress' },
-  { id: 'TSK-205', title: 'Send Level 2 Arrears Reminder — Lot 14', scheme: 'SP-52891 Pacific Heights', assignee: 'Ishika Bhatia', dueDate: '24 Nov 2026', priority: 'Normal', status: 'done' },
-  { id: 'TSK-206', title: 'Upload AFSS Compliance Certificate', scheme: 'SP-77410 Harbourview', assignee: 'Ishika Bhatia', dueDate: '22 Nov 2026', priority: 'Normal', status: 'done' },
-];
+const Alert: React.FC<{ text: string | null }> = ({ text }) =>
+  text ? (
+    <p role="alert" className="p-2 rounded-lg border border-red-200 bg-red-50 text-[11px] text-red-700 font-medium">
+      {text}
+    </p>
+  ) : null;
 
+const Column: React.FC<{ title: string; icon: React.ReactNode; count: number | null; children: React.ReactNode }> = ({ title, icon, count, children }) => (
+  <section className="bg-[#F7FAFD] rounded-2xl border border-[#E5EEF5] p-3 space-y-2.5 min-h-[200px]" aria-label={title}>
+    <h2 className="flex items-center justify-between text-xs font-bold text-[#102747] px-1">
+      <span className="flex items-center gap-2">
+        {icon} {title}
+      </span>
+      {count !== null && <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5EEF5] text-[10px]">{count}</span>}
+    </h2>
+    {children}
+  </section>
+);
+
+/**
+ * "My Work & Tasks" (no tasks API): approvals this user may decide, supplier invoices still to code, submit or approve,
+ * and works orders still open. Each card links to the screen where the work is done; approvals can be decided here.
+ */
 export const TasksBoard: React.FC = () => {
-  const [view, setView] = useState<'kanban' | 'list'>('kanban');
-  const [tasks, setTasks] = useState<TaskItem[]>(INITIAL_TASKS);
-  const [filterPriority, setFilterPriority] = useState<string>('All');
-  const [showNewModal, setShowNewModal] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newScheme, setNewScheme] = useState('SP-52891 Pacific Heights');
-  const [newAssignee, setNewAssignee] = useState('Ishika Bhatia');
-  const [newDueDate, setNewDueDate] = useState('2026-11-30');
-  const [newPriority, setNewPriority] = useState<'Urgent' | 'High' | 'Normal'>('Normal');
+  const { can, loaded } = useCan();
+  const canInvoices = can('strata.invoice.code');
+  const canWorks = can('strata.workorder.manage');
+  const [tick, setTick] = useState(0);
+  const [schemes, setSchemes] = useState<ApiSchemeItem[]>([]);
+  const [approvals, setApprovals] = useState<Section<Approval>>(empty());
+  const [invoices, setInvoices] = useState<Section<SupplierInvoice>>(empty());
+  const [works, setWorks] = useState<Section<StrataWorkOrder>>(empty());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const handleCreateTask = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
-    const formattedDate = new Date(newDueDate).toLocaleDateString('en-AU', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-    setTasks((prev) => [
-      {
-        id: `TSK-${210 + prev.length}`,
-        title: newTitle.trim(),
-        scheme: newScheme,
-        assignee: newAssignee,
-        dueDate: formattedDate,
-        priority: newPriority,
-        status: 'todo',
-      },
-      ...prev,
-    ]);
-    setNewTitle('');
-    setNewPriority('Normal');
-    setShowNewModal(false);
+  useEffect(() => {
+    let active = true;
+    setApprovals(empty());
+    fetchMyApprovals()
+      .then((rows) => active && setApprovals({ rows, error: null }))
+      .catch((e) => active && setApprovals({ rows: null, error: apiErrorMessage(e, 'Approvals could not be loaded.') }));
+    return () => {
+      active = false;
+    };
+  }, [tick]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    let active = true;
+    const schemesP = fetchSchemes();
+    schemesP.then((s) => active && setSchemes(s)).catch(() => active && setSchemes([]));
+    if (canInvoices) {
+      setInvoices(empty());
+      schemesP
+        .then((s) => Promise.all(s.map((x) => fetchInvoices(x.id))))
+        .then((lists) => active && setInvoices({ rows: invoicesToDo(lists.flat()), error: null }))
+        .catch((e) => active && setInvoices({ rows: null, error: apiErrorMessage(e, 'Invoices could not be loaded.') }));
+    }
+    if (canWorks) {
+      setWorks(empty());
+      fetchOpenWorks()
+        .then((rows) => active && setWorks({ rows, error: null }))
+        .catch((e) => active && setWorks({ rows: null, error: apiErrorMessage(e, 'Works orders could not be loaded.') }));
+    }
+    return () => {
+      active = false;
+    };
+  }, [loaded, canInvoices, canWorks, tick]);
+
+  const schemeName = (id: string) => schemes.find((s) => s.id === id)?.name ?? '';
+
+  const decide = async (a: Approval, decision: 'approve' | 'reject') => {
+    if (!window.confirm(`${decision === 'approve' ? 'Approve' : 'Reject'} "${a.title}"?`)) return;
+    setBusy(a.id);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await decideApproval(a.id, decision);
+      setNotice(`"${a.title}" ${decision === 'approve' ? 'approved' : 'rejected'}.`);
+      setTick((t) => t + 1);
+    } catch (e) {
+      setActionError(unkeyedWriteError(e, 'The decision could not be recorded.'));
+    } finally {
+      setBusy(null);
+    }
   };
-
-  const filtered = tasks.filter(
-    (t) => filterPriority === 'All' || t.priority === filterPriority
-  );
-
-  const moveTask = (id: string, status: TaskStatus) => {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
-  };
-
-  const columns: { key: TaskStatus; label: string; badgeClass: string }[] = [
-    { key: 'todo', label: 'To Do', badgeClass: 'bg-slate-200 text-slate-700' },
-    { key: 'in_progress', label: 'In Progress', badgeClass: 'bg-sky-100 text-sky-800' },
-    { key: 'done', label: 'Completed', badgeClass: 'bg-emerald-100 text-emerald-800' },
-  ];
 
   return (
-    <div className="space-y-5 font-sans">
+    <div className="space-y-4 font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold text-[#102747]">My Work &amp; Tasks</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Track statutory deadlines, levy approvals, and compliance follow-ups.
-          </p>
+          <p className="text-xs text-slate-500 mt-0.5">Approvals waiting for you, supplier invoices to progress and open works orders, from the live records.</p>
         </div>
-
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 bg-white border border-slate-200 p-1 rounded-lg">
-            <button
-              onClick={() => setView('kanban')}
-              className={`px-2.5 py-1 rounded text-xs font-bold flex items-center gap-1 cursor-pointer ${
-                view === 'kanban' ? 'bg-[#08294A] text-white' : 'text-slate-600'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" /> Board
-            </button>
-            <button
-              onClick={() => setView('list')}
-              className={`px-2.5 py-1 rounded text-xs font-bold flex items-center gap-1 cursor-pointer ${
-                view === 'list' ? 'bg-[#08294A] text-white' : 'text-slate-600'
-              }`}
-            >
-              <List className="w-3.5 h-3.5" /> List
-            </button>
-          </div>
-          <button
-            onClick={() => setShowNewModal(true)}
-            className="px-3.5 py-2 bg-[#00B5A4] hover:bg-[#008F87] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" /> New Task
-          </button>
-        </div>
+        <button type="button" className={small} onClick={() => setTick((t) => t + 1)}>
+          <RefreshCw className="w-3 h-3" /> Refresh
+        </button>
       </div>
-
-      {/* Priority Filter */}
-      <div className="flex items-center gap-2">
-        {['All', 'Urgent', 'High', 'Normal'].map((p) => (
-          <button
-            key={p}
-            onClick={() => setFilterPriority(p)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-              filterPriority === p
-                ? 'bg-[#00B5A4] text-white'
-                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            {p}
-          </button>
-        ))}
-      </div>
-
-      {view === 'kanban' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {columns.map((col) => {
-            const colTasks = filtered.filter((t) => t.status === col.key);
-            return (
-              <div key={col.key} className="bg-slate-100/70 rounded-xl border border-slate-200 p-3.5 space-y-3">
-                <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-extrabold text-[#102747]">{col.label}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${col.badgeClass}`}>
-                    {colTasks.length}
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {colTasks.map((t) => (
-                    <div key={t.id} className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[10px] text-slate-400">{t.id}</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            t.priority === 'Urgent'
-                              ? 'bg-rose-50 text-rose-700'
-                              : t.priority === 'High'
-                              ? 'bg-amber-50 text-amber-700'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {t.priority}
-                        </span>
-                      </div>
-                      <h4 className="text-xs font-bold text-[#102747] leading-snug">{t.title}</h4>
-                      <p className="text-[11px] text-slate-500">{t.scheme}</p>
-                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-3 h-3" /> {t.dueDate}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          {col.key !== 'done' && (
-                            <button
-                              onClick={() => moveTask(t.id, col.key === 'todo' ? 'in_progress' : 'done')}
-                              className="text-[10px] font-bold text-[#008F87] hover:underline cursor-pointer"
-                            >
-                              {col.key === 'todo' ? 'Start →' : 'Complete ✓'}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
-                <th className="py-3 px-4">Task</th>
-                <th className="py-3 px-4">Scheme</th>
-                <th className="py-3 px-4">Assignee</th>
-                <th className="py-3 px-4">Due</th>
-                <th className="py-3 px-4">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
-              {filtered.map((t) => (
-                <tr key={t.id} className="hover:bg-slate-50/70">
-                  <td className="py-3 px-4">
-                    <div className="font-bold text-[#102747]">{t.title}</div>
-                    <div className="text-[10px] font-mono text-slate-400">{t.id}</div>
-                  </td>
-                  <td className="py-3 px-4 text-slate-600">{t.scheme}</td>
-                  <td className="py-3 px-4 text-slate-600">
-                    <span className="inline-flex items-center gap-1">
-                      <User className="w-3.5 h-3.5 text-slate-400" /> {t.assignee}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-slate-500">{t.dueDate}</td>
-                  <td className="py-3 px-4">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-[#102747]">
-                      {t.status === 'done' ? (
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                      ) : t.status === 'in_progress' ? (
-                        <Clock className="w-3 h-3 text-sky-600" />
-                      ) : (
-                        <AlertCircle className="w-3 h-3 text-amber-600" />
-                      )}
-                      {t.status.replace('_', ' ')}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <Alert text={actionError} />
+      {notice && (
+        <p role="status" className="p-2.5 rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-800 font-medium">
+          {notice}
+        </p>
       )}
 
-      {/* New Task Modal */}
-      {showNewModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md overflow-hidden shadow-xl">
-            <div className="p-4 bg-[#08294A] text-white flex items-center justify-between">
-              <h3 className="text-sm font-extrabold">Create New Task</h3>
-              <button onClick={() => setShowNewModal(false)} className="text-white/70 hover:text-white cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateTask} className="p-5 space-y-3.5 text-xs">
-              <div>
-                <label className="block font-bold text-[#102747] mb-1">Task Title *</label>
-                <input
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Issue Q4 Levy Reminder — Lot 8"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#00B5A4] text-[#102747]"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-[#102747] mb-1">Strata Scheme</label>
-                <select
-                  value={newScheme}
-                  onChange={(e) => setNewScheme(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-[#102747]"
-                >
-                  <option>SP-52891 Pacific Heights</option>
-                  <option>CTS-41920 Aria Victoria</option>
-                  <option>SP-77410 Harbourview</option>
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-[#102747] mb-1">Assignee</label>
-                  <select
-                    value={newAssignee}
-                    onChange={(e) => setNewAssignee(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-[#102747]"
-                  >
-                    <option>Ishika Bhatia</option>
-                    <option>Dave Vance</option>
-                    <option>System</option>
-                  </select>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <Column title="Approvals for me" icon={<CheckCircle2 className="w-4 h-4 text-[#00B5A4]" />} count={approvals.rows?.length ?? null}>
+          <Alert text={approvals.error} />
+          {!approvals.rows && !approvals.error && <p role="status" className="text-[11px] text-[#71849A] px-1">Loading…</p>}
+          {approvals.rows?.length === 0 && <p className="text-[11px] text-[#71849A] px-1">Nothing is waiting for your approval.</p>}
+          {approvals.rows?.map((a) => {
+            const mayDecide = can(DECIDE_PERMISSION[a.subjectType] ?? '__none__');
+            const to = SUBJECT_LINK[a.subjectType];
+            return (
+              <article key={a.id} className={card}>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#71849A]">{SUBJECT_TEXT[a.subjectType] ?? a.subjectType}</p>
+                <p className="text-xs font-bold text-[#102747] mt-0.5">{a.title}</p>
+                <p className="text-[11px] text-[#334B68] mt-1">
+                  {a.amount && <MoneyText cents={a.amount.amountCents} currency={a.amount.currency} />} · expires {dateText(a.expiresAt)}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                  {mayDecide && (
+                    <>
+                      <button type="button" className={small} disabled={busy !== null} onClick={() => decide(a, 'approve')}>
+                        <CheckCircle2 className="w-3 h-3" /> Approve
+                      </button>
+                      <button type="button" className={small} disabled={busy !== null} onClick={() => decide(a, 'reject')}>
+                        <XCircle className="w-3 h-3" /> Reject
+                      </button>
+                    </>
+                  )}
+                  {to && (
+                    <Link to={to} className={link}>
+                      Open
+                    </Link>
+                  )}
                 </div>
-                <div>
-                  <label className="block font-bold text-[#102747] mb-1">Priority</label>
-                  <select
-                    value={newPriority}
-                    onChange={(e) => setNewPriority(e.target.value as 'Urgent' | 'High' | 'Normal')}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-[#102747]"
-                  >
-                    <option value="Urgent">Urgent</option>
-                    <option value="High">High</option>
-                    <option value="Normal">Normal</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block font-bold text-[#102747] mb-1">Due Date</label>
-                <input
-                  type="date"
-                  value={newDueDate}
-                  onChange={(e) => setNewDueDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 text-[#102747]"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowNewModal(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 font-bold text-slate-600 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#00B5A4] hover:bg-[#008F87] text-white font-bold cursor-pointer"
-                >
-                  Create Task
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              </article>
+            );
+          })}
+        </Column>
+
+        <Column title="Supplier invoices" icon={<FileText className="w-4 h-4 text-[#00B5A4]" />} count={canInvoices ? (invoices.rows?.length ?? null) : null}>
+          {loaded && !canInvoices ? (
+            <p role="note" className="text-[11px] text-[#71849A] px-1">
+              Your role does not work on supplier invoices.
+            </p>
+          ) : (
+            <>
+              <Alert text={invoices.error} />
+              {!invoices.rows && !invoices.error && <p role="status" className="text-[11px] text-[#71849A] px-1">Loading…</p>}
+              {invoices.rows?.length === 0 && <p className="text-[11px] text-[#71849A] px-1">No invoices need coding, submitting or approval.</p>}
+              {invoices.rows?.map((i) => (
+                <article key={i.id} className={card}>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#71849A]">{schemeName(i.schemeId)}</p>
+                  <p className="text-xs font-bold text-[#102747] mt-0.5 font-mono">{i.invoiceNo}</p>
+                  <p className="text-[11px] text-[#334B68] mt-1">
+                    <MoneyText cents={i.amountCents} /> · {invoiceNextStep(i.status)}
+                  </p>
+                  <Link to="/app/finance/invoices" className={`${link} inline-block mt-2`}>
+                    Open invoices
+                  </Link>
+                </article>
+              ))}
+            </>
+          )}
+        </Column>
+
+        <Column title="Open works orders" icon={<Hammer className="w-4 h-4 text-[#00B5A4]" />} count={canWorks ? (works.rows?.length ?? null) : null}>
+          {loaded && !canWorks ? (
+            <p role="note" className="text-[11px] text-[#71849A] px-1">
+              Your role does not manage works orders.
+            </p>
+          ) : (
+            <>
+              <Alert text={works.error} />
+              {!works.rows && !works.error && <p role="status" className="text-[11px] text-[#71849A] px-1">Loading…</p>}
+              {works.rows?.length === 0 && <p className="text-[11px] text-[#71849A] px-1">No open works orders.</p>}
+              {works.rows?.map((w) => (
+                <article key={w.id} className={card}>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#71849A]">
+                    {w.number} · {WORK_STATUS_TEXT[w.status] ?? w.status}
+                  </p>
+                  <p className="text-xs font-bold text-[#102747] mt-0.5 line-clamp-2">{w.scope}</p>
+                  <p className="text-[11px] text-[#334B68] mt-1">
+                    {[schemeName(w.schemeId), w.supplierName].filter(Boolean).join(' · ')}
+                    {w.approvedAmount && (
+                      <>
+                        {' · '}
+                        <MoneyText cents={w.approvedAmount.amountCents} currency={w.approvedAmount.currency} />
+                      </>
+                    )}
+                  </p>
+                  <Link to="/app/operations/works" className={`${link} inline-block mt-2`}>
+                    Open works
+                  </Link>
+                </article>
+              ))}
+            </>
+          )}
+        </Column>
+      </div>
+      {loaded && approvals.rows?.length === 0 && (!canInvoices || invoices.rows?.length === 0) && (!canWorks || works.rows?.length === 0) && (
+        <p className="text-xs text-[#71849A] flex items-center gap-2">
+          <ClipboardList className="w-4 h-4" /> You are all caught up.
+        </p>
       )}
     </div>
   );

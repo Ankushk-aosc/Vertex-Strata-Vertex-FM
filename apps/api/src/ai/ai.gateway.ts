@@ -2,6 +2,8 @@
  * AI gateway, provider layer (VX-066 part; ADR-010, docs/09-ai). Providers, tried in this order:
  *   - "anthropic": the real API at AI_PROVIDER_URL, used only when ANTHROPIC_API_KEY is set. BLOCKED for the POC:
  *     no key / provider approval yet (decision D-15), so this path is not exercised against the real service;
+ *   - "bedrock": Claude on Amazon Bedrock (Converse API) with the default AWS credential chain (the server's IAM
+ *     role), used only when AI_BEDROCK_MODEL is set (AI-02, 2026-12-03);
  *   - "groq": OpenAI-compatible chat completions at GROQ_API_URL, used only when GROQ_API_KEY is set (chosen by the
  *     product owner for the demo on 2026-12-02, D-15);
  *   - "mock": apps/mocks POST /llm/v1/messages (scripted replies), the fallback when AI_FALLBACK_URL is set (default
@@ -11,6 +13,7 @@
  * Not built yet (remaining VX-066): read tools over the service layer, action proposals + confirm (ADR-011), budgets.
  */
 import { randomUUID } from 'node:crypto';
+import { BedrockRuntimeClient, ConverseCommand, type ConverseCommandInput, type ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { sql } from 'kysely';
 import { z } from 'zod';
@@ -128,6 +131,51 @@ export class ChatCompletionsProvider implements LlmProvider {
   }
 }
 
+/** The one Bedrock call the provider makes (lets tests stand in for the AWS client). */
+export type BedrockConverse = (input: ConverseCommandInput, signal: AbortSignal) => Promise<ConverseCommandOutput>;
+
+/**
+ * AI-02: Claude on Amazon Bedrock (Converse API). Credentials come from the default AWS provider chain — on the
+ * server, the EC2 instance role — so no API key is stored. Same failure rules as the other providers: a Bedrock
+ * error (no model access, throttling, validation), a timeout, an unreachable endpoint or an empty answer is a
+ * ProviderError, so the chain moves on and never invents an answer.
+ */
+export class BedrockProvider implements LlmProvider {
+  private readonly converse: BedrockConverse;
+
+  constructor(
+    readonly name: string,
+    region: string,
+    private readonly model: string,
+    private readonly timeoutMs = 20_000,
+    converse?: BedrockConverse,
+  ) {
+    if (converse) this.converse = converse;
+    else {
+      const client = new BedrockRuntimeClient({ region, maxAttempts: 2 });
+      this.converse = (input, signal) => client.send(new ConverseCommand(input), { abortSignal: signal });
+    }
+  }
+
+  async complete(system: string, messages: ChatMessage[]): Promise<ProviderReply> {
+    let out: ConverseCommandOutput;
+    try {
+      out = await this.converse(
+        { modelId: this.model, system: [{ text: system }], messages: messages.map((m) => ({ role: m.role, content: [{ text: m.content }] })), inferenceConfig: { maxTokens: 1024 } },
+        AbortSignal.timeout(this.timeoutMs),
+      );
+    } catch (e) {
+      const err = e as { name?: string; $metadata?: { httpStatusCode?: number } };
+      if (err?.name === 'TimeoutError' || err?.name === 'AbortError') throw new ProviderError('timeout', `${this.name}: timed out`);
+      if (err?.$metadata?.httpStatusCode) throw new ProviderError('http_error', `${this.name}: ${err.name ?? 'error'} (HTTP ${err.$metadata.httpStatusCode})`);
+      throw new ProviderError('unavailable', `${this.name}: ${err?.name ?? 'unreachable'}`);
+    }
+    const text = (out.output?.message?.content ?? []).map((c) => ('text' in c && typeof c.text === 'string' ? c.text : '')).join('');
+    if (!text) throw new ProviderError('malformed', `${this.name}: no text content in the response`);
+    return { text, model: this.model, inputTokens: Number(out.usage?.inputTokens ?? 0), outputTokens: Number(out.usage?.outputTokens ?? 0) };
+  }
+}
+
 export const SYSTEM_PROMPT =
   'You are the Vertex assistant for strata and facilities staff. Answer briefly. If you are not sure, say so. You cannot change data; you may only suggest next steps.';
 
@@ -147,6 +195,7 @@ export class AiGateway {
   ) {
     this.providers = [];
     if (config.ANTHROPIC_API_KEY) this.providers.push(new MessagesApiProvider('anthropic', config.AI_PROVIDER_URL, config.AI_MODEL_MAIN, config.ANTHROPIC_API_KEY, config.AI_TIMEOUT_MS));
+    if (config.AI_BEDROCK_MODEL) this.providers.push(new BedrockProvider('bedrock', config.AI_BEDROCK_REGION, config.AI_BEDROCK_MODEL, config.AI_TIMEOUT_MS));
     if (config.GROQ_API_KEY) this.providers.push(new ChatCompletionsProvider('groq', config.GROQ_API_URL, config.AI_GROQ_MODEL, config.GROQ_API_KEY, config.AI_TIMEOUT_MS));
     if (config.AI_FALLBACK_URL) this.providers.push(new MessagesApiProvider('mock', config.AI_FALLBACK_URL, 'mock', undefined, config.AI_TIMEOUT_MS));
   }

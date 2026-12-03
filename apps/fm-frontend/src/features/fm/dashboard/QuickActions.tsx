@@ -25,7 +25,7 @@ export const QuickActions: React.FC = () => {
       action: () => navigate('/app/common/suppliers'),
     },
     {
-      title: 'Generate\nReport',
+      title: 'View\nAnalytics',
       icon: BarChart2,
       action: () => navigate('/app/fm/analytics'),
     },
@@ -40,7 +40,7 @@ export const QuickActions: React.FC = () => {
       action: () => navigate('/app/fm/properties'),
     },
     {
-      title: 'View\nInvoices',
+      title: 'Review\nApprovals',
       icon: FileText,
       action: () => navigate('/app/common/approvals'),
     },

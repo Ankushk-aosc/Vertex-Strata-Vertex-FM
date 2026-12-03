@@ -1,136 +1,104 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import { type Tenant } from '../types/common';
-import { type Property } from '../types/fm';
-import { mockTenant, mockProperties } from '../lib/mockData';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { problemText } from '../lib/apiClient';
+import { currencySymbol, fetchMe, resetMe, switchActiveTenant, type MeTenant } from '../lib/meApi';
+import { getAccessToken, signIn } from '../lib/oidc';
 
-export interface TenantMetrics {
-  buildingsCount: string;
-  buildingsChange: string;
-  buildingsSub: string;
-  assetsCount: string;
-  assetsChange: string;
-  assetsSub: string;
-  openWOs: string;
-  openWOsChange: string;
-  openWOsSub: string;
-  spend: string;
-  spendChange: string;
-  spendSub: string;
-  featuredOccupancy: string;
+/** The signed-in user's active tenant, from GET /me. */
+export interface ActiveTenant {
+  id: string;
+  name: string;
+  slug?: string;
+  products: string[];
+  /** ISO 4217 code, e.g. "AUD". Empty until /me answers. */
+  currency: string;
+  currencySymbol: string;
+  hasFMLicense: boolean;
 }
-
-export const TENANT_CATALOG: (Tenant & { propertyIds: string[]; metrics: TenantMetrics })[] = [
-  {
-    ...mockTenant,
-    id: 'ten-01',
-    name: 'Pacific FM Group',
-    brandColor: '#00B5A4',
-    propertyIds: ['prop-01', 'prop-02'],
-    metrics: {
-      buildingsCount: '12',
-      buildingsChange: '↑ 5%',
-      buildingsSub: '98% occupancy across Pacific sites',
-      assetsCount: '1,250',
-      assetsChange: '↑ 8%',
-      assetsSub: '94.2% operational uptime',
-      openWOs: '48',
-      openWOsChange: '↓ 12%',
-      openWOsSub: '4 P1 emergencies active',
-      spend: '$245K',
-      spendChange: '↑ 3%',
-      spendSub: '91% budget utilization',
-      featuredOccupancy: '98%',
-    },
-  },
-  {
-    ...mockTenant,
-    id: 'ten-02',
-    name: 'Harbour Commercial FM',
-    brandColor: '#0D4775',
-    propertyIds: ['prop-03', 'prop-04'],
-    metrics: {
-      buildingsCount: '8',
-      buildingsChange: '↑ 2%',
-      buildingsSub: '94% commercial lease occupancy',
-      assetsCount: '860',
-      assetsChange: '↑ 4%',
-      assetsSub: '96.8% operational uptime',
-      openWOs: '23',
-      openWOsChange: '↓ 18%',
-      openWOsSub: '1 P1 emergency active',
-      spend: '$168K',
-      spendChange: '↓ 6%',
-      spendSub: '78% budget utilization',
-      featuredOccupancy: '94%',
-    },
-  },
-];
 
 interface TenantContextType {
-  tenant: Tenant;
-  setTenant: (tenant: Tenant) => void;
+  /** The active tenant; id and name are empty strings until GET /me has answered. */
+  tenant: ActiveTenant;
+  /** Every tenant the user has an active membership in (GET /me `tenants`). */
+  tenants: ActiveTenant[];
+  /** POST /me/tenant-switch, then a fresh sign-in so the new token carries the tenant. */
   switchTenant: (tenantId: string) => void;
-  tenants: typeof TENANT_CATALOG;
-  tenantMetrics: TenantMetrics;
-  activeProperty: Property | null;
-  setActiveProperty: (property: Property | null) => void;
-  properties: Property[];
+  loaded: boolean;
+  error: string | null;
 }
 
-const TenantContext = createContext<TenantContextType | undefined>(undefined);
+const EMPTY: ActiveTenant = { id: '', name: '', products: [], currency: '', currencySymbol: '', hasFMLicense: false };
 
+function toActive(t: MeTenant): ActiveTenant {
+  const products = Array.isArray(t.products) ? t.products : [];
+  return {
+    id: t.id,
+    name: t.name,
+    slug: t.slug,
+    products,
+    currency: t.currency ?? '',
+    currencySymbol: currencySymbol(t.currency),
+    hasFMLicense: products.includes('fm'),
+  };
+}
+
+interface Internal extends TenantContextType {
+  ensureLoaded: () => void;
+}
+
+const TenantContext = createContext<Internal | undefined>(undefined);
+
+/**
+ * Loads GET /me the first time a signed-in screen asks for the tenant (the provider sits above the router and the
+ * sign-in pages, which must not call the API).
+ */
 export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [tenantId, setTenantId] = useState<string>('ten-01');
+  const [tenant, setTenant] = useState<ActiveTenant>(EMPTY);
+  const [tenants, setTenants] = useState<ActiveTenant[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const started = useRef(false);
 
-  const activeEntry = useMemo(
-    () => TENANT_CATALOG.find((t) => t.id === tenantId) || TENANT_CATALOG[0],
-    [tenantId]
+  const ensureLoaded = useCallback(() => {
+    if (started.current) return;
+    started.current = true;
+    void (async () => {
+      if (!(await getAccessToken().catch(() => null))) {
+        started.current = false;
+        return;
+      }
+      try {
+        const me = await fetchMe();
+        setTenant(me.tenant ? toActive(me.tenant) : EMPTY);
+        setTenants(me.tenants.map(toActive));
+        setLoaded(true);
+      } catch (e) {
+        started.current = false;
+        setError(problemText(e, 'Your organisation could not be loaded.'));
+      }
+    })();
+  }, []);
+
+  const switchTenant = useCallback(
+    (tenantId: string) => {
+      if (!tenantId || tenantId === tenant.id) return;
+      switchActiveTenant(tenantId)
+        .then(() => {
+          resetMe();
+          return signIn(window.location.pathname + window.location.search);
+        })
+        .catch((e) => setError(problemText(e, 'The organisation could not be switched.')));
+    },
+    [tenant.id],
   );
 
-  const scopedProperties = useMemo(
-    () => mockProperties.filter((p) => activeEntry.propertyIds.includes(p.id)),
-    [activeEntry]
-  );
-
-  const [activeProperty, setActiveProperty] = useState<Property | null>(scopedProperties[0] || null);
-
-  useEffect(() => {
-    setActiveProperty(scopedProperties[0] || null);
-  }, [scopedProperties]);
-
-  useEffect(() => {
-    document.documentElement.style.setProperty('--brand', activeEntry.brandColor);
-  }, [activeEntry.brandColor]);
-
-  const switchTenant = (id: string) => {
-    setTenantId(id);
-  };
-
-  const setTenant = (t: Tenant) => {
-    const found = TENANT_CATALOG.find((item) => item.id === t.id || item.name === t.name);
-    if (found) setTenantId(found.id);
-  };
-
-  return (
-    <TenantContext.Provider
-      value={{
-        tenant: activeEntry,
-        setTenant,
-        switchTenant,
-        tenants: TENANT_CATALOG,
-        tenantMetrics: activeEntry.metrics,
-        activeProperty,
-        setActiveProperty,
-        properties: scopedProperties,
-      }}
-    >
-      {children}
-    </TenantContext.Provider>
-  );
+  const value = useMemo<Internal>(() => ({ tenant, tenants, switchTenant, loaded, error, ensureLoaded }), [tenant, tenants, switchTenant, loaded, error, ensureLoaded]);
+  return <TenantContext.Provider value={value}>{children}</TenantContext.Provider>;
 };
 
-export const useTenant = () => {
+export const useTenant = (): TenantContextType => {
   const context = useContext(TenantContext);
   if (!context) throw new Error('useTenant must be used within TenantProvider');
+  const { ensureLoaded } = context;
+  useEffect(() => ensureLoaded(), [ensureLoaded]);
   return context;
 };

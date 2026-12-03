@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Wrench, Plus, Trash2, Clock } from 'lucide-react';
 import { type WorkOrder, type WOPriority } from '../../../types/fm';
-import { mockAssets, mockSuppliers, mockTechnicians } from '../../../lib/mockData';
 import { fetchPropertyOptions, type PropertyOption } from '../../../lib/fmApi';
 
 interface CreateWorkOrderModalProps {
@@ -36,25 +35,16 @@ export const CreateWorkOrderModal: React.FC<CreateWorkOrderModalProps> = ({
       active = false;
     };
   }, [isOpen]);
-  const [assetId, setAssetId] = useState('');
   const [priority, setPriority] = useState<WOPriority>('P2');
   const [category, setCategory] = useState('HVAC');
   const [description, setDescription] = useState('');
-  const [assigneeType, setAssigneeType] = useState<'technician' | 'contractor'>('technician');
-  const [assigneeId, setAssigneeId] = useState(mockTechnicians[0]?.id || '');
-  const [nteAmountDollars, setNteAmountDollars] = useState('1500');
-  const [checklists, setChecklists] = useState<string[]>([
-    'Site safety induction & PPE inspection',
-    'Execute diagnostic test & inspect components',
-    'Verify operation under standard load',
-  ]);
+  const [nteAmountDollars, setNteAmountDollars] = useState('');
+  const [checklists, setChecklists] = useState<string[]>([]);
   const [newChecklistText, setNewChecklistText] = useState('');
 
   if (!isOpen) return null;
 
-  const filteredAssets = mockAssets.filter((a) => !propertyId || a.propertyId === propertyId);
   const selectedProperty = propertyOptions.find((p) => p.id === propertyId);
-  const selectedAsset = mockAssets.find((a) => a.id === assetId);
 
   const handleAddChecklist = () => {
     if (newChecklistText.trim()) {
@@ -71,34 +61,15 @@ export const CreateWorkOrderModal: React.FC<CreateWorkOrderModalProps> = ({
     e.preventDefault();
     if (!description.trim() || !propertyId) return;
 
-    let assigneeName = '';
-    if (assigneeType === 'technician') {
-      const tech = mockTechnicians.find((t) => t.id === assigneeId);
-      assigneeName = tech ? tech.name : 'Unassigned Tech';
-    } else {
-      const sup = mockSuppliers.find((s) => s.id === assigneeId);
-      assigneeName = sup ? sup.name : 'Unassigned Contractor';
-    }
-
+    // Only what POST /fm/work-orders takes; the API assigns the number, SLA and status. Assignment is a separate step
+    // (Dispatch Board / work order detail).
     const newWO: Partial<WorkOrder> = {
-      id: `wo-${Date.now().toString().slice(-4)}`,
-      number: `WO-${Math.floor(1000 + Math.random() * 9000)}`,
       propertyId,
-      propertyName: selectedProperty?.name || 'Managed Facility',
-      assetId: selectedAsset?.id,
-      assetName: selectedAsset?.name,
+      propertyName: selectedProperty?.name,
       priority,
       category,
-      status: 'open',
-      assigneeType,
-      assigneeId,
-      assigneeName,
-      slaDue: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
-      slaState: 'normal',
-      slaPercentUsed: 5,
-      nteAmountCents: Math.round(parseFloat(nteAmountDollars || '0') * 100),
-      createdDate: new Date().toISOString(),
       description,
+      nteAmountCents: nteAmountDollars ? Math.round(parseFloat(nteAmountDollars) * 100) : undefined,
       checklist: checklists.map((item, idx) => ({ id: `c-${idx}`, label: item, checked: false })),
     };
 
@@ -137,18 +108,15 @@ export const CreateWorkOrderModal: React.FC<CreateWorkOrderModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
-          {/* Property & Asset Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Property */}
+          <div className="grid grid-cols-1 gap-4">
             <div>
               <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Property / Site *
               </label>
               <select
                 value={propertyId}
-                onChange={(e) => {
-                  setPropertyId(e.target.value);
-                  setAssetId('');
-                }}
+                onChange={(e) => setPropertyId(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00B5A4]"
                 required
               >
@@ -166,23 +134,6 @@ export const CreateWorkOrderModal: React.FC<CreateWorkOrderModalProps> = ({
               )}
             </div>
 
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Linked Asset (Optional)
-              </label>
-              <select
-                value={assetId}
-                onChange={(e) => setAssetId(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00B5A4]"
-              >
-                <option value="">-- No Specific Asset (General Space) --</option>
-                {filteredAssets.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.code} • {a.type})
-                  </option>
-                ))}
-              </select>
-            </div>
           </div>
 
           {/* Priority Matrix Selector */}
@@ -260,70 +211,9 @@ export const CreateWorkOrderModal: React.FC<CreateWorkOrderModalProps> = ({
             </div>
           </div>
 
-          {/* Assignee Dispatch Selector */}
-          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/80 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <label className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                Resource Allocation & Dispatch
-              </label>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAssigneeType('technician');
-                    setAssigneeId(mockTechnicians[0]?.id || '');
-                  }}
-                  className={`px-2.5 py-1 rounded-md text-[10px] font-semibold transition ${
-                    assigneeType === 'technician'
-                      ? 'bg-[#00B5A4] text-white shadow-sm'
-                      : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  Internal Tech
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAssigneeType('contractor');
-                    setAssigneeId(mockSuppliers[0]?.id || '');
-                  }}
-                  className={`px-2.5 py-1 rounded-md text-[10px] font-semibold transition ${
-                    assigneeType === 'contractor'
-                      ? 'bg-[#00B5A4] text-white shadow-sm'
-                      : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  External Contractor
-                </button>
-              </div>
-            </div>
-
-            {assigneeType === 'technician' ? (
-              <select
-                value={assigneeId}
-                onChange={(e) => setAssigneeId(e.target.value)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 text-xs"
-              >
-                {mockTechnicians.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} — {t.trade} ({t.status.toUpperCase()})
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <select
-                value={assigneeId}
-                onChange={(e) => setAssigneeId(e.target.value)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 text-xs"
-              >
-                {mockSuppliers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} — {s.trades.join(', ')} ({s.complianceStatus === 'compliant' ? '✔ Compliant' : '⚠ Caution'})
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
+          <p className="text-[11px] text-slate-500">
+            Assign a technician or contractor after the work order is created (Dispatch Board or the work order page).
+          </p>
 
           {/* Description */}
           <div>

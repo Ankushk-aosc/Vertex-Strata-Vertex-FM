@@ -11,7 +11,9 @@ import {
   USERS_MODULE,
   SETTINGS_MODULE,
   getActivePrimaryModule,
+  moduleEntry,
 } from '../../constants/navigation';
+import { useCan } from '../../services/api/myPermissions';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -22,6 +24,10 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) => {
   const location = useLocation();
   const activeModule = getActivePrimaryModule(location.pathname);
+  // Menus show only what the signed-in user's roles allow (GET /me); nothing is shown until /me answers.
+  const { can } = useCan();
+  const usersTo = moduleEntry(USERS_MODULE, can);
+  const settingsTo = moduleEntry(SETTINGS_MODULE, can);
 
   // Check active states for administration items
   const isUsersActive = location.pathname.startsWith('/app/users');
@@ -83,13 +89,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
           </div>
 
           {PRIMARY_MODULES.map((item) => {
+            const entry = moduleEntry(item, can);
+            if (!entry) return null;
             const Icon = item.icon;
             const isModuleActive = activeModule?.id === item.id;
 
             return (
               <NavLink
                 key={item.id}
-                to={item.defaultTo}
+                to={entry}
                 title={item.name}
                 onClick={() => window.innerWidth < 1024 && onClose()}
                 className={cn(
@@ -113,14 +121,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
           })}
 
           {/* Distinct Section: Administration with User and Settings as 2 different options */}
+          {(usersTo || settingsTo) && (
           <div className="pt-2.5 mt-2 border-t border-[#123659]/60 space-y-1">
             <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-white/40 font-sans">
               Administration
             </div>
 
             {/* Option 1: Users & Roles */}
+            {usersTo && (
             <NavLink
-              to={USERS_MODULE.defaultTo}
+              to={usersTo}
               title={USERS_MODULE.name}
               onClick={() => window.innerWidth < 1024 && onClose()}
               className={cn(
@@ -138,10 +148,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
               />
               <span className="whitespace-nowrap overflow-hidden text-ellipsis">{USERS_MODULE.sidebarLabel || USERS_MODULE.name}</span>
             </NavLink>
+            )}
 
             {/* Option 2: Settings */}
+            {settingsTo && (
             <NavLink
-              to={SETTINGS_MODULE.defaultTo}
+              to={settingsTo}
               title={SETTINGS_MODULE.name}
               onClick={() => window.innerWidth < 1024 && onClose()}
               className={cn(
@@ -159,7 +171,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
               />
               <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SETTINGS_MODULE.sidebarLabel || SETTINGS_MODULE.name}</span>
             </NavLink>
+            )}
           </div>
+          )}
         </div>
       </aside>
     </>
