@@ -9,7 +9,8 @@ import {
   ListTodo,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { PRIMARY_MODULES, getActivePrimaryModule } from '../../config/navigation';
+import { PRIMARY_MODULES, WORKSPACE_MODULES, getActivePrimaryModule, moduleEntry } from '../../config/navigation';
+import { useCan } from '../../lib/myPermissions';
 import { useAIAssistant } from '../../contexts/AIAssistantContext';
 
 interface SidebarProps {
@@ -22,6 +23,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
   const location = useLocation();
   const activeModule = getActivePrimaryModule(location.pathname);
   const { isOpen: aiOpen, setIsOpen: setAiOpen } = useAIAssistant();
+  // Menus show only what the signed-in user's roles allow (GET /me); nothing is shown until /me answers.
+  const { can } = useCan();
+  const workspace = (id: string) => {
+    const mod = WORKSPACE_MODULES.find((m) => m.id === id);
+    return mod ? moduleEntry(mod, can) : undefined;
+  };
+  const analyticsTo = workspace('analytics');
+  const documentsTo = workspace('documents');
+  const tasksTo = workspace('tasks');
+  const settingsTo = workspace('settings');
 
   return (
     <>
@@ -78,13 +89,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
           </div>
 
           {PRIMARY_MODULES.map((item) => {
+            const entry = moduleEntry(item, can);
+            if (!entry) return null;
             const Icon = item.icon;
             const isModuleActive = activeModule?.id === item.id;
 
             return (
               <NavLink
                 key={item.id}
-                to={item.defaultTo}
+                to={entry}
                 title={item.name}
                 onClick={() => window.innerWidth < 1024 && onClose()}
                 className={cn(
@@ -103,11 +116,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
                   )}
                 />
                 <span className="truncate">{item.sidebarLabel || item.name}</span>
-                {item.isDemo && (
-                  <span className="ml-auto text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/40 shrink-0">
-                    DEMO
-                  </span>
-                )}
               </NavLink>
             );
           })}
@@ -118,8 +126,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
               Workspace & Reports
             </div>
 
+            {analyticsTo && (
             <NavLink
-              to="/app/fm/analytics"
+              to={analyticsTo}
               onClick={() => window.innerWidth < 1024 && onClose()}
               className={({ isActive }) =>
                 cn(
@@ -133,9 +142,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
               <BarChart2 className="w-4 h-4 shrink-0 text-white/80 group-hover:text-white transition" />
               <span className="truncate">FM Analytics & BI</span>
             </NavLink>
+            )}
 
+            {documentsTo && (
             <NavLink
-              to="/app/documents"
+              to={documentsTo}
               onClick={() => window.innerWidth < 1024 && onClose()}
               className={({ isActive }) =>
                 cn(
@@ -148,13 +159,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
             >
               <FileText className="w-4 h-4 shrink-0 text-white/80 group-hover:text-white transition" />
               <span className="truncate">Documents</span>
-              <span className="ml-auto text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/40 shrink-0">
-                DEMO
-              </span>
             </NavLink>
+            )}
 
+            {tasksTo && (
             <NavLink
-              to="/app/tasks"
+              to={tasksTo}
               onClick={() => window.innerWidth < 1024 && onClose()}
               className={({ isActive }) =>
                 cn(
@@ -167,11 +177,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
             >
               <ListTodo className="w-4 h-4 shrink-0 text-white/80 group-hover:text-white transition" />
               <span className="truncate">My Tasks</span>
-              <span className="ml-auto text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/40 shrink-0">
-                DEMO
-              </span>
             </NavLink>
+            )}
 
+            {can('ai.assistant.use') && (
             <button
               type="button"
               onClick={() => {
@@ -192,9 +201,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
                 ASK
               </span>
             </button>
+            )}
 
+            {settingsTo && (
             <NavLink
-              to="/app/settings/users"
+              to={settingsTo}
               onClick={() => window.innerWidth < 1024 && onClose()}
               className={({ isActive }) =>
                 cn(
@@ -207,10 +218,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, className }) 
             >
               <Settings className="w-4 h-4 shrink-0 text-white/80 group-hover:text-white transition" />
               <span className="truncate">Settings</span>
-              <span className="ml-auto text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/40 shrink-0">
-                DEMO
-              </span>
             </NavLink>
+            )}
           </div>
         </div>
       </aside>

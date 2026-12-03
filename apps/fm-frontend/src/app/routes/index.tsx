@@ -7,6 +7,7 @@ import { FieldLayout } from '../../components/layout/FieldLayout';
 
 // FM Core Features
 import { FMDashboard } from '../../features/dashboard';
+import { DashboardGate, LandingRedirect } from '../../features/dashboard/LandingRedirect';
 import { OpsCentre } from '../../features/ops-centre';
 import { WorkOrdersList, WorkOrderDetail } from '../../features/work-orders';
 import { DispatchBoard } from '../../features/dispatch';
@@ -45,7 +46,7 @@ export const AppRoutes: React.FC = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/auth/callback" element={<AuthCallback />} />
       <Route path="/mfa" element={<MfaPage />} />
-      <Route path="/" element={<Navigate to="/app/fm/dashboard" replace />} />
+      <Route path="/" element={<Navigate to="/app" replace />} />
 
       {/* Staff Console Routes (/app/...) */}
       <Route
@@ -56,10 +57,10 @@ export const AppRoutes: React.FC = () => {
           </RequireSignIn>
         }
       >
-        <Route index element={<Navigate to="/app/fm/dashboard" replace />} />
+        <Route index element={<LandingRedirect />} />
 
         {/* FM Core Modules */}
-        <Route path="fm/dashboard" element={<FMDashboard />} />
+        <Route path="fm/dashboard" element={<DashboardGate><FMDashboard /></DashboardGate>} />
         <Route path="fm/ops-centre" element={<OpsCentre />} />
         <Route path="fm/requests" element={<TriageQueue />} />
         <Route path="fm/work-orders" element={<WorkOrdersList />} />

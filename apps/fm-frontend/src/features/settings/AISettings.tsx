@@ -1,125 +1,99 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { KPITile } from '../../components/ui/KPITile';
-import { MoneyText } from '../../components/ui/MoneyText';
-import { mockAISettings } from '../../lib/mockData';
-import { Toast } from '../../components/ui/Toast';
+import { problemText } from '../../lib/apiClient';
+import { fetchAiUsage, usdText, type ApiAiUsageMonth } from '../../lib/adminApi';
+import { monthLabel } from '../../lib/fmDashboardApi';
+import { useCan } from '../../lib/myPermissions';
 
+const num = (n: number) => new Intl.NumberFormat('en-AU').format(n);
+
+/**
+ * AI usage (GET /ai/usage, ai.settings.manage): tokens and cost per month, last 12 months. The API has no endpoint for
+ * budgets or feature switches yet, so this screen shows usage only and says so.
+ */
 export const AISettings: React.FC = () => {
-  const [settings, setSettings] = useState(mockAISettings);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const { can, loaded } = useCan();
+  const allowed = can('ai.settings.manage');
+  const [rows, setRows] = useState<ApiAiUsageMonth[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const toggleFeature = (feat: keyof typeof settings.enabledFeatures) => {
-    setSettings({
-      ...settings,
-      enabledFeatures: {
-        ...settings.enabledFeatures,
-        [feat]: !settings.enabledFeatures[feat],
-      },
-    });
-  };
+  useEffect(() => {
+    if (!allowed) return;
+    let active = true;
+    fetchAiUsage()
+      .then((r) => active && setRows(r))
+      .catch((e) => active && setError(problemText(e, 'AI usage could not be loaded.')));
+    return () => {
+      active = false;
+    };
+  }, [allowed]);
 
-  const handleSavePolicy = () => {
-    setToastMessage('AI Governance & Copilot Policy saved successfully.');
-  };
+  if (loaded && !allowed) {
+    return (
+      <div className="bg-white rounded-lg border border-slate-200 p-6 text-xs text-slate-600" role="status">
+        You do not have access to AI settings. They need the ai.settings.manage permission.
+      </div>
+    );
+  }
+
+  const latest = rows?.[0];
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-sans">
-          AI Copilot Governance & Usage
-        </h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Budget caps, citation thresholds, feature toggles, and hallucination guardrails
+        <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 font-sans">AI Copilot Usage</h1>
+        <p className="text-xs text-slate-500 mt-0.5">Tokens and model cost recorded by the AI gateway, per month</p>
+      </div>
+
+      {error && (
+        <p role="alert" className="p-2.5 rounded-lg border border-red-200 bg-red-50 text-xs text-red-700 font-medium">
+          {error}
         </p>
-      </div>
-
-      {/* Row 1: KPI Tiles */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <KPITile
-          title="Monthly Spend (Nov 2026)"
-          value={<MoneyText cents={settings.monthSpendCents} />}
-          subtitle={`Budget: $${settings.monthlyBudgetCents / 100}`}
-        />
-        <KPITile
-          title="Daily Queries Avg"
-          value={`${settings.queriesPerDayAvg} queries/day`}
-        />
-        <KPITile
-          title="Draft Acceptance %"
-          value={`${settings.draftAcceptanceRatePct}%`}
-          trend={{ percentage: 4.1, direction: 'up', label: 'vs last month' }}
-        />
-        <KPITile
-          title="Citation Coverage %"
-          value={`${settings.citationCoveragePct}%`}
-          subtitle="Statutory references present"
-        />
-      </div>
-
-      {/* Feature Toggles & Controls */}
-      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-sm text-xs">
-        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-          Enabled Copilot Capabilities
-        </h3>
-
-        <div className="space-y-3">
-          <label className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer">
-            <div>
-              <div className="font-semibold text-slate-900 dark:text-slate-100">AI Strata & FM Assistant</div>
-              <div className="text-[11px] text-slate-400">Contextual Q&A with by-law and ledger citations</div>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.enabledFeatures.assistant}
-              onChange={() => toggleFeature('assistant')}
-              className="rounded text-sky-600 w-4 h-4"
-            />
-          </label>
-
-          <label className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer">
-            <div>
-              <div className="font-semibold text-slate-900 dark:text-slate-100">Automated Invoice OCR Extraction</div>
-              <div className="text-[11px] text-slate-400">Automated extraction of ABN, GST, and amounts from PDF invoices</div>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.enabledFeatures.invoiceExtraction}
-              onChange={() => toggleFeature('invoiceExtraction')}
-              className="rounded text-sky-600 w-4 h-4"
-            />
-          </label>
-
-          <label className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer">
-            <div>
-              <div className="font-semibold text-slate-900 dark:text-slate-100">Helpdesk Auto-Triage & Categorisation</div>
-              <div className="text-[11px] text-slate-400">Classify incoming resident requests into trade and priority</div>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.enabledFeatures.autoTriage}
-              onChange={() => toggleFeature('autoTriage')}
-              className="rounded text-sky-600 w-4 h-4"
-            />
-          </label>
-        </div>
-
-        <div className="pt-2">
-          <button
-            onClick={handleSavePolicy}
-            className="px-4 py-2 bg-[#00B5A4] hover:bg-[#008F87] text-white rounded-lg font-bold text-xs shadow-2xs transition cursor-pointer"
-          >
-            Save Governance Policy
-          </button>
-        </div>
-      </div>
-
-      {toastMessage && (
-        <Toast
-          message={toastMessage}
-          type="success"
-          onClose={() => setToastMessage(null)}
-        />
       )}
+      {!rows && !error && <p className="text-xs text-slate-500">Loading AI usage…</p>}
+
+      {rows && (
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <KPITile title={latest ? `Cost (${monthLabel(latest.month.slice(0, 7), true)})` : 'Cost this month'} value={latest ? usdText(latest.costMicroUsd) : usdText(0)} subtitle="Model cost in US dollars" />
+            <KPITile title="Input tokens" value={latest ? num(latest.inputTokens) : '0'} />
+            <KPITile title="Output tokens" value={latest ? num(latest.outputTokens) : '0'} />
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-5 shadow-sm text-xs">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-3">Last 12 months</h3>
+            {rows.length === 0 ? (
+              <p className="text-slate-500">No AI usage has been recorded for this organisation yet.</p>
+            ) : (
+              <table className="w-full">
+                <thead>
+                  <tr className="text-left text-[11px] uppercase text-slate-500">
+                    <th className="py-1.5">Month</th>
+                    <th className="py-1.5 text-right">Input tokens</th>
+                    <th className="py-1.5 text-right">Output tokens</th>
+                    <th className="py-1.5 text-right">Cost</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.month} className="border-t border-slate-100">
+                      <td className="py-1.5">{monthLabel(r.month.slice(0, 7), true)}</td>
+                      <td className="py-1.5 text-right font-mono">{num(r.inputTokens)}</td>
+                      <td className="py-1.5 text-right font-mono">{num(r.outputTokens)}</td>
+                      <td className="py-1.5 text-right font-mono">{usdText(r.costMicroUsd)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </>
+      )}
+
+      <div className="bg-slate-50 rounded-lg border border-slate-200 p-4 text-xs text-slate-600" role="note">
+        Budget caps and per-feature switches (assistant, invoice extraction, auto-triage) cannot be changed here yet: the
+        Vertex API has no endpoint for them.
+      </div>
     </div>
   );
 };

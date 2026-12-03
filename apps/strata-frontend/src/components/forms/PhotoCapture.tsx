@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Camera, MapPin, RefreshCw } from 'lucide-react';
 import { cn } from '../../utils/utils';
 
@@ -13,41 +13,47 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
   label = 'Capture Inspection Evidence Photo',
   className,
 }) => {
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [gps, setGps] = useState<string>('-33.8688° S, 151.2093° E (Sydney)');
+  const [photo, setPhoto] = useState<{ dataUrl: string; sizeKB: number } | null>(null);
+  const [gps, setGps] = useState<string>('Location not captured');
   const [isCapturing, setIsCapturing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleCapture = () => {
-    setIsCapturing(true);
-
-    // Acquire GPS position if navigator available
-    if (navigator.geolocation) {
+  /** The device's real position, or a plain note when it is unavailable or refused. Never a made-up location. */
+  const readPosition = () =>
+    new Promise<string>((resolve) => {
+      if (!navigator.geolocation) return resolve('Location unavailable');
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setGps(`${pos.coords.latitude.toFixed(4)}°, ${pos.coords.longitude.toFixed(4)}° (±${Math.round(pos.coords.accuracy)}m)`);
-        },
-        () => {
-          setGps('-33.8688° S, 151.2093° E (Fallback GPS)');
-        }
+        (pos) => resolve(`${pos.coords.latitude.toFixed(4)}°, ${pos.coords.longitude.toFixed(4)}° (±${Math.round(pos.coords.accuracy)}m)`),
+        () => resolve('Location unavailable'),
+        { timeout: 10_000 },
       );
-    }
+    });
 
-    // Simulate camera capture & canvas compression <= 2MB
-    setTimeout(() => {
-      // Mock captured high-res image placeholder
-      const mockCanvasDataUrl = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="%23334155"/><text x="50%" y="50%" fill="white" font-size="20" font-family="sans-serif" text-anchor="middle">WORK ORDER EVIDENCE PHOTO</text></svg>';
-      setPhoto(mockCanvasDataUrl);
+  const handleFile = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    setIsCapturing(true);
+    try {
+      const [dataUrl, coords] = await Promise.all([
+        new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(file);
+        }),
+        readPosition(),
+      ]);
+      const sizeKB = Math.round(file.size / 1024);
+      setPhoto({ dataUrl, sizeKB });
+      setGps(coords);
+      onPhotoCaptured?.({ dataUrl, sizeKB, gpsCoords: coords, timestamp: new Date().toISOString() });
+    } catch {
+      setError('Could not read the photo. Try again.');
+    } finally {
       setIsCapturing(false);
-
-      if (onPhotoCaptured) {
-        onPhotoCaptured({
-          dataUrl: mockCanvasDataUrl,
-          sizeKB: 480, // Compressed <= 2MB
-          gpsCoords: gps,
-          timestamp: new Date().toISOString(),
-        });
-      }
-    }, 400);
+      if (inputRef.current) inputRef.current.value = '';
+    }
   };
 
   return (
@@ -60,14 +66,31 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
         </div>
       </div>
 
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        aria-label={label}
+        onChange={(e) => void handleFile(e.target.files?.[0])}
+      />
+      {error && (
+        <div className="text-[11px] text-rose-600" role="alert">
+          {error}
+        </div>
+      )}
+
       {photo ? (
         <div className="relative rounded-md overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900">
-          <img src={photo} alt="Evidence" className="w-full h-48 object-cover opacity-90" />
+          <img src={photo.dataUrl} alt="Evidence" className="w-full h-48 object-cover opacity-90" />
           <div className="absolute bottom-2 left-2 right-2 bg-slate-900/80 backdrop-blur-sm px-2.5 py-1 rounded text-[10px] text-white flex justify-between items-center font-mono">
             <span>GPS: {gps}</span>
-            <span>&lt; 2 MB Compressed</span>
+            <span>{photo.sizeKB} KB</span>
           </div>
           <button
+            type="button"
+            aria-label="Retake photo"
             onClick={() => setPhoto(null)}
             className="absolute top-2 right-2 bg-slate-900/70 text-white p-1 rounded hover:bg-slate-900"
           >
@@ -77,15 +100,14 @@ export const PhotoCapture: React.FC<PhotoCaptureProps> = ({
       ) : (
         <button
           type="button"
-          onClick={handleCapture}
+          onClick={() => inputRef.current?.click()}
           disabled={isCapturing}
           className="w-full py-8 border-2 border-dashed border-sky-400/50 bg-sky-50/50 dark:bg-sky-950/20 rounded-md flex flex-col items-center justify-center gap-2 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition"
         >
           <Camera className="w-8 h-8 text-sky-600 dark:text-sky-400" />
           <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">
-            {isCapturing ? 'Accessing Camera & GPS...' : 'Tap to Snap Photo & Stamp Location'}
+            {isCapturing ? 'Reading photo & location...' : 'Tap to take a photo & stamp location'}
           </span>
-          <span className="text-[10px] text-slate-400">Auto-compressed to ≤ 2MB with cryptographic timestamp</span>
         </button>
       )}
     </div>

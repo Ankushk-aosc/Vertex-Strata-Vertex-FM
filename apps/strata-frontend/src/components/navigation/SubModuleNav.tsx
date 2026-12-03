@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { getActivePrimaryModule } from '../../constants/navigation';
+import { allowedSubModules, getActivePrimaryModule } from '../../constants/navigation';
+import { useCan } from '../../services/api/myPermissions';
 import { cn } from '../../utils/utils';
 
 const ROUTE_ALIASES: Record<string, string> = {
@@ -24,9 +25,11 @@ export const SubModuleNav: React.FC = () => {
   const location = useLocation();
   const currentPath = ROUTE_ALIASES[location.pathname] || location.pathname;
   const activeModule = getActivePrimaryModule(currentPath);
+  const { can } = useCan();
+  const subModules = activeModule ? allowedSubModules(activeModule, can) : [];
 
   // If module has no sub-modules (e.g., Dashboard or Maintenance Planning), do not show horizontal tabs
-  if (!activeModule || !activeModule.subModules || activeModule.subModules.length <= 1) {
+  if (!activeModule || subModules.length <= 1) {
     return null;
   }
 
@@ -49,7 +52,7 @@ export const SubModuleNav: React.FC = () => {
 
       {/* Bottom Row: Horizontal Sub-Module Tabs */}
       <div className="flex items-center gap-2 pt-2.5 overflow-x-auto no-scrollbar scrollbar-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        {activeModule.subModules.map((sub) => {
+        {subModules.map((sub) => {
           const Icon = sub.icon;
           const currentPathWithSearch = `${currentPath}${location.search}`;
           const isSubActive = sub.to.includes('?')

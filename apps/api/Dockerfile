@@ -24,7 +24,8 @@ FROM node:22-alpine
 ENV NODE_ENV=production ROLE=api
 # The base image can lag Alpine security fixes (FIX-13: libcrypto3/libssl3 CVE-2026-124709, fixed in 3.5.9-r2, while
 # node:22-alpine still shipped 3.5.9-r0). Upgrade OpenSSL from the Alpine repo so Trivy's HIGH gate sees the patched build.
-RUN apk upgrade --no-cache libcrypto3 libssl3
+# DEMO-01: busybox / busybox-binsh / ssl_client CVE-2026-140044 (HIGH), fixed in 1.37.0-r32, same lag.
+RUN apk upgrade --no-cache libcrypto3 libssl3 busybox busybox-binsh ssl_client
 # The tasks run `node` only (API, worker, migrate, bootstrap, seed). The base image's npm, npx, corepack and yarn are
 # never used at run time and carried most of the image's HIGH findings (FIX-04 Trivy baseline), so they are removed.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx       /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*

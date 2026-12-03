@@ -1,7 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { TenantProvider } from '../contexts/TenantContext';
-import { AuthProvider } from '../contexts/AuthContext';
 import { AIAssistantProvider } from '../contexts/AIAssistantContext';
 
 // Layouts
@@ -21,6 +20,7 @@ import { PayLinkPage } from '../features/owners/PayLinkPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { AuthCallback, MfaPage, RequireSignIn } from '../features/auth/SignInGate';
 import { HomeLanding } from '../features/dashboard/HomeLanding';
+import { DashboardGate, LandingRedirect } from '../features/dashboard/LandingRedirect';
 import { DocumentsLibrary } from '../features/documents/DocumentsLibrary';
 import { TasksBoard } from '../features/tasks/TasksBoard';
 import { TermDeposits } from '../features/finance/TermDeposits';
@@ -31,12 +31,11 @@ import { InvoiceExtractionReview } from '../features/ai/InvoiceExtractionReview'
 export const App: React.FC = () => {
   return (
     <TenantProvider>
-      <AuthProvider>
         <AIAssistantProvider>
           <BrowserRouter>
             <Routes>
               {/* Root redirect to Login */}
-              <Route path="/" element={<Navigate to="/app/strata/dashboard" replace />} />
+              <Route path="/" element={<Navigate to="/app" replace />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/mfa" element={<MfaPage />} />
@@ -50,7 +49,7 @@ export const App: React.FC = () => {
                   </RequireSignIn>
                 }
               >
-                <Route index element={<Navigate to="/app/fm/dashboard" replace />} />
+                <Route index element={<LandingRedirect />} />
                 <Route path="home" element={<HomeLanding />} />
                 <Route path="documents" element={<DocumentsLibrary />} />
                 <Route path="tasks" element={<TasksBoard />} />
@@ -58,8 +57,8 @@ export const App: React.FC = () => {
                 <Route path="ai/extractions" element={<InvoiceExtractionReview />} />
 
                 {/* 1. Dashboard (DO NOT TOUCH) */}
-                <Route path="fm/dashboard" element={<StrataDashboard />} />
-                <Route path="strata/dashboard" element={<StrataDashboard />} />
+                <Route path="fm/dashboard" element={<DashboardGate><StrataDashboard /></DashboardGate>} />
+                <Route path="strata/dashboard" element={<DashboardGate><StrataDashboard /></DashboardGate>} />
 
                 {/* 2. Property Management */}
                 <Route path="property" element={<Navigate to="/app/property/schemes" replace />} />
@@ -107,7 +106,7 @@ export const App: React.FC = () => {
                 <Route path="communication" element={<Navigate to="/app/communication/comms" replace />} />
                 <Route path="communication/comms" element={<CommunicationEngagement key="comm-comms" initialTab="comms" />} />
                 <Route path="communication/portal" element={<CommunicationEngagement key="comm-portal" initialTab="portal" />} />
-                <Route path="communication/notifications" element={<Navigate to="/app/communication/comms" replace />} />
+                <Route path="communication/notifications" element={<CommunicationEngagement key="comm-notifications" initialTab="notifications" />} />
 
                 {/* 6. Reports & Statements */}
                 <Route path="reports" element={<Navigate to="/app/reports/statements" replace />} />
@@ -141,7 +140,7 @@ export const App: React.FC = () => {
               </Route>
 
               {/* Portals & Standalone Routes */}
-              <Route path="/field" element={<CommunicationEngagement initialTab="comms" />} />
+              <Route path="/field" element={<RequireSignIn><CommunicationEngagement initialTab="comms" /></RequireSignIn>} />
               <Route path="/owner-portal" element={<OwnerPortal initialRole="owner" />} />
               <Route path="/fm-portal" element={<OwnerPortal initialRole="owner" />} />
               <Route path="/portal" element={<OwnerPortal initialRole="owner" />} />
@@ -168,7 +167,6 @@ export const App: React.FC = () => {
             </Routes>
           </BrowserRouter>
         </AIAssistantProvider>
-      </AuthProvider>
     </TenantProvider>
   );
 };

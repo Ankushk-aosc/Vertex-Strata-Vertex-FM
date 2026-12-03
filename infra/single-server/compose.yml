@@ -49,6 +49,9 @@ x-api-env: &api-env
   RESIDENT_APP_WEBHOOK_SECRET: ${RESIDENT_APP_WEBHOOK_SECRET}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   GROQ_API_KEY: ${GROQ_API_KEY:-}
+  # AI-02: Claude on Amazon Bedrock with the instance role (no key). Empty AI_BEDROCK_MODEL turns it off.
+  AI_BEDROCK_MODEL: ${AI_BEDROCK_MODEL-eu.anthropic.claude-haiku-5-5}
+  AI_BEDROCK_REGION: ${AI_BEDROCK_REGION:-eu-north-1}
   # Local test only: trust Caddy's internal CA (TLS_MODE=internal). Empty on the real server (Let's Encrypt).
   NODE_EXTRA_CA_CERTS: ${EXTRA_CA_FILE:-}
 

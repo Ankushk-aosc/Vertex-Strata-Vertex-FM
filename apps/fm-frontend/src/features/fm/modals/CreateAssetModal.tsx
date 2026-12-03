@@ -1,68 +1,113 @@
-import React, { useState } from 'react';
-import { X, Layers, QrCode } from 'lucide-react';
-import { type Asset } from '../../../types/fm';
-import { mockProperties } from '../../../lib/mockData';
+import React, { useEffect, useState } from 'react';
+import { X, Layers } from 'lucide-react';
+import { useTenant } from '../../../contexts/TenantContext';
+import { problemText } from '../../../lib/apiClient';
+import { createAsset, fetchAssetTypes, type ApiAssetType } from '../../../lib/fieldApi';
+import { fetchPropertyOptions, type PropertyOption } from '../../../lib/fmApi';
+import { CONDITION_LABEL, fetchPropertyLocations, type ApiAsset } from '../../../lib/fmRegistersApi';
 
 interface CreateAssetModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (asset: Partial<Asset>) => void;
+  /** Called with the asset the API created. */
+  onSubmit: (asset: ApiAsset) => void;
 }
 
-export const CreateAssetModal: React.FC<CreateAssetModalProps> = ({
-  isOpen,
-  onClose,
-  onSubmit,
-}) => {
-  const [propertyId, setPropertyId] = useState(mockProperties[0]?.id || '');
-  const [code, setCode] = useState(`AST-NEW-${Math.floor(100 + Math.random() * 900)}`);
+const field =
+  'w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00B5A4]';
+const label = 'block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1';
+const CRITICALITY_LABEL: Record<number, string> = { 1: 'Very low', 2: 'Low', 3: 'Medium', 4: 'High', 5: 'Critical' };
+
+/** Register an asset (POST /fm/assets, fm.asset.manage) against an existing property and asset type. */
+export const CreateAssetModal: React.FC<CreateAssetModalProps> = ({ isOpen, onClose, onSubmit }) => {
+  const { tenant } = useTenant();
+  const [properties, setProperties] = useState<PropertyOption[]>([]);
+  const [types, setTypes] = useState<ApiAssetType[]>([]);
+  const [locations, setLocations] = useState<Array<{ id: string; name: string }>>([]);
+  const [propertyId, setPropertyId] = useState('');
+  const [assetTypeId, setAssetTypeId] = useState('');
+  const [locationId, setLocationId] = useState('');
+  const [code, setCode] = useState('');
   const [name, setName] = useState('');
-  const [type, setType] = useState<Asset['type']>('HVAC');
   const [make, setMake] = useState('');
   const [model, setModel] = useState('');
   const [serial, setSerial] = useState('');
-  const [locationName, setLocationName] = useState('Ground Floor Main Plant Room');
-  const [condition, setCondition] = useState<Asset['condition']>('good');
-  const [criticality, setCriticality] = useState<Asset['criticality']>('high');
-  const [installDate, setInstallDate] = useState('2023-01-15');
-  const [warrantyExpiry, setWarrantyExpiry] = useState('2028-01-15');
-  const [replacementCostDollars, setReplacementCostDollars] = useState('18500');
+  const [condition, setCondition] = useState('');
+  const [criticality, setCriticality] = useState('');
+  const [installDate, setInstallDate] = useState('');
+  const [warrantyExpiry, setWarrantyExpiry] = useState('');
+  const [replacementCostDollars, setReplacementCostDollars] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    Promise.all([fetchPropertyOptions(), fetchAssetTypes()])
+      .then(([p, t]) => {
+        if (!active) return;
+        setProperties(p);
+        setTypes(t);
+        setPropertyId((cur) => (p.some((o) => o.id === cur) ? cur : p[0]?.id ?? ''));
+        setAssetTypeId((cur) => (t.some((o) => o.id === cur) ? cur : t[0]?.id ?? ''));
+        if (!p.length) setError('You have no properties to register assets against.');
+        else if (!t.length) setError('No asset types exist yet. An FM manager needs to add one first.');
+      })
+      .catch((e) => active && setError(problemText(e, 'Properties and asset types could not be loaded.')));
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !propertyId) return;
+    let active = true;
+    setLocationId('');
+    // Locations need fm.property.manage; without it the asset is registered at property level.
+    fetchPropertyLocations(propertyId)
+      .then((l) => active && setLocations(l))
+      .catch(() => active && setLocations([]));
+    return () => {
+      active = false;
+    };
+  }, [isOpen, propertyId]);
 
   if (!isOpen) return null;
 
-  const selectedProperty = mockProperties.find((p) => p.id === propertyId);
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-
-    const newAsset: Partial<Asset> = {
-      id: `ast-${Date.now().toString().slice(-4)}`,
-      propertyId,
-      propertyName: selectedProperty?.name || 'Managed Property',
-      locationId: 'loc-custom',
-      locationName,
-      code,
-      name,
-      type,
-      make,
-      model,
-      serial,
-      condition,
-      criticality,
-      installDate,
-      warrantyExpiry,
-      replacementCostCents: Math.round(parseFloat(replacementCostDollars || '0') * 100),
-      status: 'operational',
-    };
-
-    onSubmit(newAsset);
-    onClose();
+    if (!name.trim() || !code.trim() || !propertyId || !assetTypeId) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const cost = replacementCostDollars ? Math.round(parseFloat(replacementCostDollars) * 100) : null;
+      const created = await createAsset({
+        propertyId,
+        assetTypeId,
+        code,
+        name,
+        locationId: locationId || undefined,
+        make,
+        model,
+        serial,
+        installDate,
+        warrantyExpiry,
+        condition: condition ? Number(condition) : undefined,
+        criticality: criticality ? Number(criticality) : undefined,
+        ...(cost != null && tenant.currency ? { replacementCost: { amountCents: cost, currency: tenant.currency } } : {}),
+      });
+      onSubmit(created);
+      onClose();
+    } catch (err) {
+      setError(problemText(err, 'The asset could not be registered.'));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#08294A]/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in fade-in zoom-in-95 my-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#08294A]/60 backdrop-blur-sm p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Register new asset">
+      <div className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-8">
         <div className="px-6 py-4 bg-gradient-to-r from-[#08294A] to-[#0D4775] text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#00B5A4] flex items-center justify-center text-[#08294A] font-bold">
@@ -70,228 +115,127 @@ export const CreateAssetModal: React.FC<CreateAssetModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-bold text-white tracking-tight">Register New Asset</h2>
-              <p className="text-[11px] text-[#27C6B8]">Add mechanical, electrical, or structural plant item</p>
+              <p className="text-[11px] text-[#27C6B8]">Add a mechanical, electrical, or structural plant item</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-white/70 hover:text-white p-1 rounded hover:bg-white/10 transition">
+          <button type="button" onClick={onClose} aria-label="Close" className="text-white/70 hover:text-white p-1 rounded hover:bg-white/10 transition">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Property / Facility *
-              </label>
-              <select
-                value={propertyId}
-                onChange={(e) => setPropertyId(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              >
-                {mockProperties.map((p) => (
+              <label htmlFor="as-property" className={label}>Property *</label>
+              <select id="as-property" value={propertyId} onChange={(e) => setPropertyId(e.target.value)} className={field} required>
+                {properties.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({p.code})
+                    {p.name}
                   </option>
                 ))}
               </select>
             </div>
-
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Asset Code (QR Barcode Identifier) *
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  className="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 font-mono font-bold"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => alert(`QR Preview generated for asset code: ${code}`)}
-                  className="px-2.5 py-2 bg-[#DDF5F4] text-[#008F87] rounded-lg hover:bg-[#c3eee8] transition"
-                  title="Preview QR Code"
-                >
-                  <QrCode className="w-4 h-4" />
-                </button>
-              </div>
+              <label htmlFor="as-location" className={label}>Location</label>
+              <select id="as-location" value={locationId} onChange={(e) => setLocationId(e.target.value)} className={field}>
+                <option value="">Property level</option>
+                {locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="as-type" className={label}>Asset Type *</label>
+              <select id="as-type" value={assetTypeId} onChange={(e) => setAssetTypeId(e.target.value)} className={field} required>
+                {types.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.category})
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Asset Name *
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Centrifugal Chiller Plant 2"
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-                required
-              />
+              <label htmlFor="as-code" className={label}>Asset Code *</label>
+              <input id="as-code" value={code} onChange={(e) => setCode(e.target.value)} className={`${field} font-mono`} required maxLength={50} />
             </div>
-
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Asset Type Category *
-              </label>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value as typeof type)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              >
-                <option value="HVAC">HVAC & Chiller Systems</option>
-                <option value="Lift">Vertical Transport (Lift / Escalator)</option>
-                <option value="Fire Safety">Fire Protection & Alarms</option>
-                <option value="Electrical">Electrical Switchboard / Generator</option>
-                <option value="Plumbing">Plumbing & Booster Pumps</option>
-                <option value="Security">Security Access Control</option>
+              <label htmlFor="as-name" className={label}>Asset Name *</label>
+              <input id="as-name" value={name} onChange={(e) => setName(e.target.value)} className={field} required />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label htmlFor="as-make" className={label}>Make</label>
+              <input id="as-make" value={make} onChange={(e) => setMake(e.target.value)} className={field} />
+            </div>
+            <div>
+              <label htmlFor="as-model" className={label}>Model</label>
+              <input id="as-model" value={model} onChange={(e) => setModel(e.target.value)} className={field} />
+            </div>
+            <div>
+              <label htmlFor="as-serial" className={label}>Serial</label>
+              <input id="as-serial" value={serial} onChange={(e) => setSerial(e.target.value)} className={`${field} font-mono`} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div>
+              <label htmlFor="as-condition" className={label}>Condition</label>
+              <select id="as-condition" value={condition} onChange={(e) => setCondition(e.target.value)} className={field}>
+                <option value="">Not assessed</option>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n} – {CONDITION_LABEL[n]}
+                  </option>
+                ))}
               </select>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Make / Manufacturer
-              </label>
-              <input
-                type="text"
-                value={make}
-                onChange={(e) => setMake(e.target.value)}
-                placeholder="e.g. Daikin / KONE"
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Model Number
-              </label>
-              <input
-                type="text"
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                placeholder="e.g. WMC-1200"
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Serial Number
-              </label>
-              <input
-                type="text"
-                value={serial}
-                onChange={(e) => setSerial(e.target.value)}
-                placeholder="SN-998823"
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 font-mono"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Exact Location / Room / Plant Level *
-            </label>
-            <input
-              type="text"
-              value={locationName}
-              onChange={(e) => setLocationName(e.target.value)}
-              placeholder="e.g. Rooftop Plant Room West Wing"
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Condition Rating (1-5) *
-              </label>
-              <select
-                value={condition}
-                onChange={(e) => setCondition(e.target.value as typeof condition)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              >
-                <option value="excellent">1 - Excellent (Brand New / Like New)</option>
-                <option value="good">2 - Good (Minor wear, fully serviceable)</option>
-                <option value="fair">3 - Fair (Aging, periodic repairs required)</option>
-                <option value="poor">4 - Poor (High failure rate, near end of life)</option>
-                <option value="critical">5 - Critical (Inoperable / High safety risk)</option>
+              <label htmlFor="as-criticality" className={label}>Criticality</label>
+              <select id="as-criticality" value={criticality} onChange={(e) => setCriticality(e.target.value)} className={field}>
+                <option value="">Not rated</option>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n} – {CRITICALITY_LABEL[n]}
+                  </option>
+                ))}
               </select>
             </div>
-
             <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Asset Criticality *
-              </label>
-              <select
-                value={criticality}
-                onChange={(e) => setCriticality(e.target.value as typeof criticality)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              >
-                <option value="critical">Critical (Immediate shutdown if failed)</option>
-                <option value="high">High (Major building impact)</option>
-                <option value="medium">Medium (Moderate impact, redundancy exists)</option>
-                <option value="low">Low (Cosmetic / Non-essential service)</option>
-              </select>
+              <label htmlFor="as-install" className={label}>Install Date</label>
+              <input id="as-install" type="date" value={installDate} onChange={(e) => setInstallDate(e.target.value)} className={field} />
+            </div>
+            <div>
+              <label htmlFor="as-warranty" className={label}>Warranty Expiry</label>
+              <input id="as-warranty" type="date" value={warrantyExpiry} onChange={(e) => setWarrantyExpiry(e.target.value)} className={field} />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Installation Date
-              </label>
-              <input
-                type="date"
-                value={installDate}
-                onChange={(e) => setInstallDate(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              />
+          {tenant.currency && (
+            <div className="sm:w-1/2">
+              <label htmlFor="as-cost" className={label}>Replacement Cost ({tenant.currency})</label>
+              <input id="as-cost" type="number" min="0" step="0.01" value={replacementCostDollars} onChange={(e) => setReplacementCostDollars(e.target.value)} className={`${field} font-mono`} />
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Warranty Expiry
-              </label>
-              <input
-                type="date"
-                value={warrantyExpiry}
-                onChange={(e) => setWarrantyExpiry(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Est. Replacement Cost ($)
-              </label>
-              <input
-                type="number"
-                value={replacementCostDollars}
-                onChange={(e) => setReplacementCostDollars(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 font-mono"
-              />
-            </div>
-          </div>
+          )}
+
+          {error && (
+            <p role="alert" className="p-2 rounded-lg border border-red-200 bg-red-50 text-red-700 font-medium">
+              {error}
+            </p>
+          )}
 
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold"
-            >
+            <button type="button" onClick={onClose} className="px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold">
               Cancel
             </button>
-            <button
-              type="submit"
-              className="px-5 py-2 bg-[#00B5A4] hover:bg-[#008F87] text-white rounded-lg font-bold shadow-soft transition"
-            >
-              Save Asset
+            <button type="submit" disabled={saving || !propertyId || !assetTypeId} className="px-5 py-2 bg-[#00B5A4] hover:bg-[#008F87] text-white rounded-lg font-bold shadow-soft transition disabled:opacity-50">
+              {saving ? 'Saving…' : 'Register Asset'}
             </button>
           </div>
         </form>

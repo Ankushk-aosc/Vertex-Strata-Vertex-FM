@@ -27,7 +27,8 @@ export interface SubModuleItem {
   to: string;
   icon?: React.ComponentType<{ className?: string }>;
   description?: string;
-  isDemo?: boolean;
+  /** Permissions that open this screen (any one is enough); empty = every signed-in user. Mirrors the API's @Permission. */
+  requires?: string[];
 }
 
 export interface PrimaryModule {
@@ -38,12 +39,14 @@ export interface PrimaryModule {
   icon: React.ComponentType<{ className?: string }>;
   description: string;
   subModules?: SubModuleItem[];
-  isDemo?: boolean;
+  /** Permissions that open this screen (any one is enough); empty = every signed-in user. Mirrors the API's @Permission. */
+  requires?: string[];
 }
 
 export const PRIMARY_MODULES: PrimaryModule[] = [
   {
     id: 'dashboard',
+    requires: ['fm.workorder.read'],
     name: 'Dashboard',
     defaultTo: '/app/fm/dashboard',
     icon: LayoutDashboard,
@@ -57,10 +60,10 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     icon: Wrench,
     description: 'Manage and monitor all your work operations, job triage, technician dispatch, and approvals.',
     subModules: [
-      { name: 'Work Orders', to: '/app/fm/work-orders', icon: Wrench },
-      { name: 'Jobs', to: '/app/fm/requests', icon: Inbox },
-      { name: 'Dispatch Board', to: '/app/fm/dispatch', icon: Truck },
-      { name: 'Approvals & NTE', to: '/app/common/approvals', icon: FileCheck },
+      { name: 'Work Orders', to: '/app/fm/work-orders', requires: ['fm.workorder.read'], icon: Wrench },
+      { name: 'Jobs', to: '/app/fm/requests', requires: ['fm.request.triage'], icon: Inbox },
+      { name: 'Dispatch Board', to: '/app/fm/dispatch', requires: ['fm.workorder.assign'], icon: Truck },
+      { name: 'Approvals & NTE', to: '/app/common/approvals', requires: ['fm.approval.decide', 'fm.workorder.manage'], icon: FileCheck },
     ],
   },
   {
@@ -71,14 +74,15 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     icon: Building2,
     description: 'Manage multi-site properties, physical equipment registry, and long-term lifecycle forecasting.',
     subModules: [
-      { name: 'Properties & Sites', to: '/app/fm/properties', icon: Building2 },
-      { name: 'Location Tree', to: '/app/fm/locations', icon: FolderTree },
-      { name: 'Asset Register', to: '/app/fm/assets', icon: Layers },
-      { name: 'Lifecycle Planner', to: '/app/fm/lifecycle', icon: Activity },
+      { name: 'Properties & Sites', to: '/app/fm/properties', requires: ['fm.property.manage'], icon: Building2 },
+      { name: 'Location Tree', to: '/app/fm/locations', requires: ['fm.property.manage'], icon: FolderTree },
+      { name: 'Asset Register', to: '/app/fm/assets', requires: ['fm.asset.read'], icon: Layers },
+      { name: 'Lifecycle Planner', to: '/app/fm/lifecycle', requires: ['fm.assetplan.manage'], icon: Activity },
     ],
   },
   {
     id: 'maintenance-planning',
+    requires: ['fm.maintenanceplan.manage'],
     name: 'Maintenance Planning',
     defaultTo: '/app/fm/planner',
     icon: Calendar,
@@ -92,8 +96,8 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     icon: ShieldCheck,
     description: 'Statutory compliance tracking, safety audits, and contractor SLA monitoring.',
     subModules: [
-      { name: 'Inspections', to: '/app/fm/inspections', icon: CheckSquare },
-      { name: 'Compliance', to: '/app/fm/sla', icon: ShieldCheck },
+      { name: 'Inspections', to: '/app/fm/inspections', requires: ['fm.workorder.read'], icon: CheckSquare },
+      { name: 'Compliance', to: '/app/fm/sla', requires: ['fm.sla.manage'], icon: ShieldCheck },
     ],
   },
   {
@@ -103,9 +107,9 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     icon: Users,
     description: 'Manage contractor vendor networks, CRM property occupants, and the live Operations Centre.',
     subModules: [
-      { name: 'Suppliers', to: '/app/common/suppliers', icon: Users },
-      { name: 'CRM Contacts', to: '/app/fm/contacts', icon: Building, isDemo: true },
-      { name: 'Ops Centre', to: '/app/fm/ops-centre', icon: Radio },
+      { name: 'Suppliers', to: '/app/common/suppliers', requires: ['supplier.manage'], icon: Users },
+      { name: 'CRM Contacts', to: '/app/fm/contacts', requires: ['strata.contact.manage'], icon: Building },
+      { name: 'Ops Centre', to: '/app/fm/ops-centre', requires: ['fm.workorder.read'], icon: Radio },
     ],
   },
   {
@@ -114,11 +118,10 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
     defaultTo: '/field',
     icon: Truck,
     description: 'Technician mobile PWA interface and external stakeholder portals.',
-    isDemo: true,
     subModules: [
-      { name: 'Field Tech PWA', to: '/field', icon: Truck, isDemo: true },
-      { name: 'Contractor Portal', to: '/contractor-portal', icon: ShieldCheck, isDemo: true },
-      { name: 'Customer Portal', to: '/fm-portal', icon: Building, isDemo: true },
+      { name: 'Field Tech PWA', to: '/field', requires: ['fm.workorder.execute'], icon: Truck },
+      { name: 'Contractor Portal', to: '/contractor-portal', requires: ['fm.workorder.execute'], icon: ShieldCheck },
+      { name: 'Customer Portal', to: '/fm-portal', requires: ['fm.request.create'], icon: Building },
     ],
   },
 ];
@@ -126,6 +129,7 @@ export const PRIMARY_MODULES: PrimaryModule[] = [
 export const WORKSPACE_MODULES: PrimaryModule[] = [
   {
     id: 'analytics',
+    requires: ['fm.analytics.read'],
     name: 'FM Analytics & BI',
     defaultTo: '/app/fm/analytics',
     icon: BarChart2,
@@ -133,27 +137,27 @@ export const WORKSPACE_MODULES: PrimaryModule[] = [
   },
   {
     id: 'documents',
+    requires: ['document.read'],
     name: 'Documents Library',
     defaultTo: '/app/documents',
     icon: FileText,
     description: 'Centralised O&M manuals, statutory compliance certificates, warranties, and reports.',
-    isDemo: true,
   },
   {
     id: 'tasks',
+    requires: [],
     name: 'My Work & Tasks',
     defaultTo: '/app/tasks',
     icon: ListTodo,
     description: 'Follow-up tasks linked to work orders, compliance reviews, and inspections.',
-    isDemo: true,
   },
   {
     id: 'notifications',
+    requires: [],
     name: 'Notifications',
     defaultTo: '/app/notifications',
     icon: Bell,
     description: 'Real-time SLA alerts, compliance expiries, and approval notifications.',
-    isDemo: true,
   },
   {
     id: 'settings',
@@ -161,12 +165,11 @@ export const WORKSPACE_MODULES: PrimaryModule[] = [
     defaultTo: '/app/settings/users',
     icon: Settings,
     description: 'System governance, user roles, security audit log, and configuration.',
-    isDemo: true,
     subModules: [
-      { name: 'Users & Roles', to: '/app/settings/users', isDemo: true },
-      { name: 'Audit Log', to: '/app/settings/audit', isDemo: true },
-      { name: 'Data Import', to: '/app/settings/import', isDemo: true },
-      { name: 'AI Settings', to: '/app/settings/ai', isDemo: true },
+      { name: 'Users & Roles', to: '/app/settings/users', requires: ['platform.user.manage'] },
+      { name: 'Audit Log', to: '/app/settings/audit', requires: ['platform.audit.read'] },
+      { name: 'Data Import', to: '/app/settings/import', requires: ['platform.import.run'] },
+      { name: 'AI Settings', to: '/app/settings/ai', requires: ['ai.settings.manage'] },
     ],
   },
 ];
@@ -207,4 +210,27 @@ export function getActivePrimaryModule(pathname: string): PrimaryModule | undefi
   }
 
   return undefined;
+}
+
+type Can = (permission: string) => boolean;
+const allowed = (requires: string[] | undefined, can: Can) => !requires || requires.length === 0 || requires.some((p) => can(p));
+
+/** The sub-modules this user may open (the API would answer 403 for the rest, so they are not shown at all). */
+export function allowedSubModules(mod: PrimaryModule, can: Can): SubModuleItem[] {
+  return (mod.subModules ?? []).filter((s) => allowed(s.requires, can));
+}
+
+/** Where a module's sidebar entry should land for this user, or undefined to hide the module. */
+export function moduleEntry(mod: PrimaryModule, can: Can): string | undefined {
+  if (mod.subModules?.length) return allowedSubModules(mod, can)[0]?.to;
+  return allowed(mod.requires, can) ? mod.defaultTo : undefined;
+}
+
+/** The first screen this user may open (landing redirect). */
+export function firstAllowedPath(can: Can): string {
+  for (const mod of [...PRIMARY_MODULES, ...WORKSPACE_MODULES]) {
+    const to = moduleEntry(mod, can);
+    if (to) return to;
+  }
+  return '/app/tasks';
 }
