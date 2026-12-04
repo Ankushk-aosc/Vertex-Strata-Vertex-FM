@@ -5,7 +5,7 @@
  * window.__VERTEX_CONFIG__ (public/config.js), the same realm and clients the API trusts. The password and the
  * authenticator code are typed on the Keycloak page, never into this app. Tokens are kept in sessionStorage.
  */
-import { UserManager, WebStorageStateStore } from 'oidc-client-ts';
+import { type User, UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import { getVertexConfig } from './apiClient';
 
 export const DEFAULT_LANDING = '/app/fm/dashboard';
@@ -75,7 +75,9 @@ function userManager(): UserManager {
       response_type: 'code',
       scope: 'openid profile email',
       userStore: new WebStorageStateStore({ store: window.sessionStorage }),
-      automaticSilentRenew: false,
+      // FIX-15: Keycloak access tokens last 10 minutes. Renew with the refresh token about a minute before expiry,
+      // so a signed-in user is not sent back to the sign-in page every 10 minutes while the Keycloak session lives.
+      automaticSilentRenew: true,
     });
     manager.events.addUserLoaded((user) => saveHint(user.id_token));
     window.addEventListener('storage', (e) => void onSignedOutElsewhere(e));
@@ -88,15 +90,33 @@ export interface SignedInUser {
   email?: string;
 }
 
-/** The current access token, or null when signed out or expired. */
+/**
+ * The stored user, renewed first if its access token has expired and a refresh token is held (FIX-15: a tab left in the
+ * background can miss the timed renewal). Null when signed out, or when Keycloak refuses the refresh (session ended).
+ */
+async function currentUser(): Promise<User | null> {
+  const um = userManager();
+  const user = await um.getUser();
+  if (!user) return null;
+  if (!user.expired) return user;
+  if (!user.refresh_token) return null;
+  try {
+    const renewed = await um.signinSilent();
+    return renewed && !renewed.expired ? renewed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The current access token, or null when signed out or expired and not renewable. */
 export async function getAccessToken(): Promise<string | null> {
-  const user = await userManager().getUser();
-  return user && !user.expired ? user.access_token : null;
+  const user = await currentUser();
+  return user ? user.access_token : null;
 }
 
 export async function getSignedInUser(): Promise<SignedInUser | null> {
-  const user = await userManager().getUser();
-  if (!user || user.expired) return null;
+  const user = await currentUser();
+  if (!user) return null;
   return { name: user.profile.name, email: user.profile.email };
 }
 
