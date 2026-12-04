@@ -98,6 +98,18 @@ export function LeviesPage() {
     },
   });
 
+  // Budget lines post to expense accounts of the scheme's own chart (audit: the form posted 5000, which is not in the
+  // chart, and 5100, which is Insurance, so every budget failed with UNKNOWN_ACCOUNT).
+  const expenseAccounts = useQuery({
+    queryKey: ['strata', 'gl-accounts', activeScheme],
+    enabled: Boolean(activeScheme) && perms.has('strata.budget.edit'),
+    queryFn: async () => {
+      const { data, error } = await api.GET('/strata/schemes/{id}/gl-accounts', { params: { path: { id: activeScheme } } });
+      if (error || !data) throw problemOf(error);
+      return ((data as { data?: Array<{ code: string; name: string; type: string }> }).data ?? []).filter((a) => a.type === 'expense');
+    },
+  });
+
   const createBudget = useMutation({
     mutationFn: async (f: FormData) => {
       setActionErr(undefined);
@@ -108,8 +120,8 @@ export function LeviesPage() {
         body: {
           fiscalYear: Number(f.get('fiscalYear')),
           lines: [
-            { fund: 'admin', accountCode: '5000', amountCents: adminCents },
-            { fund: 'capital_works', accountCode: '5100', amountCents: capitalCents },
+            { fund: 'admin', accountCode: String(f.get('adminAccount')), amountCents: adminCents },
+            { fund: 'capital_works', accountCode: String(f.get('capitalAccount')), amountCents: capitalCents },
           ],
         },
       });
@@ -240,15 +252,40 @@ export function LeviesPage() {
                     Fiscal year
                     <input name="fiscalYear" type="number" defaultValue={2026} required className="vx-input mt-1 block w-28" />
                   </label>
+                  {expenseAccounts.isError && (
+                    <p role="alert" className="w-full text-sm text-error">
+                      The scheme&apos;s chart of accounts could not be loaded: {problemOf(expenseAccounts.error).detail ?? 'you may not have access to it'}.
+                    </p>
+                  )}
+                  <label className="text-sm">
+                    Admin fund account
+                    <select name="adminAccount" required className="vx-input mt-1 block w-52" disabled={!expenseAccounts.data?.length}>
+                      {expenseAccounts.data?.map((a) => (
+                        <option key={a.code} value={a.code}>
+                          {a.code} {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <label className="text-sm">
                     Admin fund ($)
                     <input name="adminDollars" type="number" min={0} step="0.01" defaultValue={10000} required className="vx-input mt-1 block w-32" />
                   </label>
                   <label className="text-sm">
+                    Capital works account
+                    <select name="capitalAccount" required className="vx-input mt-1 block w-52" disabled={!expenseAccounts.data?.length}>
+                      {expenseAccounts.data?.map((a) => (
+                        <option key={a.code} value={a.code}>
+                          {a.code} {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-sm">
                     Capital works ($)
                     <input name="capitalDollars" type="number" min={0} step="0.01" defaultValue={5000} required className="vx-input mt-1 block w-32" />
                   </label>
-                  <button type="submit" disabled={createBudget.isPending} className="vx-btn vx-btn-primary">
+                  <button type="submit" disabled={createBudget.isPending || !expenseAccounts.data?.length} className="vx-btn vx-btn-primary">
                     Create budget
                   </button>
                 </form>

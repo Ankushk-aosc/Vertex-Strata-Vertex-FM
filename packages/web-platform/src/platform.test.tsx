@@ -241,3 +241,60 @@ describe('generated API client', () => {
     expect(onUnauthenticated).toHaveBeenCalledOnce();
   });
 });
+
+describe('product-supplied shell and sign-in page (FE-01)', () => {
+  const CUSTOM: ProductDefinition = {
+    ...TEST_PRODUCT,
+    shell: ({ me, onLogout }) => (
+      <div>
+        <p>Custom shell for {me.user?.name}</p>
+        <button type="button" onClick={onLogout}>
+          Leave
+        </button>
+      </div>
+    ),
+    loginScreen: ({ product, onSignIn }) => (
+      <button type="button" onClick={onSignIn}>
+        Sign in to {product}
+      </button>
+    ),
+  };
+
+  it('renders the product shell with the signed-in user, and its sign-out reaches the identity provider', async () => {
+    const auth = fakeAuth({ accessToken: 'tok', expired: false });
+    renderProduct(CUSTOM, '/app', auth, meApi(meFixture(['strata'], PERMS)));
+    expect(await screen.findByText('Custom shell for Sam Manager')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(auth.logout).toHaveBeenCalled());
+  });
+
+  it('shows the sign-in page instead of redirecting; its button signs in and returns to the deep link', async () => {
+    const auth = fakeAuth(null);
+    renderProduct(CUSTOM, '/app/strata/arrears', auth, meApi(meFixture(['strata'], PERMS)));
+    const button = await screen.findByRole('button', { name: 'Sign in to strata' });
+    expect(auth.login).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await waitFor(() => expect(auth.login).toHaveBeenCalledWith('/app/strata/arrears'));
+  });
+});
+
+describe('sign-out ends the server session (audit: logout never called POST /me/logout)', () => {
+  it('posts /me/logout before the identity-provider sign-out', async () => {
+    const calls: string[] = [];
+    const auth = fakeAuth({ accessToken: 'tok', expired: false });
+    auth.logout = vi.fn(async () => {
+      calls.push('idp');
+    });
+    const fetchImpl = jsonFetch((req) => {
+      if (req.url.endsWith('/me')) return ok(meFixture(['strata'], PERMS));
+      if (req.url.endsWith('/me/logout') && req.method === 'POST') {
+        calls.push('api');
+        return ok({ loggedOut: true, keycloakRevoked: true });
+      }
+      return new Response(null, { status: 404 });
+    });
+    renderProduct(TEST_PRODUCT, '/app', auth, fetchImpl);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(calls).toEqual(['api', 'idp']));
+  });
+});

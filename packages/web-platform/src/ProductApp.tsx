@@ -4,7 +4,7 @@
  */
 import { RouterProvider, type RouterHistory } from '@tanstack/react-router';
 import { useState } from 'react';
-import { createApi } from './api';
+import { type Api, createApi } from './api';
 import type { Auth } from './auth';
 import type { RuntimeConfig } from './config';
 import { type ProductDefinition, QueryClient, QueryClientProvider, buildProductRouter } from './router';
@@ -27,6 +27,24 @@ export function withSignOut(auth: Auth, onSignOut: (() => void) | undefined): Au
   wrapped.logout = async () => {
     try {
       onSignOut();
+    } finally {
+      await auth.logout();
+    }
+  };
+  return wrapped;
+}
+
+/**
+ * Sign-out also ends the session on the server (POST /me/logout: revokes it and records it in sessions_audit) before
+ * the identity-provider redirect. A failure or a slow API never blocks signing out (2 s limit).
+ */
+export function withServerLogout(auth: Auth, api: Api): Auth {
+  const wrapped: Auth = Object.create(auth);
+  wrapped.logout = async () => {
+    try {
+      await Promise.race([api.POST('/me/logout'), new Promise((resolve) => setTimeout(resolve, 2_000))]);
+    } catch {
+      // Signing out locally and at the identity provider still happens.
     } finally {
       await auth.logout();
     }
@@ -57,7 +75,7 @@ export function ProductApp({ definition, config, auth: baseAuth, history, fetch:
         void r.navigate({ to: '/mfa', search: { returnTo: r.state.location.href, reason: code === 'STEP_UP_MFA_REQUIRED' ? 'step-up' : 'required' } });
       },
     });
-    r = buildProductRouter(definition, config.appUrls, { auth, api, queryClient }, history);
+    r = buildProductRouter(definition, config.appUrls, { auth: withServerLogout(auth, api), api, queryClient }, history);
     return { router: r, queryClient };
   });
 

@@ -14,8 +14,18 @@ export interface SchemeOption {
   status?: string;
 }
 
-export const problemOf = (e: unknown): ProblemLike =>
-  e && typeof e === 'object' ? (e as ProblemLike) : { detail: String(e) };
+/**
+ * The API problem from an error. A 422 lists what is wrong in errors[]; those field messages are added to `detail`
+ * so every screen that shows `detail` also says which field failed (audit: 422 errors[] were hidden).
+ */
+export const problemOf = (e: unknown): ProblemLike => {
+  if (!e || typeof e !== 'object') return { detail: String(e) };
+  const p = e as ProblemLike;
+  const fields = (p.errors ?? []).map((f) => `${f.path.replace(/^\//, '').replace(/\//g, ' › ') || 'request'}: ${f.message}`);
+  if (fields.length === 0) return p;
+  const base = p.detail ?? p.title ?? 'Validation failed';
+  return { ...p, detail: `${base} — ${fields.join('; ')}` };
+};
 
 /**
  * Fetches every page of a cursor-paged list ({ data, nextCursor }) at the API's maximum page size, so pickers and
