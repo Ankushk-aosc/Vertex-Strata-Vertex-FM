@@ -256,9 +256,8 @@ export function SchemeDetailPage() {
     queryKey: ['common', 'contacts'],
     enabled: Boolean(selectedLot?.id && perms.has('strata.contact.manage')),
     queryFn: async () => {
-      const { data, error } = await api.GET('/contacts');
-      if (error || !data) throw problemOf(error);
-      return ((data as { data?: ContactRow[] }).data ?? []) as ContactRow[];
+      // Every page, not the default 25 (audit: pickers stopped at 25 contacts).
+      return allPages<ContactRow>((query) => api.GET('/contacts', { params: { query: query as never } }));
     },
   });
 
@@ -499,9 +498,8 @@ export function OwnersPage() {
   const contacts = useQuery({
     queryKey: ['common', 'contacts'],
     queryFn: async () => {
-      const { data, error } = await api.GET('/contacts');
-      if (error || !data) throw problemOf(error);
-      return ((data as { data?: ContactRow[] }).data ?? []) as ContactRow[];
+      // Every page, not the default 25 (audit: pickers stopped at 25 contacts).
+      return allPages<ContactRow>((query) => api.GET('/contacts', { params: { query: query as never } }));
     },
   });
 
