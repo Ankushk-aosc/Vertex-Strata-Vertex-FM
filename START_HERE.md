@@ -7,7 +7,7 @@ git clone -b integration/main-candidate https://github.com/Ankushk-aosc/Vertex-S
 ```
 
 `integration/main-candidate` is the working branch: every finished change is merged into it, and the live demo is
-deployed from it. (`main` is updated only for releases.) The repository has no secrets; local development uses
+deployed from it. (`main` is behind: it is updated from this branch only now and then.) The repository has no secrets; local development uses
 the dummy values in `.env.example`.
 
 ## What it is
